@@ -8,11 +8,11 @@ declare(strict_types=1);
  * site uses — so the credentials are correct by construction rather than by
  * being copied somewhere a second time.
  *
- *   php database/run_migration.php 115_add_mptv_address_fields.sql
- *   php database/run_migration.php 115_add_mptv_address_fields.sql --dry-run
+ *   php database/run_migration.php 209_example_change.sql
+ *   php database/run_migration.php 209_example_change.sql --dry-run
  *
  * Statements are split on a semicolon at end of line. That is enough for the
- * MP TV migrations because none of their quoted SQL strings contain one — it
+ * plain ALTER and INSERT files this project adds, as long as no quoted SQL string contains one — it
  * is NOT a general SQL parser, so check any new file before trusting it here.
  */
 

@@ -10,7 +10,7 @@ Customer, recharge, ticket, store and accounts system for a cable and internet c
 
 ## State
 
-Starting copy only. The code is the MP TV base with its branding and data removed. The Vimala Vision features are not built yet.
+Step 1 of the plan is built on the branch `claude/step-1-base`: see [docs/STEP-1-REPORT.md](docs/STEP-1-REPORT.md). The later features are not built yet.
 
 ## Run on a computer
 
@@ -18,4 +18,4 @@ Starting copy only. The code is the MP TV base with its branding and data remove
 2. Start the API: `php -S 127.0.0.1:8000 scripts/dev-api-router.php`
 3. Start the screens: `cd frontend && npm ci && npm run dev`
 
-The database does not have a single install file yet. Making one is part of step 1 in the plan. No default admin login is included. Create the first one with a real password.
+Load the database and create the first admin as described in [database/README.md](database/README.md). No default login is included.
