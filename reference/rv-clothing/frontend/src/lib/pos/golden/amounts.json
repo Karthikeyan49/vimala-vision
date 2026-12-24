@@ -1,0 +1,23 @@
+{
+  "single item": {"net": 455.0, "tax": 21.67},
+  "quantity break over two sizes": {"net": 3006.5, "tax": 143.17},
+  "set": {"net": 1998.0, "tax": 95.14},
+  "set with another size": {"net": 999.0, "tax": 47.57},
+  "offer": {"net": 279.9, "tax": 29.99},
+  "garment above the GST limit": {"net": 2700.0, "tax": 411.86},
+  "garment brought under the GST limit by a line discount": {"net": 2600.0, "tax": 123.81},
+  "garment brought under the GST limit by a bill discount": {"net": 2955.0, "tax": 140.72},
+  "price without GST": {"net": 447.99, "tax": 48.0},
+  "line discount in percent": {"net": 341.25, "tax": 16.25},
+  "bill discount with a locked item": {"net": 743.56, "tax": 56.64},
+  "cloth in metres from a roll": {"net": 516.31, "tax": 24.59},
+  "cloth by quantity prefix": {"net": 244.08, "tax": 11.62},
+  "split payment": {"net": 617.35, "tax": 29.4},
+  "mixed payment with card": {"net": 1234.7, "tax": 58.8},
+  "card": {"net": 617.35, "tax": 29.4},
+  "walk-in name, mobile and salesperson": {"net": 79.9, "tax": 8.56},
+  "loyalty card with a line discount": {"net": 844.5, "tax": 40.21},
+  "changed price": {"net": 600.0, "tax": 28.57},
+  "offline": {"net": 1059.33, "tax": 59.33},
+  "a full counter bill": {"net": 4384.33, "tax": 233.81}
+}

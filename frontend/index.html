@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <!-- viewport-fit=cover lets the page paint under the notch and the home
+         indicator; the safe-area padding further down puts the chrome back
+         inside the readable area. Without cover, env(safe-area-inset-*) is 0. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2e3192" />
+    <title>Vimala Vision</title>
+    <meta name="description" content="Vimala Vision: customers, recharge, tickets, store and accounts in one place." />
+    <meta name="author" content="Kynetropo" />
+
+    <!-- ── Installable web app (field-technician portal) ─────────────────── -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/app-icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- Still required by iOS Safari; the standards-track name above is ignored there. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Vimala Staff" />
+    <meta name="application-name" content="Vimala Staff" />
+
+    <style>
+      /*
+       * Safe-area handling for the technician portal.
+       *
+       * Scoped to a flag the portal's own pages set on <html> (see
+       * TechPortalScreen) so the desktop ERP, which is never viewed on a
+       * notched phone in standalone mode, is left exactly as it was.
+       */
+      html[data-tech-portal="1"] {
+        /* Stop the pull-to-refresh bounce from detaching the fixed tab bar. */
+        overscroll-behavior-y: none;
+      }
+      /* The sticky header would otherwise sit under the status bar / notch.
+         Deliberately additive: it only ever grows the header's top padding. */
+      html[data-tech-portal="1"] header {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      /* Keep the one-column page inside a landscape notch as well as clearing
+         the fixed tab bar + home indicator at the bottom. These declarations
+         preserve TechLayout's normal 1rem side padding on non-notched phones. */
+      html[data-tech-portal="1"] header > div,
+      html[data-tech-portal="1"] main {
+        padding-left: max(1rem, env(safe-area-inset-left, 0px));
+        padding-right: max(1rem, env(safe-area-inset-right, 0px));
+      }
+      html[data-tech-portal="1"] main {
+        padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+      }
+      /* The fixed tab bar clears the home indicator on its own
+         (pb-[env(safe-area-inset-bottom)]); this is the landscape notch. */
+      html[data-tech-portal="1"] nav {
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+      }
+      /* Tap targets should not flash a grey box on Android Chrome. */
+      html[data-tech-portal="1"] * {
+        -webkit-tap-highlight-color: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+
+    <script>
+      /*
+       * Service-worker registration.
+       *
+       * Two things here exist purely to stop the worker pinning anyone to an
+       * old build:
+       *   updateViaCache:"none" — the .htaccess sends `immutable` for every
+       *     .js file, sw.js included. Without this the browser could serve the
+       *     old worker script from its HTTP cache and never notice a deploy.
+       *   the visibility check     — a handset that stays open all shift would
+       *     otherwise only look for a new worker on a cold start.
+       * The worker itself fetches index.html network-first, so a plain reload
+       * already lands on the newest bundle; this is the belt to that's braces.
+       *
+       * `?v=4` is a cache-buster for the CDN, not for the browser. The origin
+       * sends sw.js as no-cache, but Cloudflare had already stored it under the
+       * blanket `.js` rule as immutable for a year and answered every request
+       * with cf-cache-status: HIT — so no new worker could ever be fetched, and
+       * `updateViaCache: "none"` could not help because it only bypasses the
+       * BROWSER cache. A different URL is a different edge cache key. Bump this
+       * alongside CACHE_VERSION whenever the worker has to reach devices that
+       * already hold a stale one.
+       *
+       * v4 carries the pushsubscriptionchange handler — the thing that keeps job
+       * notifications arriving after the push service rotates a subscription. A
+       * handset still running v3 goes quiet and says nothing about it, so this
+       * bump is what actually delivers that fix to phones already in the field.
+       *
+       * v5 makes TAPPING a notification actually open the job. The worker had
+       * already been raised to v5 while this URL still said v4 — so that fix
+       * could not reach a single handset already holding v4: the edge answered
+       * ?v=4 from its cache and the new worker was never fetched. Precisely the
+       * failure the paragraph above describes, caused by bumping one half of
+       * the pair and not the other. Bump BOTH, every time.
+       */
+      /*
+       * Hold on to a /tech deep link across the auth bootstrap.
+       *
+       * Tapping a job notification opens /tech/jobs/17. The app restores the
+       * session from localStorage and marks itself authenticated BEFORE it has
+       * confirmed the staff role, so for the first frames the admin route tree
+       * renders — and that tree answers /tech/* with a redirect to "/". By the
+       * time the technician portal takes over, the requested path is gone and
+       * they land on the job list instead of the job. Every notification tap
+       * from a closed app hit this.
+       *
+       * Stashing the path here, before any of that runs, lets the portal put it
+       * back (src/lib/techNotify.ts) once it is actually mounted. sessionStorage
+       * because it must not survive the tab.
+       */
+      (function () {
+        try {
+          if (/^\/tech\/.+/.test(window.location.pathname)) {
+            sessionStorage.setItem(
+              "mptv_tech_deeplink",
+              window.location.pathname + window.location.search,
+            );
+          }
+        } catch (e) { /* storage disabled — the tap still opens the portal */ }
+      })();
+
+      (function () {
+        if (!("serviceWorker" in navigator)) return;
+        if (!window.isSecureContext) return;
+
+        // True only when a previous worker is already driving this page, i.e.
+        // this is an update rather than the very first install.
+        var hadController = !!navigator.serviceWorker.controller;
+        var reloading = false;
+
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (!hadController || reloading) return;
+          reloading = true;
+          window.location.reload();
+        });
+
+        window.addEventListener("load", function () {
+          navigator.serviceWorker
+            .register("/sw.js?v=13", { scope: "/", updateViaCache: "none" })
+            .then(function (registration) {
+              document.addEventListener("visibilitychange", function () {
+                if (document.visibilityState === "visible") {
+                  registration.update().catch(function () {});
+                }
+              });
+            })
+            .catch(function (err) {
+              // Registration failing is survivable — the portal is an ordinary
+              // web app without it. Log rather than surface it to a technician.
+              console.warn("Service worker registration failed:", err);
+            });
+        });
+      })();
+    </script>
+  </body>
+</html>

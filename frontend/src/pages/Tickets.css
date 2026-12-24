@@ -1,0 +1,68 @@
+@import "./_list-scale.css";
+
+/* Operations ticket board — scoped to the Tickets page only. */
+
+/* Operational pages fill the shell at every browser zoom. A centred max-width
+   leaves unusable gutters beside wide queues and makes the layout look broken. */
+.tickets-page { width: 100%; min-width: 0; padding-bottom: 2rem; }
+/* .tickets-selection-strip is intentionally absent: the row checkbox / selection
+   column was removed from Tickets, so nothing renders that class any more. */
+.tickets-page-header, .tickets-page-actions, .tickets-board-tabs-row, .tickets-live-update, .tickets-filter-bar, .tickets-acceptance, .tickets-problem span, .tickets-queue-metric, .tickets-queue-metric > span, .tickets-tabs { display: flex; align-items: center; }
+
+.tickets-page-header { justify-content: space-between; gap: 1rem; margin-bottom: 1.15rem; }
+.tickets-page-header h1 { margin: 0; color: hsl(var(--foreground)); font-size: var(--list-title); font-weight: var(--list-title-weight); line-height: 1.1; }
+.tickets-page-header p { margin: 0.32rem 0 0; color: hsl(var(--muted-foreground)); font-size: var(--list-subtitle); }
+.tickets-page-actions { flex: none; gap: 0.6rem; }
+
+.tickets-metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+.tickets-queue-metric { min-width: 0; gap: 0.8rem; border: 1px solid hsl(var(--border)); border-radius: 0.82rem; background: hsl(var(--card)); padding: 1rem; text-align: left; color: hsl(var(--foreground)); cursor: pointer; transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+.tickets-queue-metric:hover { transform: translateY(-1px); border-color: hsl(var(--primary) / 0.25); box-shadow: 0 6px 18px rgb(15 23 42 / 0.05); }
+.tickets-queue-metric > span:first-child { height: 2.45rem; width: 2.45rem; flex: none; justify-content: center; border-radius: 0.75rem; }
+.tickets-queue-metric--blue > span:first-child { background: rgb(224 242 254); color: rgb(2 132 199); }.tickets-queue-metric--violet > span:first-child { background: rgb(237 233 254); color: rgb(109 40 217); }.tickets-queue-metric--rose > span:first-child { background: rgb(255 228 230); color: rgb(225 29 72); }
+.tickets-queue-metric > div { min-width: 0; flex: 1; }.tickets-queue-metric small, .tickets-queue-metric strong, .tickets-queue-metric p { display: block; margin: 0; }.tickets-queue-metric small { color: hsl(var(--muted-foreground)); font-size: 0.73rem; }.tickets-queue-metric strong { margin-top: 0.16rem; color: hsl(var(--foreground)); font-size: 1.45rem; line-height: 1.1; }.tickets-queue-metric p { overflow: hidden; margin-top: 0.25rem; color: hsl(var(--muted-foreground)); font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; }.tickets-queue-arrow { margin-left: auto; color: hsl(var(--primary)); font-size: 2rem; font-weight: 300; line-height: 1; }
+
+.tickets-board { overflow: hidden; margin-top: 1rem; border: 1px solid hsl(var(--border)); border-radius: 0.85rem; background: hsl(var(--card)); box-shadow: 0 1px 2px rgb(15 23 42 / 0.025); }
+.tickets-board-tabs-row { min-height: 3.4rem; justify-content: space-between; gap: 1rem; border-bottom: 1px solid hsl(var(--border)); }
+.tickets-tabs { align-self: stretch; gap: 0.1rem; }.tickets-tabs button { display: inline-flex; align-items: center; gap: 0.5rem; border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 0 1rem; color: hsl(var(--muted-foreground)); font-size: 0.82rem; font-weight: 600; cursor: pointer; }.tickets-tabs button:hover { color: hsl(var(--foreground)); background: hsl(var(--muted) / 0.35); }.tickets-tabs button.is-active { border-bottom-color: hsl(var(--primary)); color: hsl(var(--primary)); }.tickets-tabs .badge { border: 0; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }.tickets-tabs button.is-active .badge { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.tickets-live-update { flex: none; gap: 0.4rem; padding-right: 1rem; color: hsl(var(--muted-foreground)); font-size: 0.7rem; }
+
+/*
+ * The filter row wraps against the CARD, not against the browser window.
+ *
+ * It was one nowrap line, and the eight controls on it want about 1410px laid
+ * end to end. The card is the window minus the 250px sidebar and the page
+ * gutters — 1294px on a 1600px screen — so the last two controls, the
+ * customers/operators filter and the search box, hung over the card's right
+ * edge and were clipped by it. The two media queries meant to catch that ask
+ * how wide the WINDOW is (75rem, 58rem), which is the one measurement that does
+ * not describe the space these controls actually have: open or close the
+ * sidebar and the window does not change at all. So they never fired on the
+ * widths where the bar was actually overflowing.
+ *
+ * Wrapping needs no measurement at all — it is the card that runs out of room,
+ * and the line breaks where the card ends. Rows all start at the same left
+ * edge, so the bar still reads as one block rather than a ragged pile.
+ *
+ * An equal-column grid was the other candidate and is rejected on purpose:
+ * every control would be the same width, and the widest label here — "Customers
+ * and operators" — is half again the width of the narrowest, so equal columns
+ * ellipsised it to "Customers and…" at every desktop size. The shared skin
+ * makes the point itself (record-list.css): a filter whose current value you
+ * cannot read is worse than no filter, because you cannot tell what the list
+ * in front of you is showing. Each control keeps the width of its own label.
+ */
+.tickets-filter-bar { flex-wrap: wrap; gap: 0.65rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.22); padding: 0.7rem; }.tickets-filter-bar > [data-radix-popper-content-wrapper] { z-index: 30; }.tickets-filter-bar > button { min-width: 8.9rem; background: hsl(var(--card)); }
+/* No `margin-left: auto` any more. Pushed to the far right it looked deliberate
+   only while the bar was a single line; once the bar wraps, the same rule lands
+   the search box alone at the right end of an otherwise empty row. Sat next to
+   the filters it stays part of the block at every width. */
+.tickets-search { flex: 0 0 13.5rem; width: 13.5rem; }.tickets-search input { background: hsl(var(--card)); }
+
+.tickets-table { width: 100%; border-collapse: collapse; font-size: var(--list-cell); }.tickets-table thead { background: hsl(var(--muted) / 0.5); }.tickets-table th { white-space: nowrap; }.tickets-table th { color: hsl(var(--muted-foreground)); font-size: var(--list-head); font-weight: var(--list-head-weight); letter-spacing: var(--list-head-tracking); text-transform: uppercase; }.tickets-table th button { padding: var(--list-cell-pad) !important; font-size: var(--list-head) !important; font-weight: var(--list-head-weight) !important; letter-spacing: var(--list-head-tracking); }.tickets-table td { height: var(--list-row-h); padding: var(--list-cell-pad); border-top: 1px solid hsl(var(--border)); vertical-align: middle; color: hsl(var(--foreground)); white-space: nowrap; }.tickets-table .badge { padding: 0.3rem 0.65rem; font-size: var(--list-badge); font-weight: 600; }.tickets-table-row { transition: background-color 130ms ease; }.tickets-table-row:hover { background: hsl(var(--primary) / 0.025); }.tickets-table-row--overdue { background: linear-gradient(90deg, rgb(255 241 242), rgb(255 248 249)); }.tickets-table-row--overdue:hover { background: rgb(255 228 230 / 0.65); }.tickets-table-row--escalated { background: rgb(255 247 237 / 0.7); }
+.tickets-number { min-width: 5.35rem; color: hsl(var(--foreground)); font-weight: 700; }.tickets-problem { min-width: 12rem; max-width: 14rem; }.tickets-problem strong, .tickets-subject strong { display: block; overflow: hidden; color: hsl(var(--foreground)); font-size: var(--list-primary); font-weight: var(--list-primary-weight); text-overflow: ellipsis; white-space: nowrap; }.tickets-problem span { gap: 0.22rem; overflow: hidden; margin-top: 0.1rem; color: hsl(var(--muted-foreground)); font-size: var(--list-secondary); text-overflow: ellipsis; white-space: nowrap; }.tickets-problem span svg { flex: none; }.tickets-subject { min-width: 8.5rem; }.tickets-subject span { display: block; margin-top: 0.1rem; color: hsl(var(--muted-foreground)); font-size: var(--list-secondary); }.tickets-tech { min-width: 6.8rem; }.tickets-none { color: hsl(var(--muted-foreground)); font-size: var(--list-secondary); }
+.tickets-acceptance { min-width: 10rem; align-items: flex-start; gap: 0.35rem; }.tickets-acceptance > svg { margin-top: 0.1rem; flex: none; }.tickets-acceptance > span { min-width: 0; }.tickets-acceptance strong, .tickets-acceptance small, .tickets-acceptance em { display: block; }.tickets-acceptance strong { font-size: var(--list-primary); font-weight: var(--list-primary-weight); }.tickets-acceptance small, .tickets-acceptance em { margin-top: 0.08rem; color: hsl(var(--muted-foreground)); font-size: var(--list-secondary); font-style: normal; }.tickets-acceptance em { color: hsl(var(--destructive)); }.tickets-acceptance--accepted { color: rgb(5 150 105); }.tickets-acceptance--overdue { color: hsl(var(--destructive)); }.tickets-acceptance--waiting { color: hsl(var(--muted-foreground)); }.tickets-acceptance--muted { color: hsl(var(--muted-foreground)); }
+.tickets-age { min-width: 4.1rem; color: hsl(var(--muted-foreground)); }.tickets-age.is-risk { color: hsl(var(--destructive)); font-weight: 650; }.tickets-actions-cell { width: 2.9rem; text-align: center; }.tickets-actions-cell > button { height: 1.85rem; width: 1.85rem; }.tickets-pagination { padding: 0.85rem 1rem; border-top: 1px solid hsl(var(--border)); }
+
+@media (max-width: 75rem) { .tickets-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 58rem) { .tickets-page-header { align-items: flex-start; flex-direction: column; }.tickets-page-actions { width: 100%; flex-wrap: wrap; }.tickets-page-actions > button:first-child { flex: 1; }.tickets-metric-grid { grid-template-columns: 1fr; }.tickets-board-tabs-row { align-items: stretch; flex-direction: column; gap: 0; }.tickets-tabs { min-height: 3.2rem; overflow-x: auto; }.tickets-live-update { padding: 0.45rem 0.8rem; border-top: 1px solid hsl(var(--border)); } }
+@media (max-width: 31rem) { .tickets-page-actions { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) 2.55rem; align-items: stretch; }.tickets-page-actions > button:first-child { grid-column: 1 / -1; }.tickets-page-actions > button:nth-child(2) { grid-column: 1; }.tickets-page-actions > div { grid-column: 2; width: 2.55rem; }.tickets-page-actions > div > button { width: 2.55rem; }.tickets-tabs button { padding: 0 0.75rem; }.tickets-queue-metric { padding: 0.85rem; }.tickets-search { flex: 1 1 100%; width: 100%; } }

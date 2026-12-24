@@ -1,0 +1,47 @@
+Options -Indexes
+RewriteEngine On
+RewriteBase /api/
+
+# Pass Authorization header to PHP — required on LiteSpeed (Hostinger)
+# Without this, Bearer tokens are stripped and every authenticated request returns 401
+CGIPassAuth On
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+
+# Block direct access to all non-public directories.
+#
+# `cron` was missing: api/cron/dunning.php was reachable over HTTP with no
+# authentication and its first statement is an UPDATE that suspends tenants.
+# `uploads` was missing too — stored files were served straight off disk,
+# bypassing the authenticated FileStore::stream() route, so anyone who ever
+# saw a path kept permanent access to it (operator Aadhaar and PAN scans
+# included). Nothing in the frontend links there directly; every download
+# goes through an authenticated route.
+# `storage` had the SAME hole as `uploads`: AdminScanInvoiceController writes
+# scan invoices to api/storage/invoices/{tenant}/{invoice_id}.{ext}, served
+# straight off disk with predictable, enumerable filenames — GST numbers,
+# customer names/addresses and totals readable by anyone, no login. Every
+# legitimate download goes through the authenticated ...::download route.
+RewriteRule ^(config|core|models|helpers|middleware|database|controllers|cron|services|uploads|storage|backups|cli)/ - [F,L]
+
+# Extension deny. Note this needs a literal dot, which is exactly why
+# `error_log` slipped through for so long — an underscore, not a dot.
+RewriteRule \.(sql|env|log|md|sh|bak|gz|tgz|ini|yml|yaml)$ - [F,L]
+
+# Belt and braces for the PHP error log, whatever it ends up being named.
+RewriteRule (^|/)error_log$ - [F,L]
+
+# Dotfiles.
+RewriteRule (^|/)\. - [F,L]
+
+# Route all requests to index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
+
+php_flag display_errors off
+php_flag log_errors on
+
+# Outside the document root. A relative value put the log at api/error_log,
+# inside the webroot, where a single request could read every path, SQL error
+# and stack trace the application had ever logged.
+# Set the PHP error log path in the server configuration, outside the web folder.

@@ -1,0 +1,155 @@
+@import "./_list-scale.css";
+
+/*
+ * Fills the page, like every other list.
+ *
+ * This used to be capped at 88rem and centred. On a laptop at 100% that is
+ * invisible; the moment the browser is zoomed out — which is what people do to
+ * get more rows on screen — the CSS viewport grows and the cap does not, so the
+ * table stops dead and leaves a wide empty band down BOTH sides. At a 2560px
+ * viewport that was 448px of nothing on each side of a register that had
+ * columns being truncated to fit.
+ *
+ * A reading-width cap is right for prose. This is a data table whose whole
+ * purpose is to show more at once, and every other list page in the app
+ * (Tickets, Customers, Items) already runs to the edge of the main column.
+ * The DashboardLayout padding is what keeps it off the edge of the screen.
+ */
+.operators-page {
+  width: 100%;
+  padding-bottom: 2rem;
+}
+
+.operators-page-header,
+.operators-page-actions,
+.operators-filter-bar,
+.operators-search,
+.operators-selection-bar,
+.operators-name-cell,
+.operators-location-cell,
+.operators-phone-cell {
+  display: flex;
+  align-items: center;
+}
+
+.operators-page-header { justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; }
+.operators-page-header h1 { margin: 0; color: hsl(var(--foreground)); font-size: var(--list-title); font-weight: var(--list-title-weight); line-height: 1.1; }
+.operators-page-header p { margin: 0.32rem 0 0; color: hsl(var(--muted-foreground)); font-size: var(--list-subtitle); }
+.operators-page-actions { flex: none; gap: 0.65rem; }
+.operators-page-actions > button:first-child { min-width: 9.2rem; }
+.operators-page-actions svg { width: 0.9rem; height: 0.9rem; }
+
+.operators-register {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.78rem;
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.025);
+}
+
+.operators-filter-bar { gap: 0.7rem; min-height: 4.65rem; padding: 0.9rem; border-bottom: 1px solid hsl(var(--border)); }
+/* The trigger lays itself out `justify-between`, which strands the pin at
+   the far left and its label in the middle. Pack them together and pin only
+   the chevron to the right edge. */
+.operators-filter-bar > button[role="combobox"] { justify-content: flex-start; gap: 0.45rem; }
+.operators-filter-bar > button[role="combobox"] > svg:last-child { margin-left: auto; }
+.operators-filter-bar > button[role="combobox"] { height: 2.55rem; flex: none; background: hsl(var(--background)); padding-inline: 0.72rem; color: hsl(var(--foreground)); font-size: 0.78rem; font-weight: 600; }
+.operators-filter-bar > button[role="combobox"] > svg { width: 0.95rem; height: 0.95rem; color: hsl(var(--foreground)); stroke-width: 2.25; }
+.operators-filter-bar > button[role="combobox"] > svg:last-child { color: hsl(var(--muted-foreground)); stroke-width: 2; }
+.operators-filter-bar > button[role="combobox"] > span { color: hsl(var(--foreground)); font-weight: 600; }
+.operators-filter-bar > button[role="combobox"]:nth-of-type(1) { width: 12.5rem; }
+.operators-filter-bar > button[role="combobox"]:nth-of-type(2) { width: 11.5rem; }
+.operators-filter-bar > button[role="combobox"]:nth-of-type(3) { width: 11.5rem; }
+.operators-filter-bar > button[role="combobox"]:nth-of-type(4) { width: 11.5rem; }
+.operators-filter-bar > button[role="combobox"]:nth-of-type(5) { width: 10.5rem; }
+.operators-search { min-width: 15rem; height: 2.55rem; flex: 1; gap: 0.5rem; border: 1px solid hsl(var(--border)); border-radius: 0.55rem; background: hsl(var(--background)); padding: 0 0.72rem; color: hsl(var(--foreground)); }
+.operators-search > svg { width: 0.98rem; height: 0.98rem; flex: none; stroke-width: 2.25; }
+.operators-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: hsl(var(--foreground)); font-size: 0.78rem; font-weight: 600; }
+.operators-search input::placeholder { color: hsl(var(--muted-foreground)); font-weight: 500; }
+
+.operators-selection-bar { gap: 0.7rem; min-height: 2.7rem; border-bottom: 1px solid hsl(var(--primary) / 0.18); background: hsl(var(--primary) / 0.055); padding: 0.45rem 0.9rem; color: hsl(var(--muted-foreground)); font-size: 0.63rem; }
+.operators-selection-bar strong { color: hsl(var(--primary)); font-size: 0.67rem; }
+.operators-selection-bar button { margin-left: auto; border: 0; background: transparent; color: hsl(var(--primary)); font-size: 0.62rem; font-weight: 600; cursor: pointer; }
+.operators-selection-bar button:hover { text-decoration: underline; }
+
+.operators-table-scroll { width: 100%; }
+.operators-table { width: 100%; min-width: 78rem; border-collapse: collapse; font-size: var(--list-cell); }
+.operators-table th:last-child { padding-inline: 0.85rem; }
+.operators-table th { background: hsl(var(--muted) / 0.52); color: hsl(var(--muted-foreground)); font-size: var(--list-head); font-weight: var(--list-head-weight); letter-spacing: var(--list-head-tracking); text-align: left; text-transform: uppercase; white-space: nowrap; }
+.operators-table th > button { padding: var(--list-cell-pad); font-size: var(--list-head); font-weight: var(--list-head-weight); letter-spacing: var(--list-head-tracking); }
+.operators-table td { height: var(--list-row-h); padding: var(--list-cell-pad); border-top: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); vertical-align: middle; white-space: nowrap; }
+.operators-table tbody tr { background: hsl(var(--card)); }
+.operators-table tbody tr:hover { background: hsl(var(--primary) / 0.025); }
+.operators-table tbody tr.is-selected { box-shadow: inset 3px 0 0 hsl(var(--primary)); background: hsl(var(--primary) / 0.045); }
+
+.operators-name-cell { min-width: 13.5rem; gap: 0.68rem; }
+.operators-avatar { display: grid; width: 2.4rem; height: 2.4rem; flex: none; place-items: center; border-radius: 50%; font-size: 0.78rem; font-weight: 650; }
+.operators-avatar--0 { background: rgb(224 242 254); color: rgb(2 132 199); }
+.operators-avatar--1 { background: rgb(237 233 254); color: rgb(109 40 217); }
+.operators-avatar--2 { background: rgb(209 250 229); color: rgb(5 150 105); }
+.operators-avatar--3 { background: rgb(255 228 230); color: rgb(225 29 72); }
+.operators-avatar--4 { background: rgb(254 243 199); color: rgb(180 83 9); }
+.operators-avatar--5 { background: rgb(243 232 255); color: rgb(147 51 234); }
+.operators-name-cell p,
+.operators-location-cell p { min-width: 0; margin: 0; }
+.operators-name-cell strong,
+.operators-name-cell small,
+.operators-location-cell strong,
+.operators-location-cell small { display: block; }
+.operators-name-cell strong { max-width: 13rem; overflow: hidden; color: hsl(var(--foreground)); font-size: var(--list-primary); font-weight: var(--list-primary-weight); text-overflow: ellipsis; }
+.operators-name-cell small { margin-top: 0.1rem; color: hsl(var(--muted-foreground)); font-size: var(--list-secondary); }
+.operators-muted { color: hsl(var(--muted-foreground)) !important; }
+.operators-location-cell { min-width: 11.5rem; gap: 0.5rem; }
+.operators-location-cell > svg { width: 0.92rem; height: 0.92rem; flex: none; color: hsl(var(--muted-foreground)); }
+.operators-location-cell strong { max-width: 11rem; overflow: hidden; color: hsl(var(--foreground)); font-size: 0.78rem; font-weight: 500; text-overflow: ellipsis; }
+.operators-location-cell small { margin-top: 0.1rem; color: hsl(var(--muted-foreground)); font-size: 0.68rem; }
+.operators-phone-cell { min-width: 8.2rem; gap: 0.52rem; font-variant-numeric: tabular-nums; }
+.operators-phone-cell svg { width: 0.88rem; height: 0.88rem; flex: none; color: hsl(var(--muted-foreground)); }
+.operators-stb-cell { text-align: center; font-variant-numeric: tabular-nums; }
+
+.operators-status { display: inline-flex; min-width: 5.2rem; align-items: center; justify-content: center; gap: 0.36rem; border-radius: 999px; padding: 0.3rem 0.65rem; font-size: var(--list-badge); font-weight: 600; }
+.operators-status i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
+.operators-status--active { border-color: rgb(16 185 129 / 0.14) !important; background: rgb(209 250 229) !important; color: rgb(4 120 87) !important; }
+.operators-status--inactive { border-color: rgb(14 165 233 / 0.14) !important; background: rgb(224 242 254) !important; color: rgb(2 132 199) !important; }
+.operators-status--draft { border-color: rgb(245 158 11 / 0.16) !important; background: rgb(254 243 199) !important; color: rgb(180 83 9) !important; }
+.operators-actions-heading { width: 4.5rem; padding: 0.65rem 0.62rem; text-align: center !important; }
+.operators-row-actions { width: 4.5rem; text-align: center; }
+.operators-row-actions > button { display: grid; width: 1.85rem; height: 1.85rem; margin: auto; place-items: center; border: 0; border-radius: 0.42rem; background: transparent; color: hsl(var(--foreground)); cursor: pointer; }
+.operators-row-actions > button:hover { background: hsl(var(--muted)); }
+.operators-row-actions > button svg { width: 0.9rem; height: 0.9rem; }
+
+.operators-pagination { min-height: 3.8rem; padding: 0.55rem 0.9rem; border-top: 1px solid hsl(var(--border)); }
+.operators-pagination > div { padding-top: 0; }
+.operators-pagination > div > span { font-size: 0.75rem; }
+.operators-pagination button { width: 2.1rem; height: 2.1rem; font-size: 0.75rem; }
+/* `width` too, not just height. The rule above sizes every button in this bar
+   to a 2.1rem square, and the rows-per-page control IS a button — it was left
+   33.6px wide, of which 24px is its own padding, so "25" had 9px to live in and
+   showed as half a digit. The shared pager skin (record-list.css) resets the
+   width here for exactly this reason; this page-local copy of those rules had
+   dropped that one property. */
+.operators-pagination [role="combobox"] { width: auto; height: 2.1rem; font-size: 0.75rem; }
+
+@media (max-width: 80rem) {
+  .operators-filter-bar { flex-wrap: wrap; }
+  .operators-filter-bar > button[role="combobox"] { width: calc(25% - 0.53rem) !important; }
+  .operators-filter-bar > button[role="combobox"]:nth-of-type(5) { width: calc(20% - 0.35rem) !important; }
+  .operators-search { flex-basis: calc(80% - 0.35rem); }
+}
+
+@media (max-width: 48rem) {
+  .operators-page-header { align-items: flex-start; flex-direction: column; }
+  .operators-page-actions { width: 100%; }
+  .operators-page-actions > button:first-child { flex: 1; }
+  .operators-filter-bar > button[role="combobox"] { width: calc(50% - 0.35rem) !important; }
+  .operators-filter-bar > button[role="combobox"]:nth-of-type(5) { width: calc(50% - 0.35rem) !important; }
+  .operators-search { flex-basis: 100%; }
+  .operators-selection-bar span { display: none; }
+  .operators-pagination > div { align-items: flex-start; flex-direction: column; }
+}
+
+@media (max-width: 30rem) {
+  .operators-filter-bar > button[role="combobox"] { width: 100% !important; }
+  .operators-filter-bar > button[role="combobox"]:nth-of-type(5) { width: 100% !important; }
+  .operators-page-header h1 { font-size: 1.55rem; }
+}

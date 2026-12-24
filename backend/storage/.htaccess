@@ -1,0 +1,9 @@
+# Scan-invoice storage — never web-accessible. Belt-and-braces in addition to
+# the parent api/.htaccess directory deny rule (see DEPLOYMENT-SECURITY.md).
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

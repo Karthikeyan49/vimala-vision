@@ -1,0 +1,135 @@
+/*
+ * The create / edit page: back link and title, section cards on the left, the summary on the right, and the bar with
+ * Cancel and Save at the bottom edge. `.record-form` is set only by components/erp/FormPage.tsx, so nothing outside a
+ * form page is reached; the rules for the boxes themselves (`form[data-record-form]`) hold in pop-ups too.
+ */
+
+.record-form { padding-top: 1rem; display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 1.5rem; }
+
+.record-form h1 { font-size: clamp(1.4rem, 2vw, 1.75rem); font-weight: 700; }
+
+.record-form [data-form-page-icon] {
+  display: inline-flex;
+  height: 3.25rem;
+  width: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid hsl(var(--primary) / 0.12);
+  border-radius: 0.875rem;
+  background: hsl(var(--primary) / 0.08);
+  color: hsl(var(--primary));
+}
+
+.record-form [data-form-layout] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.record-form [data-form-layout][data-has-side] { grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); }
+.record-form [data-form-main],
+.record-form [data-form-side] { display: flex; min-width: 0; flex-direction: column; gap: 1rem; }
+
+/* A section is a card of its own — the form reads as a set of named parts. */
+.record-form [data-form-section] {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.875rem;
+  background: hsl(var(--card));
+  padding: 1rem 1.1rem 1.2rem;
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.025);
+}
+.record-form [data-form-section-heading] { display: flex; min-width: 0; align-items: flex-start; gap: 0.75rem; }
+.record-form [data-form-section-heading] h2 { margin: 0; color: hsl(var(--foreground)); font-size: 1rem; font-weight: 650; line-height: 1.25rem; }
+.record-form [data-form-section-heading] p { margin: 0.18rem 0 0; color: hsl(var(--muted-foreground)); font-size: 0.8125rem; line-height: 1.2rem; }
+
+.record-form [data-form-section-icon] {
+  display: inline-flex;
+  height: 2.5rem;
+  width: 2.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background: hsl(var(--primary) / 0.09);
+  color: hsl(var(--primary));
+}
+
+/* Controls: one height, the page's grey ground, a soft primary focus ring. */
+.record-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, button[role="combobox"]) { min-height: 2.5rem; }
+.record-form :is(input, textarea, select):focus-visible {
+  border-color: hsl(var(--primary) / 0.55);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
+}
+
+.record-form [data-input-icon] { position: relative; min-width: 0; }
+.record-form [data-input-icon] > svg {
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+.record-form [data-input-icon] > input,
+.record-form [data-input-icon] > div > input { padding-left: 2.45rem; }
+
+/* Section cards inside a form (SectionCard) take the same card treatment. */
+.record-form [data-panel] { border-radius: 0.875rem; box-shadow: 0 1px 2px hsl(var(--foreground) / 0.025); }
+.record-form [data-panel-head] { border-bottom: 0; padding-bottom: 0; }
+.record-form [data-panel-head] h2 { font-size: 1rem; font-weight: 650; }
+.record-form [data-panel-head] p { font-size: 0.8125rem; }
+
+/* ── Fields ── */
+
+[data-form-section] > * + * { margin-top: 1rem; }
+button[data-form-section-heading] { align-items: center; }
+/* Every box fills its half of the row, so left and right edges line up down the form. */
+form[data-record-form] .grid > * { --field-cap: none; }
+form[data-record-form] .grid > * > :is(.max-w-xs, .max-w-sm, .max-w-\[10rem\], .max-w-\[12rem\]) { max-width: none; }
+.record-form [data-form-section] .grid { gap: 1rem; }
+
+/* Two fields in a row beside a summary; a form without one has room for three. */
+@media (min-width: 640px) {
+  .record-form [data-form-section] .grid:is(.sm\:grid-cols-4, .lg\:grid-cols-4, .sm\:grid-cols-3):not([data-keep-cols]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-form [data-form-section] .grid.sm\:grid-cols-3:not([data-keep-cols]) > :is(.sm\:col-span-2, .sm\:col-span-3),
+  .record-form [data-form-section] .grid:is(.sm\:grid-cols-4, .lg\:grid-cols-4):not([data-keep-cols]) > :is(.sm\:col-span-3, .sm\:col-span-4, .lg\:col-span-4) { grid-column: 1 / -1; }
+  .record-form [data-form-section] .grid:is(.sm\:grid-cols-4, .lg\:grid-cols-4):not([data-keep-cols]) > :is(.sm\:col-span-2, .lg\:col-span-2) { grid-column: span 1; }
+}
+@media (min-width: 80rem) {
+  .record-form [data-form-layout]:not([data-has-side]) [data-form-section] .grid:is(.sm\:grid-cols-4, .lg\:grid-cols-4, .sm\:grid-cols-3):not([data-keep-cols]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Long text always takes the row. */
+.record-form [data-form-section] .grid > :has(> textarea) { grid-column: 1 / -1; }
+
+/* ── Cancel and Save ── */
+
+/* At the bottom edge of the window while the form is longer than it, from side to side, on a solid ground. The page
+   keeps the bar's height free under the last field, and a box reached with Tab scrolls clear of it. */
+.record-form [data-form-bar] {
+  position: sticky;
+  z-index: 20;
+  bottom: -1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin: 0 -1rem -1rem;
+  padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom));
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+.record-form [data-form-actions] { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.record-form [data-form-actions] button { min-height: 2.4rem; }
+.record-form :is(input, textarea, button) { scroll-margin-bottom: 6rem; }
+@media (min-width: 768px) {
+  .record-form [data-form-bar] { bottom: -1.5rem; margin: 0 -1.5rem -1.5rem; padding-inline: 1.5rem; }
+}
+
+@media (max-width: 72rem) {
+  .record-form [data-form-layout][data-has-side] { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 42rem) {
+  .record-form [data-form-section] { border-radius: 0.75rem; padding: 0.875rem; }
+  .record-form [data-form-actions] { width: 100%; }
+  .record-form [data-form-actions] button { flex: 1; }
+}

@@ -1,0 +1,2 @@
+html[data-ui="enterprise"] [data-keyboard-highlight] > td { background: hsl(var(--primary) / 0.09); }
+html[data-ui="enterprise"] [data-keyboard-highlight] { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }

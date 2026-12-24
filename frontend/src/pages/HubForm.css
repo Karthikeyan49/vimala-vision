@@ -1,0 +1,574 @@
+/* Hub create/edit — scoped to this workflow so the existing ERP shell stays intact. */
+
+.hub-form-page {
+  width: 100%;
+  min-width: 0;
+}
+
+.hub-form-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.78rem;
+}
+
+.hub-form-breadcrumb button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: color 160ms ease;
+}
+
+.hub-form-breadcrumb button:hover {
+  color: hsl(var(--primary));
+}
+
+.hub-form-breadcrumb svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.hub-form-breadcrumb > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  opacity: 0.55;
+}
+
+.hub-form-breadcrumb span {
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+.hub-form-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.hub-form-title-wrap {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1rem;
+}
+
+.hub-form-page-icon {
+  display: inline-flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(14 165 233 / 0.08);
+  border-radius: 0.9rem;
+  background: linear-gradient(145deg, rgb(224 242 254), rgb(239 246 255));
+  color: rgb(14 139 218);
+}
+
+.hub-form-page-icon svg {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+
+.hub-form-page-header h1 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: clamp(1.55rem, 2vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.hub-form-page-header p {
+  margin: 0.25rem 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+}
+
+.hub-form-page-header .lucide,
+.hub-form-actions .lucide,
+
+.hub-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 20rem);
+  align-items: start;
+  gap: 1rem;
+}
+
+.hub-form-main,
+.hub-form-aside {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.hub-form-aside {
+  position: sticky;
+  top: 0;
+}
+
+.hub-form-section,
+.hub-form-aside-card {
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.8rem;
+  background: hsl(var(--card));
+  padding: 0.8rem 0.95rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.02);
+}
+
+.hub-form-section-topline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.hub-form-section-heading,
+.hub-form-aside-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.hub-form-section-heading h2,
+.hub-form-aside-heading h2 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 0.93rem;
+  font-weight: 650;
+  line-height: 1.2rem;
+}
+
+.hub-form-section-heading p,
+.hub-form-aside-heading p {
+  margin: 0.15rem 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.73rem;
+  line-height: 1rem;
+}
+
+.hub-form-section-icon,
+.hub-form-aside-icon {
+  display: inline-flex;
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.7rem;
+  background: linear-gradient(145deg, rgb(224 242 254), rgb(239 246 255));
+  color: rgb(14 139 218);
+}
+
+.hub-form-section-icon svg,
+.hub-form-aside-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* The per-field asterisk keeps this colour now that the note explaining it has
+   gone from the section head — the mark is the explanation. */
+.hub-form-label > span {
+  color: hsl(var(--destructive));
+}
+
+.hub-form-fields {
+  display: grid;
+  min-width: 0;
+  gap: 0.7rem 1rem;
+  margin-top: 0.72rem;
+}
+
+.hub-form-fields--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hub-form-field {
+  position: relative;
+  min-width: 0;
+}
+
+.hub-form-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: hsl(var(--foreground));
+  font-size: 0.72rem;
+  font-weight: 550;
+}
+
+.hub-form-control-shell {
+  position: relative;
+  min-width: 0;
+}
+
+.hub-form-control-shell > svg {
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  top: 0.67rem;
+  left: 0.72rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.hub-form-control-shell > input,
+.hub-form-control-shell > div > input,
+.hub-form-control-shell > button,
+.hub-form-control-shell--select > div > button,
+.hub-form-control-shell--select > button {
+  width: 100%;
+  min-height: 2.35rem;
+  padding-left: 2.25rem;
+  border-color: hsl(var(--border));
+  background: hsl(var(--background));
+}
+
+.hub-form-control-shell--textarea > svg {
+  top: 0.78rem;
+}
+
+.hub-form-control-shell--textarea textarea {
+  min-height: 3.65rem;
+  padding-top: 0.68rem;
+  padding-left: 2.25rem;
+  resize: vertical;
+}
+
+.hub-form-control-shell :is(input, textarea, button):focus-visible {
+  border-color: hsl(var(--primary) / 0.55);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.09);
+}
+
+.hub-form-section--inline {
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+
+.hub-form-section--inline .hub-form-fields {
+  margin-top: 0;
+}
+
+.hub-form-field--counted > span,
+.hub-form-char-count {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.28rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.61rem;
+}
+
+.hub-form-field--counted textarea,
+.hub-form-field--materials textarea {
+  padding-bottom: 1.2rem;
+}
+
+.hub-form-section--premises > .hub-form-section-heading {
+  margin-bottom: 0.65rem;
+}
+
+.hub-form-premises-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+  padding-left: 3.2rem;
+}
+
+.hub-form-field--materials {
+  grid-column: 2;
+  grid-row: 3 / span 2;
+}
+
+.hub-form-section--coverage {
+  display: grid;
+  grid-template-columns: minmax(10.5rem, 12.5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6rem 1rem;
+}
+
+.hub-form-location-link {
+  min-width: 0;
+}
+
+.hub-form-location-link label {
+  font-size: 0.72rem;
+}
+
+.hub-form-location-link input {
+  min-height: 2.35rem;
+}
+
+.hub-form-location-link p {
+  margin-top: 0.2rem;
+  font-size: 0.64rem;
+}
+
+.hub-form-coverage-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(7rem, 1fr)) minmax(10rem, 1fr) minmax(9rem, 0.8fr);
+  align-items: end;
+  gap: 0.65rem;
+  padding-left: 3.2rem;
+}
+
+.hub-form-map-link,
+.hub-form-coverage-hint {
+  grid-column: 1 / -1;
+  margin: 0 0 0 3.2rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.65rem;
+}
+
+.hub-form-map-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.35rem;
+  color: hsl(var(--primary));
+  font-weight: 550;
+}
+
+.hub-form-map-link:hover {
+  text-decoration: underline;
+}
+
+.hub-form-map-link svg {
+  width: 0.78rem;
+  height: 0.78rem;
+}
+
+.hub-form-section--notes {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
+.hub-form-edit-note {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.72rem;
+}
+
+.hub-form-edit-note svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: rgb(5 150 105);
+}
+
+.hub-form-aside-card {
+  padding: 0.9rem;
+}
+
+.hub-form-map {
+  position: relative;
+  height: 13rem;
+  margin-top: 0.8rem;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.65rem;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.1)),
+    rgb(239 246 255);
+}
+
+.hub-form-map iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.hub-form-map-label {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 1.5rem);
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid rgb(226 232 240 / 0.9);
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.94);
+  padding: 0.45rem 0.65rem;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 0.1);
+  text-align: center;
+}
+
+.hub-form-map-label strong {
+  max-width: 11rem;
+  overflow: hidden;
+  color: hsl(var(--foreground));
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hub-form-map-label span {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.62rem;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/* Was sticky to the bottom of the viewport, floating over the form on a
+   blurred panel. It now sits where the typing ends, like every other form. */
+.hub-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  padding: 0.8rem 0 calc(0.8rem + env(safe-area-inset-bottom));
+}
+
+.hub-form-actions button {
+  min-width: 7rem;
+}
+
+.hub-form-actions button:last-child {
+  min-width: 9rem;
+  box-shadow: 0 6px 18px hsl(var(--primary) / 0.15);
+}
+
+.hub-form-loading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 0.8rem;
+}
+
+.hub-form-loading > :nth-child(1),
+.hub-form-loading > :nth-child(2) {
+  min-height: 10rem;
+}
+
+@media (max-width: 78rem) {
+  .hub-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hub-form-aside {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hub-form-actions {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 64rem) {
+  .hub-form-section--inline,
+  .hub-form-section--coverage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hub-form-section--inline > .hub-form-field,
+  .hub-form-section--inline > .hub-form-fields,
+  .hub-form-location-link {
+    margin-top: 0.65rem;
+  }
+
+  .hub-form-premises-grid,
+  .hub-form-coverage-fields {
+    padding-left: 0;
+  }
+
+  .hub-form-coverage-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hub-form-map-link,
+  .hub-form-coverage-hint {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 44rem) {
+  .hub-form-page-header {
+    align-items: flex-start;
+  }
+
+  .hub-form-page-header > button {
+    padding-inline: 0.65rem;
+    font-size: 0;
+  }
+
+  .hub-form-page-header > button svg {
+    margin: 0;
+  }
+
+  .hub-form-page-header p {
+    font-size: 0.75rem;
+    line-height: 1.1rem;
+  }
+
+  .hub-form-page-icon {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .hub-form-section,
+  .hub-form-aside-card {
+    padding: 0.8rem;
+  }
+
+  .hub-form-section-topline {
+    display: block;
+  }
+
+  .hub-form-fields--two,
+  .hub-form-premises-grid,
+  .hub-form-coverage-fields,
+  .hub-form-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hub-form-field--materials {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .hub-form-aside {
+    display: flex;
+  }
+
+  .hub-form-map {
+    height: 15rem;
+  }
+
+  .hub-form-actions {
+    justify-content: stretch;
+  }
+
+  .hub-form-actions button {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-form-breadcrumb button {
+    transition: none;
+  }
+}

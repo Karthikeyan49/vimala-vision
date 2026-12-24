@@ -1,0 +1,53 @@
+{
+  "id": "/tech",
+  "name": "Vimala Vision Staff",
+  "short_name": "Vimala Staff",
+  "description": "Jobs, collection, materials and attendance for Vimala Vision staff.",
+  "start_url": "/tech",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "portrait",
+  "theme_color": "#2e3192",
+  "background_color": "#ffffff",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/app-icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/app-icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/app-icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    { "name": "My jobs",     "url": "/tech",          "icons": [{ "src": "/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "My machines", "url": "/tech/machines", "icons": [{ "src": "/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Me",          "url": "/tech/me",       "icons": [{ "src": "/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

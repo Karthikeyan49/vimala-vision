@@ -1,0 +1,98 @@
+Options -Indexes
+RewriteEngine On
+RewriteBase /
+
+# ── Deny rules ────────────────────────────────────────────────────────────
+# These MUST come before the SPA rewrite below. That rewrite is guarded by
+# `RewriteCond %{REQUEST_FILENAME} !-d`, so a request for a REAL directory
+# skips it entirely and the server hands the file over directly. `database/`
+# is a real directory here, which is how `database/auth_tables.sql` — the
+# full schema, including the seeded admin's bcrypt hash — was being served to
+# anyone who asked, and how `database/migrate.php` was reachable and
+# executable over HTTP with no authentication at all.
+RewriteRule ^(database|node_modules|src|tests|scripts)/ - [F,L]
+
+# Nothing with these extensions is ever a public asset.
+RewriteRule \.(sql|env|log|md|sh|bak|gz|tgz|ini|yml|yaml)$ - [F,L]
+
+# Dotfiles: .env, .git, .vscode, editor leftovers. Expressed as a rewrite
+# rather than <FilesMatch> so it behaves identically under LiteSpeed.
+RewriteRule (^|/)\. - [F,L]
+
+# ── SPA routing ───────────────────────────────────────────────────────────
+# Don't rewrite real files or directories
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Don't rewrite /api/ requests — let PHP handle them
+RewriteCond %{REQUEST_URI} !^/api/
+
+# Everything else → React SPA
+RewriteRule ^(.*)$ index.html [QSA,L]
+
+# ── Security headers ──────────────────────────────────────────────────────
+# The app previously sent none of these. nosniff stops a response being
+# MIME-sniffed into an executable type; DENY makes the admin UI unframeable,
+# so a destructive action cannot be clickjacked.
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  # Content-Security-Policy: the last line of defence if markup is ever injected
+  # into a page. The SPA runs entirely from this origin; the only cross-origin
+  # needs are Google Fonts (stylesheet + the font files it pulls) and the API,
+  # which lives on its own https origin (covered by connect-src https:).
+  #   script-src carries 'unsafe-inline' ONLY because index.html registers the
+  #     service worker from an inline <script> that this build can't externalise.
+  #     DEPLOYMENT-SECURITY.md documents how to drop it. The bundled app code is
+  #     loaded as /src/main.tsx (a same-origin src=, so 'self' already covers it).
+  #   style-src needs 'unsafe-inline' because React/Tailwind/shadcn set element
+  #     styles at runtime, and index.html carries an inline <style> block.
+  #   frame-ancestors 'none' backs up X-Frame-Options for browsers that honour it.
+  #   frame-src MUST list blob:. Stored documents are fetched with the bearer
+  #     token and rendered from an object URL — FilePreviewDialog puts a PDF in
+  #     <iframe src="blob:…">. With no frame-src the directive falls back to
+  #     default-src 'self', a blob: URL is not 'self', and the browser refuses to
+  #     frame it: "Framing 'blob:…' violates … default-src 'self'". The iframe
+  #     still fires onload, so nothing errors — the pane is simply blank. That is
+  #     the white screen the operator documents page was reporting after this
+  #     policy shipped. img-src already carries blob: for the same reason, which
+  #     is why photos kept working and only the PDFs went white.
+  #     object-src stays 'none': the viewer uses an iframe, not <object>.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' blob:; object-src 'none'"
+</IfModule>
+
+# No-cache for index.html (always serve latest deploy)
+<Files "index.html">
+  Header always set Cache-Control "no-cache, no-store, must-revalidate"
+  Header always set Pragma "no-cache"
+  Header always set Expires "0"
+</Files>
+
+# Long-term cache for hashed assets
+<FilesMatch "\.(js|css|png|jpg|jpeg|svg|ico|woff|woff2|ttf)$">
+  Header always set Cache-Control "public, max-age=31536000, immutable"
+</FilesMatch>
+
+# ── PWA control files (field-technician portal) ───────────────────────────
+# These MUST come after the immutable block above, which matches `sw.js` by
+# extension and would otherwise pin the service worker for a year — a worker
+# that can never update is worse than no worker at all, because it decides
+# what every other file resolves to. The manifest and the icons it names are
+# not content-hashed either, so they are revalidated rather than frozen.
+<Files "sw.js">
+  Header always set Cache-Control "no-cache, no-store, must-revalidate"
+  Header always set Service-Worker-Allowed "/"
+</Files>
+<Files "manifest.webmanifest">
+  Header always set Cache-Control "no-cache, must-revalidate"
+</Files>
+<FilesMatch "^(icon-|apple-touch-icon).*\.png$">
+  Header always set Cache-Control "public, max-age=86400, must-revalidate"
+</FilesMatch>
+
+# The manifest needs a JSON media type or Safari ignores it.
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+</IfModule>

@@ -1,0 +1,56 @@
+/*
+ * A small table drawn as cards (hooks/useTableCards.ts): used by MiniTable, LineEditor, the Cash & Bank book and the
+ * goods receipt lines. The markup stays one <table>, so a box keeps its focus and its value when the shape changes.
+ *
+ *   [data-card-table]   the box around the table
+ *   [data-cards]        set on it when the table does not fit
+ *   td[data-label]      the column's heading, written over the value
+ *   td[data-control]    a tick box, a button or a menu: no heading
+ *   td[data-wide]       takes the whole width of the card
+ */
+[data-card-table][data-cards] { overflow-x: visible; }
+[data-card-table][data-cards] > table,
+[data-card-table][data-cards] > table > :is(tbody, tfoot) { display: block; width: 100%; min-width: 0; }
+[data-card-table][data-cards] > table > thead { display: none; }
+[data-card-table][data-cards] > table > :is(tbody, tfoot) > tr {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr));
+  gap: 0.55rem 0.9rem;
+  align-items: start;
+  padding: 0.75rem 0.9rem;
+}
+[data-card-table][data-cards] > table > :is(tbody, tfoot) > tr:not(:first-child),
+[data-card-table][data-cards] > table > tbody + tbody > tr:first-child { border-top: 1px solid hsl(var(--border)); }
+[data-card-table][data-cards] > table > :is(tbody, tfoot) > tr > td {
+  display: block;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  padding: 0 !important;
+  border: 0 !important;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The first named cell is the card's title. */
+[data-card-table][data-cards]:not([data-size-grid]) > table > tbody > tr > td:first-child:not([data-control]),
+[data-card-table][data-cards] > table > tbody > tr > td[data-control]:first-child + td,
+[data-card-table][data-cards] > table > :is(tbody, tfoot) > tr > td:is([data-wide], [colspan]) { grid-column: 1 / -1; }
+[data-card-table][data-cards]:not([data-size-grid]) > table > tbody > tr > td:first-child:not([data-control]) { font-weight: 600; }
+[data-size-grid][data-cards] > table > tbody > tr { grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr)); }
+[data-size-grid][data-cards] > table > tbody > tr > td[data-label]:first-child::before,
+[data-card-table][data-cards] > table > tbody > tr > td[data-label]:not(:first-child)::before {
+  content: attr(data-label);
+  display: block;
+  margin-bottom: 0.1rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-align: left;
+}
+[data-card-table][data-cards] > table > :is(tbody, tfoot) > tr > td:empty { display: none; }
+/* A form's line: the item on top, its boxes in a row under it, the bin at the end. */
+[data-line-table][data-cards] > table > tbody > tr { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); align-items: start; }
+/* The boxes stand on one line, whatever a cell writes under its box; the bin has no label above it, so it moves down by one. */
+[data-line-table][data-cards] > table > tbody > tr > td[data-line-remove] { grid-column: -2 / -1; justify-self: end; padding-top: 1.35rem; }

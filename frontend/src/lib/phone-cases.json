@@ -1,0 +1,25 @@
+[
+  { "why": "the ordinary case",                     "input": "9445012345",       "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "spaces and a dash, as people write it", "input": "94450-12345",      "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "spaced out",                            "input": " 94450 12345 ",    "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "the way it shows on a phone",           "input": "+91 94450 12345",  "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "country code, no plus",                 "input": "919445012345",     "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "country code in brackets",              "input": "(+91) 9445012345", "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "trunk zero, as dialled from a landline","input": "09445012345",      "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "a real mobile that starts 91",          "input": "9123456789",       "core": "9123456789",  "field": "9123456789", "dropped": false, "valid": true },
+  { "why": "a real mobile that starts 0-free 6",    "input": "6123456789",       "core": "6123456789",  "field": "6123456789", "dropped": false, "valid": true },
+  { "why": "a trunk zero that normalises cleanly",    "input": "08600000077",      "core": "8600000077",  "field": "8600000077", "dropped": false, "valid": true },
+
+  { "why": "one digit short",            "input": "995000083",        "core": "995000083",   "field": "995000083",  "dropped": false, "valid": false },
+  { "why": "one digit over",             "input": "94400000999",      "core": "94400000999", "field": "9440000099", "dropped": true,  "valid": false },
+  { "why": "one digit over, second case",             "input": "88700000581",      "core": "88700000581", "field": "8870000058", "dropped": true,  "valid": false },
+  { "why": "a landline: the trunk 0 comes off and what is left is not a mobile", "input": "04172 222333", "core": "4172222333", "field": "4172222333", "dropped": false, "valid": false },
+  { "why": "starts 5, not a mobile prefix",         "input": "5445012345",       "core": "5445012345",  "field": "5445012345", "dropped": false, "valid": false },
+  { "why": "starts 0 at ten digits, so no strip",   "input": "0445012345",       "core": "0445012345",  "field": "0445012345", "dropped": false, "valid": false },
+  { "why": "nothing at all",                        "input": "",                 "core": "",            "field": "",           "dropped": false, "valid": false },
+  { "why": "punctuation only",                      "input": "+- ()",            "core": "",            "field": "",           "dropped": false, "valid": false },
+  { "why": "letters",                               "input": "call me",          "core": "",            "field": "",           "dropped": false, "valid": false },
+  { "why": "letters mixed in with the number",      "input": "94450abc12345",    "core": "9445012345",  "field": "9445012345", "dropped": false, "valid": true },
+  { "why": "two numbers crammed in one field",      "input": "9445012345/9445012346", "core": "94450123459445012346", "field": "9445012345", "dropped": true, "valid": false },
+  { "why": "a foreign number, left alone to fail",  "input": "+1 415 555 0123",  "core": "14155550123", "field": "1415555012", "dropped": true,  "valid": false }
+]

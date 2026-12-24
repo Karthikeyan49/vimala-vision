@@ -1,0 +1,59 @@
+/*
+ * The one type scale every record list uses.
+ *
+ * ## Why this file exists
+ *
+ * The bespoke list pages each grew their own numbers. Operators settled on a
+ * 0.78rem table with 0.7rem/0.85rem cells and a 4.15rem row; Tickets settled on
+ * 0.72rem with 0.62rem/0.55rem cells and no row height. Nothing was wrong with
+ * either in isolation — but they sit one sidebar click apart, so moving between
+ * them changes the size of every word on screen, and people were zooming the
+ * browser in and out to compensate for a difference the app invented.
+ *
+ * Operators is the reference: it is the densest register in the product that is
+ * still comfortable to read across, and its 4.15rem row is what makes a
+ * two-line cell (name over code) sit properly. So these are its numbers, lifted
+ * out where more than one page can use them.
+ *
+ * ## Using it
+ *
+ * `@import "./_list-scale.css";` at the top of a page stylesheet, then reach
+ * for the variables instead of typing a size:
+ *
+ *     .thing-table    { font-size: var(--list-cell); }
+ *     .thing-table td { height: var(--list-row-h); padding: var(--list-cell-pad); }
+ *
+ * Adding a number here is cheap; adding one to a page is how the drift started.
+ * If a page needs a size this file does not have, the question to ask first is
+ * whether the other lists should have it too.
+ */
+
+:root {
+  /* ── The table ──────────────────────────────────────────────────────── */
+  /** Body text in a cell. The base everything else is judged against. */
+  --list-cell: 0.78rem;
+  /** Column headings: uppercase, so smaller without reading as smaller. */
+  --list-head: 0.66rem;
+  --list-head-weight: 600;
+  --list-head-tracking: 0.035em;
+  /** Vertical rhythm. The height is what keeps a two-line cell honest. */
+  --list-row-h: 4.15rem;
+  --list-cell-pad: 0.7rem 0.85rem;
+
+  /* ── Inside a cell ──────────────────────────────────────────────────── */
+  /** The name — the thing being scanned for, so it is the largest cell text. */
+  --list-primary: 0.82rem;
+  --list-primary-weight: 600;
+  /** The code or area under it. Support, deliberately quieter. */
+  --list-secondary: 0.7rem;
+  /** Status pills and the like. */
+  --list-badge: 0.7rem;
+
+  /* ── The furniture above the table ──────────────────────────────────── */
+  --list-title: clamp(1.55rem, 2.2vw, 2rem);
+  --list-title-weight: 760;
+  --list-subtitle: 0.82rem;
+  /** Filter chips, search boxes: one height so a filter bar lines up. */
+  --list-control-h: 2.55rem;
+  --list-control: 0.78rem;
+}

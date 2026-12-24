@@ -1,0 +1,45 @@
+# Dependencies and builds
+node_modules/
+dist/
+dist-qa/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+sftp.json
+
+# Customer data: portal downloads, dumps and uploads
+*.xlsx
+*.xls
+*.csv
+*.sql.gz
+*.dump
+database/_snapshots/
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Android builds
+*.apk
+*.aab
+android/.gradle/
+android/app/build/
+android/local.properties
+
+# System, logs and editors
+.DS_Store
+Thumbs.db
+*.log
+error_log
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+.claude/settings.local.json
