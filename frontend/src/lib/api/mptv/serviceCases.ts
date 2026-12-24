@@ -22,9 +22,8 @@ export const serviceCaseApi = {
   create: (body: SerialCheckPayload & {
     unit_id: number;
     source?: "return" | "old_stock";
-    party_type?: "customer" | "operator";
+    party_type?: "customer";
     customer_id?: number;
-    operator_id?: number;
     received_on?: string;
     problem?: string;
     notes?: string;

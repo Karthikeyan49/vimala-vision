@@ -195,8 +195,8 @@ export default function Tickets() {
   const exportColumns: Array<ExportColumn<Ticket>> = [
     { key: "ticket_number", label: "Ticket", value: (ticket) => ticket.ticket_number },
     { key: "title", label: "Problem summary", value: (ticket) => ticket.title },
-    { key: "subject", label: "Customer or operator", value: (ticket) => ticket.subject_name ?? "" },
-    { key: "hub_name", label: "Hub", value: (ticket) => ticket.hub_name ?? "" },
+    { key: "subject", label: "Customer", value: (ticket) => ticket.subject_name ?? "" },
+    { key: "hub_name", label: "Area", value: (ticket) => ticket.hub_name ?? "" },
     { key: "technician", label: "Assigned technician", value: (ticket) => ticketTeamLabel(ticket, "full") },
     { key: "status", label: "Lifecycle status", value: (ticket) => humanise(ticket.status) },
     { key: "accepted_at", label: "Accepted at", value: (ticket) => ticket.accepted_at ?? "" },
@@ -219,16 +219,12 @@ export default function Tickets() {
      * Everything below is already on the row the list returns; nothing extra
      * is fetched to write it out.
      */
-    { key: "subject_type",  label: "Belongs to",     value: (t) => humanise(t.subject_type ?? ""), offByDefault: true },
     { key: "subject_code",  label: "Customer code",  value: (t) => t.subject_code ?? "", offByDefault: true },
     { key: "subject_phone", label: "Phone",          value: (t) => t.subject_phone ?? "", offByDefault: true },
     { key: "customer_area", label: "Customer area",  value: (t) => t.customer_area ?? "", offByDefault: true },
     { key: "customer_address", label: "Address",     value: (t) => t.customer_address ?? "", offByDefault: true },
-    { key: "operator_name", label: "Operator",       value: (t) => t.operator_name ?? "", offByDefault: true },
-    { key: "operator_code", label: "Operator TCCL ID",  value: (t) => t.operator_tccl ?? t.operator_code ?? "", offByDefault: true },
     { key: "machine_code",  label: "Asset",          value: (t) => t.machine_code ?? "", offByDefault: true },
     { key: "machine_model", label: "Asset model",    value: (t) => t.machine_model ?? "", offByDefault: true },
-    { key: "trunk_link",    label: "Trunk link",     value: (t) => t.trunk_link_name ?? "", offByDefault: true },
     { key: "description",   label: "About",          value: (t) => t.description ?? "", offByDefault: true },
     { key: "line_category", label: "Line at fault",  value: (t) => humanise(t.line_category ?? ""), offByDefault: true },
     { key: "defect_category", label: "Defect",       value: (t) => humanise(t.defect_category ?? ""), offByDefault: true },
@@ -292,7 +288,7 @@ export default function Tickets() {
         onOpenChange={setExportOpen}
         reportKey="list-tickets"
         title="Tickets"
-        filename={`mptv-tickets-${new Date().toISOString().slice(0, 10)}`}
+        filename={`tickets-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={rows}
         fetchAll={list.fetchAll}
@@ -322,20 +318,19 @@ export default function Tickets() {
           <Select value={list.filters.resolution_type || "all"} onValueChange={(value) => list.setFilter("resolution_type", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Fixed any way</SelectItem><SelectItem value="remote">Fixed without a visit</SelectItem><SelectItem value="in_person">Technician visited</SelectItem></SelectContent></Select>
           <Select value={list.filters.priority || "all"} onValueChange={(value) => list.setFilter("priority", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Any urgency</SelectItem><SelectItem value="urgent">Urgent</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="medium">Medium</SelectItem><SelectItem value="low">Low</SelectItem></SelectContent></Select>
           {/* The shared filter, like every other control in this bar. It was
-              a bare MapPin icon button opening a plain menu of all 44 hubs:
+              a bare MapPin icon button opening a plain menu of all areas:
               unlabelled, unsearchable, and tall enough that it opened UPWARDS
               over the page. FilterSelect carries its label, caps the list at
               18rem so it drops down, and brings the search box. */}
           <FilterSelect
             icon={MapPin}
-            allLabel="All hubs"
-            ariaLabel="Filter by hub"
+            allLabel="All areas"
+            ariaLabel="Filter by area"
             value={list.filters.hub_id || ""}
             onChange={(value) => list.setFilter("hub_id", value)}
             options={hubs.map((hub) => ({ value: String(hub.id), label: hub.name }))}
           />
-          <Select value={list.filters.subject_type || "all"} onValueChange={(value) => list.setFilter("subject_type", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Customers and operators</SelectItem><SelectItem value="customer">Customers only</SelectItem><SelectItem value="operator">Operators only</SelectItem></SelectContent></Select>
-          <SearchInput containerClassName="tickets-search" placeholder="Search ticket, problem, name or TCCL ID…" value={list.search} onChange={(event) => list.setSearch(event.target.value)} />
+          <SearchInput containerClassName="tickets-search" placeholder="Search ticket, problem, name or code…" value={list.search} onChange={(event) => list.setSearch(event.target.value)} />
         </div>
 
         <ScrollableX>
@@ -343,7 +338,7 @@ export default function Tickets() {
             <thead><tr>
               <SortableHeader label="Ticket" sortKey="number" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
               <SortableHeader label="Problem" sortKey="title" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
-              <SortableHeader label="Customer / operator" sortKey="customer" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
+              <SortableHeader label="Customer" sortKey="customer" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
               <SortableHeader label="Technician" sortKey="technician" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
               {isLive && <SortableHeader label="Acceptance" sortKey="accepted" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />}
               <SortableHeader label="Status" sortKey="status" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
@@ -366,7 +361,7 @@ export default function Tickets() {
                 return <tr key={ticket.id} className={cn(ROW_OPEN_CLASS, "tickets-table-row", overdue && "tickets-table-row--overdue", !overdue && ticket.escalation_level > 0 && "tickets-table-row--escalated")} {...rowOpenProps(() => navigate(`/tickets/${ticket.id}`))}>
                   <td className="tickets-number">{ticket.ticket_number}</td>
                   <td className="tickets-problem"><strong>{ticket.title || "Ticket"}</strong><span><MapPin className="h-3.5 w-3.5" /> {humanise(ticket.resolution_type)} · {dash(ticket.hub_name)}</span></td>
-                  <td className="tickets-subject"><strong>{dash(ticket.subject_name ?? ticket.customer_name)}</strong><span>{humanise(ticket.subject_type)}</span></td>
+                  <td className="tickets-subject"><strong>{dash(ticket.subject_name ?? ticket.customer_name)}</strong><span>{ticket.subject_code ?? ticket.customer_code}</span></td>
                   <td className="tickets-tech" title={ticketTeamLabel(ticket, "full") || undefined}>{dash(ticketTeamLabel(ticket))}</td>
                   {isLive && <td><AcceptanceCell ticket={ticket} waiting={waiting} overdue={overdue} /></td>}
                   <td><StatusBadge value={ticket.status} /></td>

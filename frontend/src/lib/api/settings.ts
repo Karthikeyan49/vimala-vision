@@ -39,7 +39,7 @@ export interface SettingsData {
    * Do the prices typed on a sale already include GST?
    *
    * True means the tax is worked back OUT of each amount, so the invoice total
-   * matches what the operator actually pays. False means it is ADDED on top.
+   * matches what the customer actually pays. False means it is ADDED on top.
    * Getting it backwards moves every figure on a tax invoice by the GST rate,
    * which is why it is one company-wide answer rather than a question asked at
    * print time.

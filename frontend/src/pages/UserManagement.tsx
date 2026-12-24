@@ -44,10 +44,9 @@ export default function UserManagement() {
             set on their login.
           </p>
           <p>
-            Only MP TV staff sign in. Neither{" "}
-            <span className="text-card-foreground font-medium">Operators</span> nor{" "}
-            <span className="text-card-foreground font-medium">Customers</span> have a login —
-            manage them on their own modules, where staff raise their tickets and record their
+            Only staff sign in.{" "}
+            <span className="text-card-foreground font-medium">Customers</span> have no login —
+            manage them on the Customers page, where staff raise their tickets and record their
             recharge for them.
           </p>
         </div>

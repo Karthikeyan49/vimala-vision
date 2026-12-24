@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Hash, IndianRupee, Loader2, MapPin, Phone, Plus, Receipt, Trash2, UserRound, Wallet,
 } from "lucide-react";
@@ -24,46 +24,30 @@ import { CreatableCombobox } from "@/components/ui/creatable-combobox";
 import { EmptyTableRow } from "@/components/EmptyTableRow";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/SearchSelect";
 import { useCardPagedRows } from "@/hooks/usePagedRows";
-import { operatorDuesApi, saleApi } from "@/lib/api/mptv/sales";
+import { customerDuesApi, saleApi } from "@/lib/api/mptv/sales";
 import { publishDataChange } from "@/lib/dataRefresh";
 import { dash, formatDate, inr } from "@/lib/mptv";
 import { cn } from "@/lib/utils";
 import { ROW_OPEN_CLASS, rowOpenProps } from "@/lib/rowNav";
 import { CARD_PAGE_SIZES } from "@/types/mptv/common";
-import type { LedgerKind, LedgerParty, OperatorLedger, Sale } from "@/types/mptv/sales";
+import type { LedgerKind, CustomerLedger, Sale } from "@/types/mptv/sales";
 import { SaleStageBadge } from "@/pages/Sales";
 
 /**
- * One party's dues — built on the vendor detail page, because it is the same
- * page pointed the other way.
- *
- * The vendor page answers "what do we owe this supplier, against which orders,
- * and how do I pay some of it off". This answers the sell-side version of all
- * three: what an operator or a direct customer owes MP TV, the sales orders
- * behind it, and one place to take money against them.
- *
- * ## Why it was rebuilt rather than tidied
- *
- * It had a ledger, a list of orders, and a box for typing an amount into. What
- * it did not have was the shape of the vendor page: no figures at the top, so
- * "how much have they ever bought" had to be added up by eye; no paging inside
- * the cards, so a year of ledger lines pushed the orders off the screen; and no
- * way to say WHICH order a payment was against — money went onto the account as
- * a loose settlement and the orders it paid off stayed showing as owed.
+ * One customer's dues: what they bought, what is still owed, and one place to
+ * take money against it.
  *
  * ## Money lands on the ORDERS, not on the account
  *
  * A payment entered here posts against the specific sales orders it settles,
- * one call per order, exactly as the vendor page allocates across purchase
+ * one call per order, exactly as the supplier page allocates across purchase
  * orders. Each of those posts its own ledger line, so the balance still comes
- * out of the ledger and nothing here is a stored total. Only when the party has
- * no order outstanding does the plain settlement box appear — there is nothing
- * to allocate to, and the money is still theirs to pay in.
+ * out of the ledger and nothing here is a stored total. Only when the customer
+ * has no order outstanding does the plain settlement box appear — there is
+ * nothing to allocate to, and the money is still theirs to pay in.
  *
- * THE SIGN IS THE MEANING (migration 156, and the vendor page says the same):
- * positive means they owe MP TV, negative means MP TV owes them, usually
- * because they were paid cash instead of being given a replacement box. Nothing
- * here may ABS() a balance to make it tidy.
+ * THE SIGN IS THE MEANING: positive means they owe us, negative means we owe
+ * them. Nothing here may ABS() a balance to make it tidy.
  */
 
 const KIND_LABELS: Record<LedgerKind, string> = {
@@ -83,17 +67,11 @@ function balanceWords(balance: number): { text: string; tone: string } {
 /** A draft owes nothing yet, and a voided order never did. */
 const isLive = (s: Sale) => s.status !== "void" && s.status !== "draft";
 
-export default function OperatorDuesDetail() {
+export default function CustomerDuesDetail() {
   const { id } = useParams();
-  const [search] = useSearchParams();
   const navigate = useNavigate();
 
-  // Which book this is. The list's Customers tab links here with a CUSTOMER
-  // id, and reading it as an operator id opened whichever operator happened to
-  // share the number — so the party travels in the URL, not by assumption.
-  const party: LedgerParty = search.get("party") === "customer" ? "customer" : "operator";
-
-  const [ledger, setLedger] = useState<OperatorLedger | null>(null);
+  const [ledger, setLedger] = useState<CustomerLedger | null>(null);
   const [orders, setOrders] = useState<Sale[]>([]);
   const [loading, setLoading] = useState(true);
   const [payOpen, setPayOpen] = useState(false);
@@ -103,8 +81,8 @@ export default function OperatorDuesDetail() {
     setLoading(true);
     try {
       const [l, s] = await Promise.allSettled([
-        operatorDuesApi.get(id, party),
-        saleApi.list({ [party === "customer" ? "customer_id" : "operator_id"]: String(id), per_page: "all" }),
+        customerDuesApi.get(id),
+        saleApi.list({ customer_id: String(id), per_page: "all" }),
       ]);
       if (l.status === "fulfilled") setLedger(l.value.data);
       else toast.error("Could not load the ledger");
@@ -112,7 +90,7 @@ export default function OperatorDuesDetail() {
     } finally {
       setLoading(false);
     }
-  }, [id, party]);
+  }, [id]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -136,9 +114,9 @@ export default function OperatorDuesDetail() {
 
   if (loading || !ledger) return <PageLoadingSkeleton />;
 
+  // The server still sends the customer under its old key name.
   const op   = ledger.operator;
   const bal  = balanceWords(ledger.balance);
-  const noun = party === "customer" ? "Customer" : "Operator";
 
   return (
     <RecordDetailPage>
@@ -146,7 +124,7 @@ export default function OperatorDuesDetail() {
           ring about it — so the balance and the phone number lead. */}
       <RecordProfileHeader
         backTo="/sales/dues"
-        backLabel="Dues"
+        backLabel="Customer dues"
         crumb={op.code || op.operator_code || op.name}
         icon={Wallet}
         eyebrow={op.code || op.operator_code}
@@ -164,8 +142,8 @@ export default function OperatorDuesDetail() {
             icon: Phone, label: "Phone", value: dash(op.phone),
             href: op.phone ? `tel:${op.phone}` : undefined,
           },
-          { icon: Hash, label: party === "customer" ? "Customer code" : "TCCL ID", value: (op.code || op.operator_code) ?? "" },
-          { icon: UserRound, label: "Account", value: noun },
+          { icon: Hash, label: "Customer code", value: (op.code || op.operator_code) ?? "" },
+          { icon: UserRound, label: "Account", value: "Customer" },
         ]}
         actions={
           <Button size="sm" onClick={() => setPayOpen(true)}>
@@ -213,7 +191,7 @@ export default function OperatorDuesDetail() {
                 </thead>
                 <tbody>
                   {orders.length === 0 && (
-                    <EmptyTableRow colSpan={6} message={`No sales orders for this ${noun.toLowerCase()}`} />
+                    <EmptyTableRow colSpan={6} message="No sales orders for this customer" />
                   )}
                   {orderPaging.rows.map((s) => (
                     <tr key={s.id} className={cn(ROW_OPEN_CLASS, "border-b hover:bg-muted/30 transition-colors")}
@@ -250,14 +228,14 @@ export default function OperatorDuesDetail() {
 
           <SectionCard
             title="Ledger"
-            subtitle={`Oldest first. Sales and charges increase what the ${noun.toLowerCase()} owes; payments and credits reduce it`}
+            subtitle="Oldest first. Sales and charges increase what the customer owes; payments and credits reduce it"
             bodyPadding=""
           >
             <ScrollableX>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    {["Date", "What", "Reference", "Sale / charge", "Payment / credit", `${noun} balance`].map((h, i) => (
+                    {["Date", "What", "Reference", "Sale / charge", "Payment / credit", "Customer balance"].map((h, i) => (
                       <th key={h} className={cn(
                         "py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground whitespace-nowrap",
                         i >= 3 ? "text-right" : "text-left",
@@ -285,7 +263,7 @@ export default function OperatorDuesDetail() {
                       <td className="py-3 px-4 text-right tabular-nums text-card-foreground">
                         {inr(Math.abs(e.balance_after))}
                         <span className="block text-xs font-normal text-muted-foreground">
-                          {e.balance_after > 0 ? `${noun.toLowerCase()} owes us` : e.balance_after < 0 ? `we owe the ${noun.toLowerCase()}` : "settled"}
+                          {e.balance_after > 0 ? "customer owes us" : e.balance_after < 0 ? "we owe the customer" : "settled"}
                         </span>
                       </td>
                     </tr>
@@ -316,13 +294,13 @@ export default function OperatorDuesDetail() {
             </p>
           </SectionCard>
 
-          <SectionCard title={noun}>
+          <SectionCard title="Customer">
             <DetailFieldGrid>
               <InlineField label="Name" display={dash(op.name)} />
-              <InlineField label={party === "customer" ? "Customer code" : "TCCL ID"}
+              <InlineField label="Customer code"
                            display={dash(op.code || op.operator_code)} />
               <InlineField label="Phone" display={dash(op.phone)} />
-              <InlineField label="Area" display={dash(op.area)} />
+              <InlineField label="Locality" display={dash(op.area)} />
               <InlineField label="Orders" display={String(live.length)} />
               <InlineField label="Outstanding orders" display={String(owing.length)} />
             </DetailFieldGrid>
@@ -335,7 +313,6 @@ export default function OperatorDuesDetail() {
         open={payOpen}
         onOpenChange={setPayOpen}
         partyId={id ?? ""}
-        party={party}
         outstanding={ledger.balance}
         orders={owing}
         onSaved={() => { setPayOpen(false); publishDataChange("operator-dues", "ledger", "sales"); void load(); }}
@@ -359,11 +336,10 @@ export default function OperatorDuesDetail() {
  * says exactly how far it got, because a half-applied payment that reported
  * itself as failed would be entered twice by the next person.
  */
-function PaymentDialog({ open, onOpenChange, partyId, party, outstanding, orders, onSaved }: {
+function PaymentDialog({ open, onOpenChange, partyId, outstanding, orders, onSaved }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   partyId: string;
-  party: LedgerParty;
   outstanding: number;
   orders: Sale[];
   onSaved: () => void;
@@ -449,13 +425,13 @@ function PaymentDialog({ open, onOpenChange, partyId, party, outstanding, orders
 
     setSaving(true);
     try {
-      await operatorDuesApi.addEntry(partyId, {
+      await customerDuesApi.addEntry(partyId, {
         kind: "settlement",
         amount: value,
         entry_date: date,
         reference: [method.trim(), reference.trim()].filter(Boolean).join(" · "),
         notes: notes.trim(),
-      }, party);
+      });
       toast.success("Payment recorded");
       onSaved();
     } catch (err) {

@@ -101,7 +101,7 @@ export default function MaterialApprovals() {
           </h2>
           <SearchInput
             containerClassName="w-full sm:w-72"
-            placeholder="Ticket, operator, item, technician…"
+            placeholder="Ticket, customer, item, technician…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

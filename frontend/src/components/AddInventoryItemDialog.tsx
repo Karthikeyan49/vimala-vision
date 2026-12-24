@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Boxes, Car, HardDrive, Plus } from "lucide-react";
+import { Boxes, HardDrive, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/SearchSelect";
 import { CreatableCombobox } from "@/components/ui/creatable-combobox";
 import { UomCombobox } from "@/components/UomCombobox";
 import { cn } from "@/lib/utils";
@@ -16,9 +15,9 @@ import type { PurchaseItemKind } from "@/types/mptv/purchases";
 /**
  * Add New Item — the one place a thing enters the system.
  *
- * MP TV buys three kinds of thing and each ends up somewhere different: cable
- * and connectors become a quantity in Stocks and Assets, a set-top box becomes
- * a serial-numbered machine, a van becomes a vehicle. Until now each of those
+ * We buy two kinds of thing and each ends up somewhere different: cable and
+ * connectors become a quantity in Stock, a set-top box becomes a
+ * serial-numbered machine. Until now each of those
  * was created on its own page, so the make and serial typed onto a purchase
  * were typed again on the Machines form a week later, and the two records
  * disagreed by the second week.
@@ -62,15 +61,6 @@ export type NewItemDraft = {
      *  lands on the Assets page rather than defaulting to the stock pool. */
     inventory_class: "asset";
   };
-  vehicle?: {
-    registration: string;
-    make: string;
-    model: string;
-    vehicle_type: string;
-    unit_price: number;
-    /** null means no vehicle-specific rate was entered. */
-    gst_rate: number | null;
-  };
   /** Seeds the line's unit and amount, so the row is not empty on arrival. */
   uom: string;
   unit_price: number;
@@ -93,7 +83,6 @@ export type NewItemDraft = {
 const KINDS: Array<{ value: PurchaseItemKind; label: string; hint: string; icon: typeof Boxes }> = [
   { value: "stock",   label: "Stock",    hint: "Counted by quantity — cable, connectors, spares", icon: Boxes },
   { value: "machine", label: "Assets",   hint: "One serial number per unit — set-top boxes, modems, nodes", icon: HardDrive },
-  { value: "vehicle", label: "Vehicles", hint: "One registration per unit — bikes, vans", icon: Car },
 ];
 
 const EMPTY_STOCK   = {
@@ -104,10 +93,6 @@ const EMPTY_MACHINE = {
   make: "", model: "", category: "", name: "",
   unit: "", unit_price: "", gst_rate: "", hsn_code: "",
 };
-// No registration here: the number plate and the rest of the vehicle's
-// operational details are confirmed together when it is received.
-const EMPTY_VEHICLE = { make: "", model: "", vehicle_type: "bike", unit_price: "", gst_rate: "" };
-
 export function AddInventoryItemDialog({ open, onOpenChange, onAdd }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -116,14 +101,12 @@ export function AddInventoryItemDialog({ open, onOpenChange, onAdd }: {
   const [kind, setKind]       = useState<PurchaseItemKind>("stock");
   const [stock, setStock]     = useState(EMPTY_STOCK);
   const [machine, setMachine] = useState(EMPTY_MACHINE);
-  const [vehicle, setVehicle] = useState(EMPTY_VEHICLE);
 
   useEffect(() => {
     if (!open) return;
     setKind("stock");
     setStock(EMPTY_STOCK);
     setMachine(EMPTY_MACHINE);
-    setVehicle(EMPTY_VEHICLE);
   }, [open]);
 
   const submit = (e: React.FormEvent) => {
@@ -185,34 +168,6 @@ export function AddInventoryItemDialog({ open, onOpenChange, onAdd }: {
       onOpenChange(false);
       return;
     }
-
-    const price = vehicle.unit_price.trim() === "" ? 0 : Number(vehicle.unit_price);
-    const gst = vehicle.gst_rate.trim() === "" ? null : Number(vehicle.gst_rate);
-    if (!Number.isFinite(price) || price < 0) { toast.error("Vehicle price must be zero or more"); return; }
-    if (gst !== null && (!Number.isFinite(gst) || gst < 0 || gst > 100)) {
-      toast.error("Vehicle GST must be between 0 and 100"); return;
-    }
-
-    onAdd({
-      kind: "vehicle",
-      label: [`${vehicle.make.trim()} ${vehicle.model.trim()}`.trim(), vehicle.vehicle_type]
-        .filter(Boolean).join(" · ") || vehicle.vehicle_type,
-      vehicle: {
-        // Blank: the registration is captured when the vehicle is received.
-        registration: "",
-        make: vehicle.make.trim(),
-        model: vehicle.model.trim(),
-        vehicle_type: vehicle.vehicle_type,
-        unit_price: price,
-        gst_rate: gst,
-      },
-      uom: "nos",
-      // Seed the purchase line exactly as stock and assets do, so the same price
-      // and GST do not have to be typed a second time in the table.
-      unit_price: price,
-      gst_rate: gst,
-    });
-    onOpenChange(false);
   };
 
   return (
@@ -226,8 +181,8 @@ export function AddInventoryItemDialog({ open, onOpenChange, onAdd }: {
         <DialogHeader>
           <DialogTitle>New Item</DialogTitle>
           <p className="text-sm text-muted-foreground">
-            Add something MP TV buys. It is created when the purchase is saved and
-            lands in Stock, Assets or Vehicles once it is received.
+            Add something we buy. It is created when the purchase is saved and
+            lands in Stock or Assets once it is received.
           </p>
         </DialogHeader>
 
@@ -361,7 +316,7 @@ export function AddInventoryItemDialog({ open, onOpenChange, onAdd }: {
                   that disagree. Category is the one that survives, being the
                   column the rest of the system already groups and reports on.
 
-                  Inventory class is gone too. The three kinds are chosen at the
+                  Inventory class is gone too. The kinds are chosen at the
                   top of this form, so asking again at the bottom whether an
                   asset is an asset was the same question twice. The column keeps
                   its default. */}
@@ -399,54 +354,6 @@ export function AddInventoryItemDialog({ open, onOpenChange, onAdd }: {
                 Leave GST blank to fall back to the company default rate. The
                 expiry, where it goes, who has it and its maintenance schedule are
                 set when the asset is received.
-              </p>
-            </section>
-          )}
-
-          {kind === "vehicle" && (
-            <section className="space-y-3 border-t pt-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ni-vmake">Make</Label>
-                  <Input id="ni-vmake" placeholder="Hero, Bajaj…" value={vehicle.make}
-                         onChange={(e) => setVehicle((f) => ({ ...f, make: e.target.value }))} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ni-vmodel">Model</Label>
-                  <Input id="ni-vmodel" value={vehicle.model}
-                         onChange={(e) => setVehicle((f) => ({ ...f, model: e.target.value }))} />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Type</Label>
-                <Select value={vehicle.vehicle_type}
-                        onValueChange={(v) => setVehicle((f) => ({ ...f, vehicle_type: v }))}>
-                  <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bike">Bike</SelectItem>
-                    <SelectItem value="car">Car</SelectItem>
-                    <SelectItem value="van">Van</SelectItem>
-                    <SelectItem value="truck">Truck</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ni-vprice">Price</Label>
-                  <Input id="ni-vprice" type="number" min="0" step="0.01" placeholder="0.00"
-                         value={vehicle.unit_price}
-                         onChange={(e) => setVehicle((f) => ({ ...f, unit_price: e.target.value }))} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ni-vgst">GST %</Label>
-                  <Input id="ni-vgst" type="number" min="0" max="100" step="0.01" placeholder="Default"
-                         value={vehicle.gst_rate}
-                         onChange={(e) => setVehicle((f) => ({ ...f, gst_rate: e.target.value }))} />
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Leave GST blank to use the company default. Registration, papers
-                and service details are confirmed when the vehicle is received.
               </p>
             </section>
           )}

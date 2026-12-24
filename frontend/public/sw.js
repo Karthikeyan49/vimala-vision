@@ -2,7 +2,7 @@
 /* global self, caches, clients */
 
 /**
- * MP TV field-technician PWA service worker.
+ * Vimala Vision field-technician PWA service worker.
  *
  * The whole point of this file is to make the portal open at a customer's door
  * on a bad 2G signal. That is worth very little if it also means a technician is
@@ -423,7 +423,7 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(
     self.registration.showNotification(
-      typeof payload.title === "string" ? payload.title : "MP TV",
+      typeof payload.title === "string" ? payload.title : "Vimala Vision",
       options,
     ),
   );

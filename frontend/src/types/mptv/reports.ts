@@ -19,25 +19,6 @@ export interface TechnicianReportRow {
   hours_worked: number;
 }
 
-/** §10.2 — where an operator is and how big their network is. */
-export interface OperatorReportRow {
-  operator_id: number;
-  operator_code: string;
-  /** TCCL ID. */
-  code: string;
-  name: string;
-  phone: string;
-  area: string;
-  taluk: string;
-  district: string;
-  hub_name: string | null;
-  service_incharge_name: string | null;
-  status: ActiveStatus;
-  stb_count: number;
-  internet_count: number;
-  pon_amount: number;
-}
-
 export interface DirectCustomerReportRow {
   customer_id: number;
   customer_code: string;
@@ -67,7 +48,6 @@ export interface HubReportRow {
   latitude: number;
   longitude: number;
   status: ActiveStatus;
-  operator_count: number;
   customer_count: number;
   technician_count: number;
   machine_count: number;
@@ -94,17 +74,3 @@ export interface RechargeTotals {
   collected: number;
   collection_rate: number;
 }
-
-/** §10.2 — the operators report's footer. No recharge: operators are not billed. */
-export interface OperatorReportTotals {
-  operators: number;
-  active: number;
-  inactive: number;
-  stb_count: number;
-  internet_count: number;
-  pon_amount: number;
-}
-
-// The Operator portal's response types lived here (§5.2). The portal was
-// removed; an Operator is now only ever read through the admin API, whose
-// shapes are `Operator` / `OperatorDetail` above.

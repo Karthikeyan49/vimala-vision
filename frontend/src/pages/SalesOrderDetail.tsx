@@ -40,7 +40,7 @@ import {
  * The order runs a pipeline: Sales Order (draft) -> Confirmed -> Invoiced ->
  * Closed. Each step is a button here, and each is the only place its action can
  * be taken:
- *   - Confirm moves the stock and posts the amount to the operator's ledger.
+ *   - Confirm moves the stock and posts the amount to the customer's ledger.
  *   - Raise invoice asks whether it is a TAX invoice or a plain one, stamps a
  *     number, and moves the order to Invoiced.
  *   - Close is the end of the line.
@@ -131,7 +131,7 @@ export default function SalesOrderDetail() {
       const res = await saleApi.confirm(sale.id);
       setSale(res.data);
       publishDataChange("sales", "stock", "machines", "operator-dues", "ledger");
-      toast.success("Order confirmed — the stock has moved to the operator");
+      toast.success("Order confirmed — the stock has moved to the customer");
       setConfirmOpen(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not confirm the order");
@@ -263,7 +263,7 @@ export default function SalesOrderDetail() {
    *
    * A draft was the only order you could cancel, but a confirmed order is
    * exactly the one whose units are stuck: confirming moved them to the
-   * operator, so an order raised in error was holding stock off the shelf with
+   * customer, so an order raised in error was holding stock off the shelf with
    * only a step-by-step Revert to free it. Cancel voids outright at any stage —
    * the server returns the units, reverses the dues, and undoes the invoice and
    * any payment in one transaction (and refuses if the sale was settled from
@@ -275,8 +275,8 @@ export default function SalesOrderDetail() {
   const cancelBlurb = st === "draft"
     ? "Nothing has left the shelf yet, and every unit it was holding goes back on offer for the next order."
     : st === "invoiced" || st === "closed"
-      ? "Every unit on it returns to stock, the invoice is withdrawn and its number retired, any payment taken is reversed, and the amount owed is cleared from the party's dues."
-      : "Every unit on it returns to stock and goes back on offer, and the whole amount owed is reversed on the party's dues.";
+      ? "Every unit on it returns to stock, the invoice is withdrawn and its number retired, any payment taken is reversed, and the amount owed is cleared from the customer's dues."
+      : "Every unit on it returns to stock and goes back on offer, and the whole amount owed is reversed on the customer's dues.";
 
   /** What one press of Revert actually does, said before it is pressed. */
   const revertBlurb = st === "closed"
@@ -284,7 +284,7 @@ export default function SalesOrderDetail() {
     : st === "invoiced"
       ? "The invoice is withdrawn and its number released. The order goes back to Confirmed."
       : "The order goes back to a draft: every unit on it returns to stock, the material drawn for it "
-        + "goes back on the shelf, and the amount owed is reversed on the party's dues.";
+        + "goes back on the shelf, and the amount owed is reversed on the customer's dues.";
 
   const actions = (
     <>
@@ -357,11 +357,11 @@ export default function SalesOrderDetail() {
         subtitle={
           <>
             <UserRound className="h-3.5 w-3.5" aria-hidden />
-            <span>{dash(sale.party_name ?? sale.operator_name)}</span>
-            {(sale.party_tccl ?? sale.party_code ?? sale.operator_code) && (
+            <span>{dash(sale.party_name)}</span>
+            {sale.party_code && (
               <>
                 <span aria-hidden>·</span>
-                <span>{sale.party_tccl ?? sale.party_code ?? sale.operator_code}</span>
+                <span>{sale.party_code}</span>
               </>
             )}
           </>
@@ -369,8 +369,8 @@ export default function SalesOrderDetail() {
         facts={[
           {
             icon: UserRound,
-            label: sale.party_type === "customer" ? "Customer" : "Operator",
-            value: (sale.party_name ?? sale.operator_name) ?? "",
+            label: "Customer",
+            value: sale.party_name ?? "",
           },
           { icon: IndianRupee, label: "Order total", value: inr(sale.total_amount) },
           { icon: Receipt, label: "Bill number", value: sale.bill_number },
@@ -428,10 +428,9 @@ export default function SalesOrderDetail() {
                                     mac_address: li.mac_address ?? "",
                                     status: li.unit_status ?? "issued",
                                     holder: {
-                                      party_type: sale.party_type ?? (sale.customer_id ? "customer" : "operator"),
+                                      party_type: "customer",
                                       customer_id: sale.customer_id ?? null,
-                                      operator_id: sale.operator_id,
-                                      party_name: sale.party_name ?? sale.customer_name ?? sale.operator_name ?? null,
+                                      party_name: sale.party_name ?? sale.customer_name ?? null,
                                       sale_id: sale.id,
                                       sale_code: sale.sale_code,
                                       via: "sale",
@@ -512,12 +511,12 @@ export default function SalesOrderDetail() {
         </div>
 
         <div className="space-y-6">
-          <SectionCard title={sale.party_type === "customer" ? "Customer" : "Operator"}>
+          <SectionCard title="Customer">
             <DetailFieldGrid>
-              <InlineField label="Name" display={dash(sale.party_name ?? sale.operator_name)} />
-              <InlineField label={sale.party_type === "customer" ? "Customer code" : "TCCL ID"} display={dash(sale.party_type === "customer" ? (sale.party_code ?? sale.operator_code) : (sale.party_tccl ?? sale.party_code ?? sale.operator_code))} />
-              <InlineField label="Phone" display={dash(sale.party_phone ?? sale.operator_phone)} />
-              {(sale.party_gstin ?? sale.operator_gstin) ? <InlineField label="GSTIN" display={(sale.party_gstin ?? sale.operator_gstin) as string} /> : null}
+              <InlineField label="Name" display={dash(sale.party_name)} />
+              <InlineField label="Customer code" display={dash(sale.party_code)} />
+              <InlineField label="Phone" display={dash(sale.party_phone)} />
+              {sale.party_gstin ? <InlineField label="GSTIN" display={sale.party_gstin} /> : null}
               <InlineField label="Order date" display={formatDate(sale.sold_on)} />
               <InlineField label="Bill number" display={sale.bill_number} />
             </DetailFieldGrid>
@@ -539,7 +538,7 @@ export default function SalesOrderDetail() {
               </div>
               {st === "draft" && (
                 <p className="text-xs text-muted-foreground">
-                  Nothing is owed yet — confirm the order to move the stock and post the amount to the operator's dues.
+                  Nothing is owed yet — confirm the order to move the stock and post the amount to the customer's dues.
                 </p>
               )}
               {canPay && (
@@ -567,7 +566,7 @@ export default function SalesOrderDetail() {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm this order?</AlertDialogTitle>
             <AlertDialogDescription>
-              The units on this order become the operator's and come off the shelf, and the whole
+              The units on this order become the customer's and come off the shelf, and the whole
               {" "}{inr(sale.total_amount)} posts to their dues. This cannot be undone except by voiding the order.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -587,7 +586,7 @@ export default function SalesOrderDetail() {
             <AlertDialogTitle>Close this order?</AlertDialogTitle>
             <AlertDialogDescription>
               The order is invoiced and done. Closing it marks the end of the line.
-              {sale.amount_due > 0.005 && ` Note: ${inr(sale.amount_due)} is still owed and will remain on the operator's dues.`}
+              {sale.amount_due > 0.005 && ` Note: ${inr(sale.amount_due)} is still owed and will remain on the customer's dues.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -604,7 +603,7 @@ export default function SalesOrderDetail() {
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Raise an invoice</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Which invoice does the operator get? A tax invoice shows GST and the operator's GSTIN; a plain
+            Which invoice does the customer get? A tax invoice shows GST and the customer's GSTIN; a plain
             invoice is a simple bill.
           </p>
           <div className="grid grid-cols-2 gap-3 py-2">

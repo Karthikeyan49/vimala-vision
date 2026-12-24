@@ -183,7 +183,7 @@ export function ReportDefinitionBuilder({
 
       {summary && (
         <>
-          <FormRow label="Group by" required hint="For example, Hub + SLA state answers where breaches are concentrated.">
+          <FormRow label="Group by" required hint="For example, Area + SLA state answers where breaches are concentrated.">
             <CheckList
               items={dataset.fields.filter((field) => field.groupable)}
               selected={definition.group_by ?? []}

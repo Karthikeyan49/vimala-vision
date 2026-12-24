@@ -106,7 +106,7 @@ export default function ServiceCases() {
         open={exportOpen} onOpenChange={setExportOpen}
         reportKey="service-cases"
         title="Returns & Service"
-        filename={`mptv-returns-service-${new Date().toISOString().slice(0, 10)}`}
+        filename={`returns-service-${new Date().toISOString().slice(0, 10)}`}
         columns={EXPORT_COLUMNS}
         rows={list.rows}
         fetchAll={list.fetchAll}

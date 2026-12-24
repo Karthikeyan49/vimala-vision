@@ -18,12 +18,12 @@ export const productApi = {
 
 /** Atomic lifecycle actions for one grouped row on the unified Items page. */
 export const inventoryItemApi = {
-  setActive: (body: { kind: "stock" | "asset" | "vehicle"; ids: number[]; active: boolean }) =>
+  setActive: (body: { kind: "stock" | "asset"; ids: number[]; active: boolean }) =>
     apiFetch<ApiEnvelope<{ kind: string; ids: number[]; active: boolean }>>(
       "/admin/inventory/items/status",
       { method: "PUT", body: JSON.stringify(body) },
     ),
-  remove: (body: { kind: "stock" | "asset" | "vehicle"; ids: number[] }) =>
+  remove: (body: { kind: "stock" | "asset"; ids: number[] }) =>
     apiFetch<ApiEnvelope<null>>("/admin/inventory/items", {
       method: "DELETE", body: JSON.stringify(body),
     }),

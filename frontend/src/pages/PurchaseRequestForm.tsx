@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Boxes, Car, ClipboardCheck, HardDrive, Loader2, Plus, Send, Undo2, X } from "lucide-react";
+import { Boxes, ClipboardCheck, HardDrive, Loader2, Plus, Send, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,6 @@ import { SectionCard } from "@/components/SectionCard";
 import { machineApi } from "@/lib/api/mptv/machines";
 import { productApi } from "@/lib/api/mptv/products";
 import { purchaseOrderApi, purchaseRequestApi } from "@/lib/api/mptv/purchases";
-import { vehicleApi } from "@/lib/api/mptv/vehicles";
 import { getCompanyProfile, loadCompanyProfile } from "@/lib/companyProfile";
 import { FormDialogWrapper } from "@/components/FormDialogWrapper";
 import { publishDataChange } from "@/lib/dataRefresh";
@@ -28,7 +27,6 @@ import { cn } from "@/lib/utils";
 import type { Machine } from "@/types/mptv/machines";
 import type { Product } from "@/types/mptv/products";
 import type { PurchaseItemKind, PurchaseRequestItem } from "@/types/mptv/purchases";
-import type { Vehicle } from "@/types/mptv/vehicles";
 import { useUnsavedChanges, useDiscardConfirm } from "@/components/UnsavedChangesGuard";
 import { accentOf, SUBJECT, type Accent } from "@/lib/accents";
 
@@ -55,7 +53,7 @@ import { accentOf, SUBJECT, type Accent } from "@/lib/accents";
  * A new line used to arrive as `stock`, so the Type column wore a "Stock" badge
  * on a row that named nothing — the screen asserting a fact about goods that
  * had not been chosen. The kind is a CONSEQUENCE of the item: pick a catalogue
- * entry or type a description and the line is stock; add a machine or a vehicle
+ * entry or type a description and the line is stock; add a machine
  * through the full form and it is that. Until then it is unset, and the column
  * says so by staying blank.
  */
@@ -64,7 +62,7 @@ type LineKind = PurchaseItemKind | "";
 /**
  * An unset line behaves the way a stock line does — it offers the goods picker
  * and takes a quantity — because that is what it is about to become. Only a
- * machine or a vehicle is a different shape of row.
+ * machine is a different shape of row.
  */
 const isGoodsLine = (kind: LineKind) => kind === "" || kind === "stock";
 
@@ -76,11 +74,9 @@ type Line = {
   product_id: string;
   product_name: string;
   product?: NewItemDraft["product"];
-  /** Machine and vehicle lines: the record, once it exists. */
+  /** Machine lines: the record, once it exists. */
   machine_id: string;
   machine?: NewItemDraft["machine"];
-  vehicle_id: string;
-  vehicle?: NewItemDraft["vehicle"];
   /** What to show for a unit that has no catalogue name. */
   label: string;
   quantity: string;
@@ -105,7 +101,7 @@ const newKey = () => `line-${++keySeed}`;
 const emptyLine = (): Line => ({
   // Deliberately no kind. See LineKind above — a blank row is not a stock row.
   key: newKey(), kind: "",
-  product_id: "", product_name: "", machine_id: "", vehicle_id: "", label: "",
+  product_id: "", product_name: "", machine_id: "", label: "",
   quantity: "1", uom: "", rate: "", amount: "", gst_rate: "", notes: "",
 });
 
@@ -117,7 +113,7 @@ const num = (v: string) => Number(v) || 0;
  *
  * Rate x quantity. This is the multiplication that was missing: Amount used to
  * be typed straight in, and the only thing that ever filled it was the
- * catalogue price of a STOCK item — so a custom unit, an asset or a vehicle
+ * catalogue price of a STOCK item — so a custom unit, an asset
  * line never multiplied by anything.
  */
 const lineAmount = (rate: string, quantity: string) => {
@@ -143,7 +139,6 @@ const KIND_META: Record<PurchaseItemKind, { label: string; icon: typeof Boxes; a
   // purchase and read by the goods-receipt path, so renaming it would need a
   // data migration for a change nobody can see.
   machine: { label: "Asset",   icon: HardDrive, accent: "violet" },
-  vehicle: { label: "Vehicle", icon: Car,       accent: "indigo" },
 };
 
 /** The chip classes for a kind, resolved once. */
@@ -210,11 +205,10 @@ export default function PurchaseRequestForm() {
   const [sendBackOpen, setSendBackOpen] = useState(false);
 
   const [products, setProducts]   = useState<Product[]>([]);
-  // The units a machine or vehicle line can point at. Buying against an asset
+  // The units a machine line can point at. Buying against an asset
   // already on the books is ordinary — a second purchase for the same machine,
   // a replacement part order — and until now those lines could not point at one.
   const [machines, setMachines]   = useState<Machine[]>([]);
-  const [vehicles, setVehicles]   = useState<Vehicle[]>([]);
   const [loading, setLoading]     = useState(editing);
   const [saving, setSaving]       = useState(false);
   const [addOpen, setAddOpen]     = useState(false);
@@ -239,15 +233,13 @@ export default function PurchaseRequestForm() {
     // Failures are swallowed the same way the catalogue's are: a line can always
     // be filled in with "Add a new … with full details", so an unreachable list
     // degrades the picker rather than blocking the purchase.
-    // Assets and vehicles feed the picker as TYPES, not units: the combobox
-    // groups these rows by name (assets) and make+model (vehicles) into one
-    // pickable item each, so the serial-by-serial duplicates never show. Only
+    // Assets feed the picker as TYPES, not units: the combobox groups these
+    // rows by name into one pickable item each, so the serial-by-serial duplicates never show. Only
     // real assets are loaded — serial-tracked STOCK (ONTs, boxes) is its own
     // stock item, picked with a quantity, and must not appear here. On-order
     // units are kept in: they only merge into their type, and a type just put on
     // a purchase should still be pickable to buy more of.
     machineApi.list({ inventory_class: "asset", per_page: "all" }).then((r) => setMachines(r.data ?? [])).catch(() => undefined);
-    vehicleApi.list({ per_page: "all" }).then((r) => setVehicles(r.data ?? [])).catch(() => undefined);
   }, []);
 
   const load = useCallback(async () => {
@@ -294,7 +286,6 @@ export default function PurchaseRequestForm() {
         product_id: i.product_id ? String(i.product_id) : "",
         product_name: i.product_name ?? "",
         machine_id: i.machine_id ? String(i.machine_id) : "",
-        vehicle_id: i.vehicle_id ? String(i.vehicle_id) : "",
         label: i.product_name ?? "",
         quantity: String(i.quantity),
         uom: i.uom ?? "",
@@ -342,24 +333,21 @@ export default function PurchaseRequestForm() {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   /**
-   * The catalogue rate for whatever this line names — any of the three kinds.
+   * The catalogue rate for whatever this line names — either kind.
    *
-   * It used to look only at `products`, so an asset or a vehicle line never
+   * It used to look only at `products`, so an asset line never
    * picked up a price even after migration 168 gave both of them one.
    */
-  const catalogueRate = (line: Pick<Line, "kind" | "product_id" | "machine_id" | "vehicle_id">) => {
+  const catalogueRate = (line: Pick<Line, "kind" | "product_id" | "machine_id">) => {
     if (line.kind === "machine") return machines.find((m) => String(m.id) === line.machine_id)?.unit_price ?? 0;
-    if (line.kind === "vehicle") return vehicles.find((v) => String(v.id) === line.vehicle_id)?.unit_price ?? 0;
     return products.find((p) => String(p.id) === line.product_id)?.unit_price ?? 0;
   };
 
   /** The catalogue's GST rate for what this line names, as a form string. */
-  const catalogueGst = (line: Pick<Line, "kind" | "product_id" | "machine_id" | "vehicle_id">) => {
+  const catalogueGst = (line: Pick<Line, "kind" | "product_id" | "machine_id">) => {
     const rate = line.kind === "machine"
       ? machines.find((m) => String(m.id) === line.machine_id)?.gst_rate
-      : line.kind === "vehicle"
-        ? vehicles.find((v) => String(v.id) === line.vehicle_id)?.gst_rate
-        : products.find((p) => String(p.id) === line.product_id)?.gst_rate;
+      : products.find((p) => String(p.id) === line.product_id)?.gst_rate;
     return rate == null ? "" : String(rate);
   };
 
@@ -390,8 +378,8 @@ export default function PurchaseRequestForm() {
         kind: next.kind,
         label: next.name,
         product_name: next.name,
-        product_id: "", machine_id: "", vehicle_id: "",
-        product: undefined, machine: undefined, vehicle: undefined,
+        product_id: "", machine_id: "",
+        product: undefined, machine: undefined,
       };
 
       if (next.kind === "stock") {
@@ -404,19 +392,16 @@ export default function PurchaseRequestForm() {
         if (!line.gst_rate) line.gst_rate = catalogueGst(line);
         if (!line.uom) line.uom = products.find((p) => String(p.id) === next.productId)?.unit ?? "";
       } else {
-        // Assets and vehicles are chosen by TYPE, not by picking a serial unit:
+        // Assets are chosen by TYPE, not by picking a serial unit:
         // the picker hands over the type's details and the line creates a fresh
-        // placeholder off them (machine_id / vehicle_id stay empty). The units
+        // placeholder off them (machine_id stays empty). The units
         // are serialised at receiving. Same "only fill blanks" rule for the rate.
         if (next.kind === "machine") line.machine = next.machine;
-        else                          line.vehicle = next.vehicle;
         if (!line.rate && (next.rate ?? 0) > 0) line.rate = String(next.rate);
         if (!line.gst_rate) line.gst_rate = next.gst == null ? "" : String(next.gst);
         if (!line.uom) line.uom = next.uom ?? "";
         // Default to one unit. An asset line's quantity stays editable — raising
         // it to N buys N fungible units, each serialised on its own at receiving.
-        // A vehicle stays one unit (its quantity is locked in the table), since
-        // each needs its own plate and VEH code, so two vehicles are two lines.
         line.quantity = "1";
       }
 
@@ -427,7 +412,7 @@ export default function PurchaseRequestForm() {
    * Quantity moves the amount on EVERY kind of line.
    *
    * It used to be gated on `isGoodsLine`, so changing the quantity of an asset
-   * or a vehicle line left the amount where it was — and gated on the catalogue
+   * line left the amount where it was — and gated on the catalogue
    * having a price, so a custom item never multiplied either. Both gates are
    * gone: the line's own rate is what multiplies, and every line has one.
    */
@@ -477,7 +462,6 @@ export default function PurchaseRequestForm() {
         product_name: draft.kind === "stock" ? draft.product?.name ?? draft.label : draft.label,
         product: draft.product,
         machine: draft.machine,
-        vehicle: draft.vehicle,
         uom: draft.uom || base.uom,
         rate,
         gst_rate: gst,
@@ -529,9 +513,6 @@ export default function PurchaseRequestForm() {
         };
         if (l.kind === "machine") {
           return { ...base, machine_id: l.machine_id ? Number(l.machine_id) : 0, machine: l.machine };
-        }
-        if (l.kind === "vehicle") {
-          return { ...base, vehicle_id: l.vehicle_id ? Number(l.vehicle_id) : 0, vehicle: l.vehicle };
         }
         return {
           ...base,
@@ -618,7 +599,7 @@ export default function PurchaseRequestForm() {
       setSavedSnapshot(snapshot);
       // A new item may have been created, so the catalogue and anything
       // counting stock have both moved.
-      publishDataChange("purchases", "inventory", "stock", "products", "machines", "vehicles", "payables", "ledger");
+      publishDataChange("purchases", "inventory", "stock", "products", "machines", "payables", "ledger");
       navigate(savedId ? `${base}/${savedId}` : base, { replace: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
@@ -744,16 +725,15 @@ export default function PurchaseRequestForm() {
                       {/* ONE dropdown, every kind. Which picker a line got used
                           to depend on what the line already was, and a new line
                           is unset — so it always got the stock-only one, and the
-                          assets and vehicles already on the books could not be
+                          assets already on the books could not be
                           reached from this column at all. */}
                       <ItemCombobox
                         kind={line.kind}
                         productId={line.product_id}
-                        unitId={line.kind === "machine" ? line.machine_id : line.vehicle_id}
+                        unitId={line.kind === "machine" ? line.machine_id : ""}
                         name={line.label || line.product_name}
                         products={products}
                         machines={machines}
-                        vehicles={vehicles}
                         onChange={(next) => setLineItem(line.key, next)}
                         onAddNew={() => openAddFor(line.key)}
                       />
@@ -775,13 +755,8 @@ export default function PurchaseRequestForm() {
                     <td className="py-2 px-3 w-24">
                       {/* Editable on stock and asset lines — the bill says "3
                           set-top boxes" or "5 UPS", and an asset line buys N
-                          fungible units, each serialised one by one at receiving.
-                          A vehicle is one registered unit, so its quantity is
-                          locked to 1: two vans are two lines, each received and
-                          registered on its own with its own VEH code. */}
+                          fungible units, each serialised one by one at receiving. */}
                       <Input type="number" min="0.001" step="0.001" value={line.quantity}
-                             disabled={line.kind === "vehicle"}
-                             title={line.kind === "vehicle" ? "A vehicle is one unit — add a line for each" : undefined}
                              onChange={(e) => setLineQuantity(line.key, e.target.value)} />
                     </td>
                     <td className="py-2 px-3 w-32">

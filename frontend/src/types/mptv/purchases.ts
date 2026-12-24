@@ -1,4 +1,4 @@
-import type { PurchaseRequestStatus, VehicleType } from "./common";
+import type { PurchaseRequestStatus } from "./common";
 import type { GoodsReceipt } from "./goodsReceipts";
 import type { Machine } from "./machines";
 
@@ -12,10 +12,10 @@ import type { Machine } from "./machines";
  * Which pool a purchase line lands in (migration 141).
  *
  * Purchase is where an item enters the system; the operational modules manage
- * its life afterwards. Stock moves a quantity, a machine and a vehicle each
- * become the single identified unit they already are.
+ * its life afterwards. Stock moves a quantity; a machine becomes the single
+ * identified unit it already is.
  */
-export type PurchaseItemKind = "stock" | "machine" | "vehicle";
+export type PurchaseItemKind = "stock" | "machine";
 
 /**
  * One agreed stage of paying a supplier bill (migration 165).
@@ -68,13 +68,6 @@ export interface PurchaseRequestItem {
   machine_make?: string | null;
   /** The asset's Serial No once it has been received; null while on order. */
   machine_serial?: string | null;
-  /** Set on a vehicle line. */
-  vehicle_id?: number | null;
-  registration?: string | null;
-  vehicle_make?: string | null;
-  vehicle_model?: string | null;
-  vehicle_type?: VehicleType | null;
-  vehicle_status?: string | null;
   /** Summed from the receipts that are not void — computed, never stored. */
   qty_received?: number;
   /** quantity − qty_received, floored at zero. */

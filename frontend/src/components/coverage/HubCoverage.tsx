@@ -7,18 +7,11 @@ import { HubGeoMap } from "./HubGeoMap";
 import type { CoveragePoint, HubAreaCoverage, HubMapEntry } from "@/types/mptv/hubs";
 
 /**
- * Hub coverage — two drawings of the same question, so the client can pick.
+ * Area coverage — drawings of the same question.
  *
- * The two schematic drawings work off AREA NAMES, so they cover all 555
- * operators. The map covers only the 22 hubs that have coordinates — fewer
- * records, but the only view that shows where things actually are relative to
- * each other. They answer different questions and both are kept.
- *
- * The map is `HubGeoMap`, rebuilt from measurements of this data. The earlier
- * `HubMap.tsx` is superseded and no longer imported.
- *
- * The choice is remembered per browser. Once the client says which one they
- * want, the other comes out — this switcher is scaffolding for that decision.
+ * The two schematic drawings work off locality NAMES, so they cover every
+ * customer who has one. The map covers only areas and customers that have
+ * coordinates, but it shows where things are relative to each other.
  */
 
 type View = "blocks" | "branch" | "map";
@@ -26,20 +19,20 @@ type View = "blocks" | "branch" | "map";
 const STORE_KEY = "mptv.hubCoverageView";
 
 const VIEWS: Array<{ id: View; label: string; icon: typeof LayoutGrid; blurb: string }> = [
-  { id: "blocks", label: "Territory blocks", icon: LayoutGrid,
-    blurb: "Every hub and every area it covers, on one page." },
+  { id: "blocks", label: "Area blocks", icon: LayoutGrid,
+    blurb: "Every area and the localities it covers, on one page." },
   { id: "branch", label: "Branch diagram",   icon: GitBranch,
-    blurb: "One hub drawn as its areas branching off it, weighted by operators." },
+    blurb: "One area drawn with its localities branching off it, weighted by customers." },
   { id: "map",    label: "Map",              icon: MapPin,
-    blurb: "The 22 hubs that have coordinates, placed accurately. Click one for its operators." },
+    blurb: "Areas that have coordinates, on a map. Click one to see its customers." },
 ];
 
 export function HubCoverage({
-  hubs, areas, operators, loading,
+  hubs, areas, customers, loading,
 }: {
   hubs: HubMapEntry[];
   areas: HubAreaCoverage[];
-  operators: CoveragePoint[];
+  customers: CoveragePoint[];
   loading: boolean;
 }) {
   const [view, setView] = useState<View>(() => {
@@ -97,7 +90,7 @@ export function HubCoverage({
       )}
 
       {view === "map" && (
-        <HubGeoMap hubs={hubs} operators={operators} loading={loading} />
+        <HubGeoMap hubs={hubs} customers={customers} loading={loading} />
       )}
 
     </div>

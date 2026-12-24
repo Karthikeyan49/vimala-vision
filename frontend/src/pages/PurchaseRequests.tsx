@@ -276,7 +276,7 @@ export default function PurchaseRequests() {
         onOpenChange={setExportOpen}
         reportKey="list-purchase-requests"
         title="Purchase requests"
-        filename={`mptv-purchase-requests-${new Date().toISOString().slice(0, 10)}`}
+        filename={`purchase-requests-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={list.rows}
         fetchAll={list.fetchAll}

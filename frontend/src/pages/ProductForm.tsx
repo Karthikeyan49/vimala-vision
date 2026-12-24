@@ -152,7 +152,7 @@ export default function ProductForm() {
       description={
         isEdit
           ? "Changes apply everywhere this item appears, including quotes and invoices already raised."
-          : "Add an item MP TV sells. Fields marked with * are required."
+          : "Add an item we sell. Fields marked with * are required."
       }
       backLabel={isEdit ? "Sales item" : "Sales Items"}
       onBack={() => confirmDiscard(leave)}
@@ -191,7 +191,7 @@ export default function ProductForm() {
               <div className="space-y-1.5">
                 <Label htmlFor="prod-name">Name *</Label>
                 <Input id="prod-name" value={form.name} onChange={(e) => set("name", e.target.value)}
-                       placeholder="MP TV Set-top Box" />
+                       placeholder="Set-top box" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="prod-sku">SKU *</Label>

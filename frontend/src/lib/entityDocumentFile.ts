@@ -1,7 +1,7 @@
 import { compressImage } from "@/lib/image";
 
 /**
- * What may be filed against a vehicle or a staff member, and how a picture is
+ * What may be filed against a staff member, and how a picture is
  * prepared for it — shared by the staged slots, the saved Documents panel and
  * the photograph in a staff header, so all three decide the same way.
  */
@@ -36,7 +36,7 @@ export function documentSize(bytes: number): string {
  * real type and was refused as "not a JPG"; a file with no type at all is
  * normal. The type is only used to turn away what is plainly not a document.
  *
- * Pictures are shrunk HERE, as operators' always have been. This panel used to
+ * Pictures are shrunk HERE, always. This panel used to
  * post the camera original and rely on the server to cope — and a modern phone
  * writes 4–12 MB a shot, sometimes far more, which was either refused outright
  * (the old 25 MB wall) or died in transit on a weak signal. A 1600 px photo is

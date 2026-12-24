@@ -55,7 +55,7 @@ export default function HrAttendanceDetail() {
      allowed area. "Outside boundary" was the same word for both. */
   const outsideBoundary = day.check_in_within === false || day.check_out_within === false;
   const outsideLabel = day.staff_role === "field_technician"
-    ? "Outside the hub"
+    ? "Outside the area"
     : "Outside the allowed area";
 
   return (
@@ -90,7 +90,7 @@ export default function HrAttendanceDetail() {
           </>
         }
         facts={[
-          { icon: Building2, label: "Hub", value: day.hub_name ?? "" },
+          { icon: Building2, label: "Area", value: day.hub_name ?? "" },
           {
             icon: LogIn, label: "Checked in",
             value: day.check_in ? formatDateTime(day.check_in) : "",
@@ -131,7 +131,7 @@ export default function HrAttendanceDetail() {
               <InlineField label="Employee"     value={day.employee_name} />
               <InlineField label="Date"         display={formatDate(day.date)} />
               <InlineField label="Status"       display={humanise(day.status)} />
-              <InlineField label="Hub"          value={day.hub_name} />
+              <InlineField label="Area"         value={day.hub_name} />
               <InlineField label="Marked by"    display={humanise(day.source)} />
               <InlineField label="Hours worked" display={day.hours_worked != null ? `${day.hours_worked} h` : "—"} />
               <InlineField label="Checked in"   display={day.check_in ? formatDateTime(day.check_in) : "—"} />

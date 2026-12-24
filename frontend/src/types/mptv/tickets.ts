@@ -12,25 +12,13 @@ import type {
 // ── Ticket (req.md §2) ───────────────────────────────────────────────────────
 
 export interface Ticket {
-  /** The named trunk a backbone fault sits on (migration 166); null otherwise. */
-  trunk_link_id?: number | null;
-  trunk_link_name?: string | null;
-  trunk_link_code?: string | null;
   id: number;
   ticket_number: string;
-  /** NULL on an operator ticket — migration 131 made the column nullable. */
   customer_id: number | null;
   customer_name: string | null;
   customer_code: string | null;
   customer_phone: string | null;
-  /** Which of the two ids below is the subject — migration 131. */
   subject_type: TicketSubject;
-  operator_id: number | null;
-  operator_name: string | null;
-  operator_code: string | null;
-  /** The operator's TCCL ID (public number); shown wherever a code is displayed. */
-  operator_tccl: string | null;
-  operator_phone: string | null;
   /** The subject already resolved, so nothing downstream has to branch on the type. */
   subject_name: string | null;
   subject_code: string | null;
@@ -42,7 +30,7 @@ export interface Ticket {
   customer_lng: number | null;
   hub_id: number;
   hub_name: string | null;
-  /** Backbone (MP TV operator) line faults only — origin and destination hubs. */
+  /** Origin and destination areas of a line fault, when named. */
   from_hub_id: number | null;
   to_hub_id: number | null;
   from_hub_name: string | null;
@@ -91,7 +79,7 @@ export interface Ticket {
   /** v2 §2.7 — which line the fault is on; drives who gets assigned. */
   line_category: LineType | null;
   /** Required when line_category is internet. */
-  internet_provider?: "TICK" | "BSNL" | "RailWire" | null;
+  internet_provider?: "RailWire" | "BSNL" | "TIC" | "TCCL" | null;
   /** v2 §2.7 — free text against a settings-backed list, so it can grow. */
   defect_category: string | null;
   /** v2 §2.7 — found by the technician while out on another job. */
@@ -187,11 +175,8 @@ export interface PendingFollowupTicket {
   resolution_type?: ResolutionType;
   escalation_level: number;
   created_at: string;
-  /** Which of the two ids below is the real one. */
   subject_type?: TicketSubject;
   customer_name: string | null;
-  /** Set when the ticket was raised about an operator, NULL otherwise. */
-  operator_name?: string | null;
   employee_name?: string | null;
   age_minutes?: number;
 }

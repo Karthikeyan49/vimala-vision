@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Boxes, Car, Check, ChevronsUpDown, HardDrive, PackagePlus } from "lucide-react";
+import { Boxes, Check, ChevronsUpDown, HardDrive, PackagePlus } from "lucide-react";
 import {
   Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
 } from "@/components/ui/command";
@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import type { NewItemDraft } from "@/components/AddInventoryItemDialog";
 import type { Machine } from "@/types/mptv/machines";
 import type { Product } from "@/types/mptv/products";
-import type { Vehicle } from "@/types/mptv/vehicles";
 
 /**
  * The one dropdown on a purchase line — every ITEM, whatever kind it is.
@@ -17,8 +16,8 @@ import type { Vehicle } from "@/types/mptv/vehicles";
  *
  * A purchase names WHAT is being bought, not which physical unit — you cannot
  * buy AST-0008, it already exists. So this lists item TYPES: the stock
- * catalogue, and the asset and vehicle types grouped the same way the Items
- * page groups them (one "UPS", one "Bajaj Maxima", not a row per serial). The
+ * catalogue, and the asset types grouped the same way the Items page groups
+ * them (one "UPS", not a row per serial). The
  * individual serial-numbered units are the receiving side's job — a line for
  * "3 UPS" becomes three serialised assets when the goods arrive, each on the
  * Assets page then, not before.
@@ -40,7 +39,7 @@ import type { Vehicle } from "@/types/mptv/vehicles";
  * in the box when nothing matches becomes a new STOCK item's name — stock being
  * the only kind a name alone is enough to create. Nothing is created here: the
  * name travels with the line and the server creates it inside the transaction
- * that saves the request. An asset or a vehicle type nobody has yet needs more
+ * that saves the request. An asset type nobody has yet needs more
  * than a name (make, model, price…), so those go through `onAddNew`.
  *
  * Note the `value` given to each CommandItem: cmdk filters on that string and
@@ -48,8 +47,7 @@ import type { Vehicle } from "@/types/mptv/vehicles";
  */
 export type ItemChoice =
   | { kind: "stock";   productId: string; name: string }
-  | { kind: "machine"; unitId: string; name: string; machine?: NewItemDraft["machine"]; rate?: number; gst?: number | null; uom?: string }
-  | { kind: "vehicle"; unitId: string; name: string; vehicle?: NewItemDraft["vehicle"]; rate?: number; gst?: number | null; uom?: string };
+  | { kind: "machine"; unitId: string; name: string; machine?: NewItemDraft["machine"]; rate?: number; gst?: number | null; uom?: string };
 
 /** An asset type — one row per name, with the details a placeholder is built from. */
 interface AssetType {
@@ -63,23 +61,12 @@ interface AssetType {
   uom: string;
 }
 
-/** A vehicle type — one row per make+model. */
-interface VehType {
-  key: string;
-  title: string;
-  sub: string;
-  search: string;
-  draft: NonNullable<NewItemDraft["vehicle"]>;
-  rate: number;
-  gst: number | null;
-}
-
 export function ItemCombobox({
-  kind, productId, name, products, machines, vehicles,
+  kind, productId, name, products, machines,
   onChange, onAddNew, disabled = false, id,
 }: {
   /** "" until the line names something. */
-  kind: "" | "stock" | "machine" | "vehicle";
+  kind: "" | "stock" | "machine";
   productId: string;
   /** Kept in the props for the caller's convenience; the type picker does not
    *  point at a unit, so it is not read here. */
@@ -88,7 +75,6 @@ export function ItemCombobox({
   name: string;
   products: Product[];
   machines: Machine[];
-  vehicles: Vehicle[];
   onChange: (next: ItemChoice) => void;
   /** The fuller form, for a type that needs more than a name. */
   onAddNew?: () => void;
@@ -136,37 +122,6 @@ export function ItemCombobox({
       .sort((a, b) => a.title.localeCompare(b.title));
   }, [machines]);
 
-  // Vehicles grouped by make+model — again the Items-page grouping.
-  const vehicleTypes = useMemo<VehType[]>(() => {
-    const groups = new Map<string, Vehicle[]>();
-    for (const v of vehicles) {
-      const key = [v.make, v.model].filter(Boolean).join(" ") || v.vehicle_type;
-      const g = groups.get(key);
-      if (g) g.push(v); else groups.set(key, [v]);
-    }
-    return Array.from(groups.entries())
-      .map(([title, units]) => {
-        const f = units[0];
-        return {
-          key: title,
-          title,
-          sub: f.vehicle_type,
-          search: [title, f.make, f.model, f.vehicle_type].filter(Boolean).join(" "),
-          draft: {
-            registration: "",
-            make: f.make ?? "",
-            model: f.model ?? "",
-            vehicle_type: f.vehicle_type,
-            unit_price: f.unit_price ?? 0,
-            gst_rate: f.gst_rate ?? null,
-          },
-          rate: f.unit_price ?? 0,
-          gst: f.gst_rate ?? null,
-        };
-      })
-      .sort((a, b) => a.title.localeCompare(b.title));
-  }, [vehicles]);
-
   const selectedProduct = useMemo(
     () => (kind === "stock" ? products.find((p) => String(p.id) === productId) : undefined),
     [kind, products, productId],
@@ -184,17 +139,13 @@ export function ItemCombobox({
     onChange({ kind: "machine", unitId: "", name: t.title, machine: t.draft, rate: t.rate, gst: t.gst, uom: t.uom });
     close();
   };
-  const chooseVehicleType = (t: VehType) => {
-    onChange({ kind: "vehicle", unitId: "", name: t.title, vehicle: t.draft, rate: t.rate, gst: t.gst });
-    close();
-  };
   const chooseNew = () => {
     if (!typed) return;
     onChange({ kind: "stock", productId: "", name: typed });
     close();
   };
 
-  // Stock shows the catalogue name (and its SKU); an asset or vehicle line shows
+  // Stock shows the catalogue name (and its SKU); an asset line shows
   // the type name it carries — there is no unit to look up.
   const label = kind === "stock" ? (selectedProduct?.name ?? name ?? "") : (name ?? "");
   const sub = kind === "stock" ? (selectedProduct?.sku ?? "") : "";
@@ -238,7 +189,7 @@ export function ItemCombobox({
         <Command>
           <CommandInput
             ref={searchRef}
-            placeholder="Search stock, assets, vehicles…"
+            placeholder="Search stock, assets…"
             className="h-10"
             value={term}
             onValueChange={setTerm}
@@ -280,22 +231,6 @@ export function ItemCombobox({
                     <Check className={cn("h-4 w-4 shrink-0",
                       kind === "machine" && name === t.title ? "opacity-100" : "opacity-0")} />
                     <HardDrive className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{t.title}</span>
-                      {t.sub && <span className="block truncate text-xs text-muted-foreground">{t.sub}</span>}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-
-            {vehicleTypes.length > 0 && (
-              <CommandGroup heading="Vehicles">
-                {vehicleTypes.map((t) => (
-                  <CommandItem key={`v-${t.key}`} value={t.search} onSelect={() => chooseVehicleType(t)} className="gap-2">
-                    <Check className={cn("h-4 w-4 shrink-0",
-                      kind === "vehicle" && name === t.title ? "opacity-100" : "opacity-0")} />
-                    <Car className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{t.title}</span>
                       {t.sub && <span className="block truncate text-xs text-muted-foreground">{t.sub}</span>}

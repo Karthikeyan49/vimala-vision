@@ -23,7 +23,7 @@ import { rechargePlanApi } from "@/lib/api/mptv/recharges";
 import type { Customer } from "@/types/mptv/customers";
 import type { Hub } from "@/types/mptv/hubs";
 import type { RechargePlan } from "@/types/mptv/recharges";
-import "./OperatorForm.css";
+import "./CustomerForm.css";
 
 interface Props {
   open: boolean;
@@ -106,7 +106,7 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
   useEffect(() => {
     hubApi.list({ status: "active", per_page: "all" })
       .then((res) => setHubs(res.data ?? []))
-      .catch(() => toast.error("Could not load hubs — a hub is required"));
+      .catch(() => toast.error("Could not load areas — an area is required"));
   }, []);
 
   useEffect(() => {
@@ -253,7 +253,7 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
       if (!form.code.trim())          { toast.error("Code is required"); return; }
       if (!form.area.trim())          { toast.error("Area is required"); return; }
       if (!form.customer_type.trim()) { toast.error("Customer Type is required"); return; }
-      if (!form.hub_id)               { toast.error("Hub is required"); return; }
+      if (!form.hub_id)               { toast.error("Area is required"); return; }
       if (form.latitude === "" || form.longitude === "") {
         toast.error("Latitude and Longitude are required");
         return;
@@ -334,11 +334,11 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
   };
 
   return (
-    <form onSubmit={(e) => void submitForm(e)} className="operator-form-layout">
-      <div className="operator-form-main">
-      <section className="operator-form-section operator-form-section--basic space-y-4">
-        <div className="operator-form-section-heading">
-          <span className="operator-form-section-icon operator-form-section-icon--blue"><UserRound className="h-5 w-5" /></span>
+    <form onSubmit={(e) => void submitForm(e)} className="customer-form-layout">
+      <div className="customer-form-main">
+      <section className="customer-form-section customer-form-section--basic space-y-4">
+        <div className="customer-form-section-heading">
+          <span className="customer-form-section-icon customer-form-section-icon--blue"><UserRound className="h-5 w-5" /></span>
           <div><h2>Basic Information</h2><p>Customer identity and contact details.</p></div>
         </div>
       <div className="grid grid-cols-2 gap-4">
@@ -365,9 +365,9 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
       </section>
 
       {/* §1.10 / §1.11 — Custom Add, and custom values saved for reuse. */}
-      <section className="operator-form-section operator-form-section--network space-y-4">
-        <div className="operator-form-section-heading">
-          <span className="operator-form-section-icon operator-form-section-icon--violet"><Radio className="h-5 w-5" /></span>
+      <section className="customer-form-section customer-form-section--network space-y-4">
+        <div className="customer-form-section-heading">
+          <span className="customer-form-section-icon customer-form-section-icon--violet"><Radio className="h-5 w-5" /></span>
           <div><h2>Connection</h2><p>Connection type, line and start date.</p></div>
         </div>
         <div className="grid grid-cols-2 gap-4">
@@ -393,7 +393,7 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
                 optionsKey={DROPDOWN_KEYS.customerSubType}
                 value={form.customer_sub_type}
                 onChange={(v) => set("customer_sub_type", v)}
-                placeholder="TICK, BSNL, RailWire…"
+                placeholder="RailWire, BSNL, TIC, TCCL…"
               />
             </div>
           )}
@@ -431,9 +431,9 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
           Two cycles, and they need different second questions: a monthly
           customer needs a day of the month, a 30-day customer needs the
           date to count from. Only the relevant one is shown. */}
-      <section className="operator-form-section operator-form-section--size space-y-4">
-        <div className="operator-form-section-heading">
-          <span className="operator-form-section-icon operator-form-section-icon--cyan"><ReceiptIndianRupee className="h-5 w-5" /></span>
+      <section className="customer-form-section customer-form-section--size space-y-4">
+        <div className="customer-form-section-heading">
+          <span className="customer-form-section-icon customer-form-section-icon--cyan"><ReceiptIndianRupee className="h-5 w-5" /></span>
           <div><h2>Billing</h2><p>Recharge cycle and amount for this customer.</p></div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -539,20 +539,20 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
         </DialogContent>
       </Dialog>
 
-      <section className="operator-form-section operator-form-section--location space-y-4">
-        <div className="operator-form-section-heading">
-          <span className="operator-form-section-icon operator-form-section-icon--purple"><MapPin className="h-5 w-5" /></span>
-          <div><h2>Location Details</h2><p>Service address, coordinates and hub coverage.</p></div>
+      <section className="customer-form-section customer-form-section--location space-y-4">
+        <div className="customer-form-section-heading">
+          <span className="customer-form-section-icon customer-form-section-icon--purple"><MapPin className="h-5 w-5" /></span>
+          <div><h2>Location Details</h2><p>Service address, coordinates and area.</p></div>
         </div>
       <LocationFields value={form} onChange={setLocation} idPrefix="cust" bare />
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="cust-area">Area</Label>
+            <Label htmlFor="cust-area">Locality</Label>
             <Input id="cust-area" value={form.area} onChange={(e) => set("area", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label>Hub</Label>
+            <Label>Area</Label>
             <SearchableSelect
               value={form.hub_id}
               onValueChange={(v) => set("hub_id", v)}
@@ -561,18 +561,18 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
                 label: `${h.name} · ${h.area} (${h.radius_km} km)`,
                 keywords: h.hub_code,
               }))}
-              placeholder="Select a hub"
-              searchPlaceholder="Hub name, area or code…"
-              emptyText={hubs.length === 0 ? "No active hubs" : "No hub matches that"}
+              placeholder="Select an area"
+              searchPlaceholder="Area name, locality or code…"
+              emptyText={hubs.length === 0 ? "No active areas" : "No area matches that"}
             />
           </div>
         </div>
 
       </section>
 
-      <section className="operator-form-section operator-form-section--status space-y-4">
-        <div className="operator-form-section-heading">
-          <span className="operator-form-section-icon operator-form-section-icon--green"><CheckCircle2 className="h-5 w-5" /></span>
+      <section className="customer-form-section customer-form-section--status space-y-4">
+        <div className="customer-form-section-heading">
+          <span className="customer-form-section-icon customer-form-section-icon--green"><CheckCircle2 className="h-5 w-5" /></span>
           <div><h2>Status</h2><p>Keep the customer record current and useful to the service team.</p></div>
         </div>
       <div className="grid grid-cols-2 gap-4">
@@ -607,7 +607,7 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
       {/*
         The "Important Notes" aside stood here and has been removed.
 
-        `.operator-form-layout` is deliberately left as it was — a two-column
+        `.customer-form-layout` is deliberately left as it was — a two-column
         grid whose right track is now empty. Collapsing it to one column would
         widen the form and move every field on the page, and the ask was to take
         this panel away WITHOUT disturbing the alignment of anything else. One
@@ -615,7 +615,7 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
       */}
 
       {mode === "dialog" ? (
-        <DialogFooter className="operator-form-actions">
+        <DialogFooter className="customer-form-actions">
           <Button type="button" variant="outline" onClick={() => confirmDiscard(onCancel)} disabled={saving}>Cancel</Button>
           <Button type="submit" disabled={saving}>
             {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : "Save"}
@@ -626,7 +626,7 @@ function CustomerFormInner({ item, onSuccess, onCancel, mode }: InnerProps) {
         // in its order. Save as draft is a submit of the same form through the
         // same handler, so the fields it does keep are validated identically:
         // it lifts the requirement, not the checking.
-        <div className="operator-form-actions">
+        <div className="customer-form-actions">
           <Button type="button" variant="outline" disabled={saving}
                   onClick={() => confirmDiscard(onCancel)}>
             Cancel
@@ -731,8 +731,8 @@ export default function CustomerFormPage() {
         : "Added to the Customers list immediately after saving."}
       onBack={() => navigate(isEdit && id ? `/customers/${id}` : "/customers", { replace: true })}
       backLabel={isEdit ? "Customer" : "Customers"}
-      className="operator-form-page-surface !rounded-none !border-0 !bg-transparent !shadow-none"
-      headerIcon={<span className="operator-form-page-icon" aria-hidden="true"><UserRound className="h-6 w-6" /></span>}
+      className="customer-form-page-surface !rounded-none !border-0 !bg-transparent !shadow-none"
+      headerIcon={<span className="customer-form-page-icon" aria-hidden="true"><UserRound className="h-6 w-6" /></span>}
       actions={
         <Button type="button" variant="outline" onClick={() => navigate("/customers", { replace: true })}>
           <List className="h-4 w-4" /> View Customers

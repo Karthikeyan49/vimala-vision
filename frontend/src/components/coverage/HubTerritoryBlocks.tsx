@@ -7,17 +7,12 @@ import { hubColour } from "./hubPalette";
 import type { HubAreaCoverage, HubMapEntry } from "@/types/mptv/hubs";
 
 /**
- * Coverage as territory blocks — every hub, every area it covers, on one page.
+ * Coverage as blocks — every area, every locality it covers, on one page.
  *
- * Deliberately NOT geographic. The client asks "who covers Mosur?", and that
- * question is answered by a name, not by a coordinate — which matters here
- * because only 195 of 555 operators have been geocoded but all 555 have an
- * area. A real map can only draw a third of the network; this draws all of it.
+ * Deliberately NOT geographic. The question is "who covers Mosur?", and that is
+ * answered by a name, not by a coordinate.
  *
- * Each area is a chip weighted by how many operators sit in it, so the shape of
- * a hub's workload is visible at a glance: one dense town plus a long tail of
- * villages looks different from thirty evenly-spread hamlets, and those two
- * hubs need staffing differently.
+ * Each locality is a chip weighted by how many customers are in it.
  */
 
 /** Chips shown before a hub collapses to "+N more". Roughly two rows. */
@@ -42,7 +37,7 @@ export function HubTerritoryBlocks({
     // Busiest area first — that is the one somebody is looking for.
     for (const list of m.values()) {
       list.sort((x, y) =>
-        (y.operator_count - x.operator_count) || x.area.localeCompare(y.area));
+        (y.customer_count - x.customer_count) || x.area.localeCompare(y.area));
     }
     return m;
   }, [areas]);
@@ -57,7 +52,6 @@ export function HubTerritoryBlocks({
           hub: h,
           colour: hubColour(i),
           areas: list,
-          operators: list.reduce((s, a) => s + a.operator_count, 0),
           customers: list.reduce((s, a) => s + a.customer_count, 0),
         };
       })
@@ -69,7 +63,7 @@ export function HubTerritoryBlocks({
           || (b.hub.taluk ?? "").toLowerCase().includes(q)
           || b.areas.some((a) => a.area.toLowerCase().includes(q));
       })
-      .sort((a, b) => b.operators - a.operators);
+      .sort((a, b) => b.customers - a.customers);
   }, [hubs, byHub, search]);
 
   const q = search.trim().toLowerCase();
@@ -86,15 +80,15 @@ export function HubTerritoryBlocks({
     <div className="p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          {blocks.length} hub{blocks.length === 1 ? "" : "s"} ·{" "}
-          {blocks.reduce((s, b) => s + b.areas.length, 0)} areas ·{" "}
-          {blocks.reduce((s, b) => s + b.operators, 0)} operators
+          {blocks.length} area{blocks.length === 1 ? "" : "s"} ·{" "}
+          {blocks.reduce((s, b) => s + b.areas.length, 0)} localities ·{" "}
+          {blocks.reduce((s, b) => s + b.customers, 0)} customers
         </p>
         <div className="relative w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Find an area, hub or taluk…"
+            placeholder="Find a locality, area or taluk…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -112,7 +106,7 @@ export function HubTerritoryBlocks({
           const open   = expanded.has(b.hub.id) || !!q;
           const shown  = open ? b.areas : b.areas.slice(0, CHIP_LIMIT);
           const hidden = b.areas.length - shown.length;
-          const top    = b.areas[0]?.operator_count ?? 1;
+          const top    = b.areas[0]?.customer_count || 1;
 
           return (
             <section
@@ -133,26 +127,25 @@ export function HubTerritoryBlocks({
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                  {b.operators} op{b.operators === 1 ? "" : "s"} · {b.areas.length} area{b.areas.length === 1 ? "" : "s"}
+                  {b.customers} customer{b.customers === 1 ? "" : "s"} · {b.areas.length} localit{b.areas.length === 1 ? "y" : "ies"}
                 </p>
               </header>
 
               <div className="p-3 flex flex-wrap gap-1.5">
                 {shown.length === 0 && (
                   <p className="text-xs text-muted-foreground py-2">
-                    No areas recorded against this hub yet.
+                    No localities recorded against this area yet.
                   </p>
                 )}
                 {shown.map((a) => {
                   // Weight, not a bar chart: enough to make the dense areas
                   // stand out without turning the block into a graph.
-                  const share = a.operator_count / top;
+                  const share = a.customer_count / top;
                   const hit   = q && a.area.toLowerCase().includes(q);
                   return (
                     <span
                       key={a.area}
-                      title={`${a.area} — ${a.operator_count} operator${a.operator_count === 1 ? "" : "s"}`
-                             + (a.customer_count ? `, ${a.customer_count} customer${a.customer_count === 1 ? "" : "s"}` : "")}
+                      title={`${a.area} — ${a.customer_count} customer${a.customer_count === 1 ? "" : "s"}`}
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
                         hit && "ring-2 ring-offset-1 ring-offset-background",
@@ -167,7 +160,7 @@ export function HubTerritoryBlocks({
                       }}
                     >
                       <span className="truncate max-w-[12rem]">{a.area}</span>
-                      <span className="tabular-nums text-muted-foreground">{a.operator_count}</span>
+                      <span className="tabular-nums text-muted-foreground">{a.customer_count}</span>
                     </span>
                   );
                 })}

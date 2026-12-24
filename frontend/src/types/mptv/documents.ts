@@ -12,7 +12,7 @@ export interface AttachedDocument {
 // ── Asset Purchases — the "precious materials" bill register ────────────────
 
 /** §1.8 — TCL Licence, PAN Card, Aadhar Card. */
-export interface OperatorDocuments {
+export interface EmployeeDocuments {
   /** The three §1.8 slots, each flagged with whether anything is filed in it. */
   required: Array<{ key: string; label: string; on_file: boolean }>;
   /** Slots that are offered but never block completeness — today, the photo. */

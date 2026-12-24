@@ -63,10 +63,10 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(14 165 233 / 0.08);
+  border: 1px solid hsl(var(--primary) / 0.08);
   border-radius: 0.9rem;
-  background: linear-gradient(145deg, rgb(224 242 254), rgb(239 246 255));
-  color: rgb(14 139 218);
+  background: linear-gradient(145deg, hsl(var(--primary) / 0.1), hsl(var(--primary) / 0.1));
+  color: hsl(var(--primary));
 }
 
 .hub-form-page-icon svg {
@@ -163,8 +163,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 0.7rem;
-  background: linear-gradient(145deg, rgb(224 242 254), rgb(239 246 255));
-  color: rgb(14 139 218);
+  background: linear-gradient(145deg, hsl(var(--primary) / 0.1), hsl(var(--primary) / 0.1));
+  color: hsl(var(--primary));
 }
 
 .hub-form-section-icon svg,
@@ -380,7 +380,7 @@
   border-radius: 0.65rem;
   background:
     linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.1)),
-    rgb(239 246 255);
+    hsl(var(--primary) / 0.1);
 }
 
 .hub-form-map iframe {

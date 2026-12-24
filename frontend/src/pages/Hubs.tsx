@@ -14,7 +14,6 @@ import {
   SlidersHorizontal,
   Trash2,
   UserRound,
-  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,8 +55,7 @@ import { ExportMenu } from "@/components/ExportMenu";
 import type { ExportColumn } from "@/lib/exportCsv";
 
 type HubView = "list" | "map";
-type OperatorFilter = "all" | "with" | "without";
-type HubSort = "code-asc" | "code-desc" | "name-asc" | "operators-desc";
+type HubSort = "code-asc" | "code-desc" | "name-asc" | "customers-desc";
 
 /** Coverage hubs presented as a compact operational register. */
 export default function Hubs() {
@@ -68,7 +66,6 @@ export default function Hubs() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [talukFilter, setTalukFilter] = useState("all");
-  const [operatorFilter, setOperatorFilter] = useState<OperatorFilter>("all");
   const [sort, setSort] = useState<HubSort>("code-asc");
   const [view, setView] = useState<HubView>("list");
   const [deleting, setDeleting] = useState<HubMapEntry | null>(null);
@@ -82,7 +79,7 @@ export default function Hubs() {
       setItems(response.data?.hubs ?? []);
       setCoverage(response.data ?? null);
     } catch (error) {
-      toast.error("Failed to load hubs: " + (error instanceof Error ? error.message : "Unknown error"));
+      toast.error("Failed to load areas: " + (error instanceof Error ? error.message : "Unknown error"));
     } finally {
       setLoading(false);
     }
@@ -102,28 +99,25 @@ export default function Hubs() {
         .some((value) => String(value ?? "").toLowerCase().includes(query));
       const matchesStatus = statusFilter === "all" || hub.status === statusFilter;
       const matchesTaluk = talukFilter === "all" || hub.taluk === talukFilter;
-      const matchesOperators = operatorFilter === "all"
-        || (operatorFilter === "with" ? hub.operator_count > 0 : hub.operator_count === 0);
-      return matchesSearch && matchesStatus && matchesTaluk && matchesOperators;
+      return matchesSearch && matchesStatus && matchesTaluk;
     });
 
     return [...rows].sort((a, b) => {
       if (sort === "code-desc") return b.hub_code.localeCompare(a.hub_code, undefined, { numeric: true });
       if (sort === "name-asc") return a.name.localeCompare(b.name);
-      if (sort === "operators-desc") return b.operator_count - a.operator_count || a.name.localeCompare(b.name);
+      if (sort === "customers-desc") return b.customer_count - a.customer_count || a.name.localeCompare(b.name);
       return a.hub_code.localeCompare(b.hub_code, undefined, { numeric: true });
     });
-  }, [items, operatorFilter, search, sort, statusFilter, talukFilter]);
+  }, [items, search, sort, statusFilter, talukFilter]);
 
   const paging = usePagedRows(filtered);
-  const isFiltered = Boolean(search) || statusFilter !== "all" || talukFilter !== "all" || operatorFilter !== "all";
+  const isFiltered = Boolean(search) || statusFilter !== "all" || talukFilter !== "all";
   // Hubs is an all-rows client-side register, so its summary can safely answer
   // for the same result set as the table and map. A status or taluk filter that
   // leaves four hubs must not keep saying there are forty above it.
   const summaryRows = isFiltered ? filtered : items;
   const activeCount = summaryRows.filter((hub) => hub.status === "active").length;
   const inactiveCount = summaryRows.length - activeCount;
-  const operatorTotal = summaryRows.reduce((total, hub) => total + hub.operator_count, 0);
   const customerTotal = summaryRows.reduce((total, hub) => total + hub.customer_count, 0);
   const newThisMonth = summaryRows.filter((hub) => {
     const created = new Date(hub.created_at);
@@ -136,12 +130,11 @@ export default function Hubs() {
   const [exportOpen, setExportOpen] = useState(false);
   const exportColumns: Array<ExportColumn<(typeof filtered)[number]>> = [
     { key: "code", label: "Code", value: (r) => r.hub_code },
-    { key: "name", label: "Hub", value: (r) => r.name },
-    { key: "area", label: "Area", value: (r) => r.area },
+    { key: "name", label: "Area", value: (r) => r.name },
+    { key: "area", label: "Locality", value: (r) => r.area },
     { key: "taluk", label: "Taluk", value: (r) => r.taluk },
     { key: "technician", label: "Technician", value: (r) => r.technician_name },
     { key: "radius", label: "Radius (km)", value: (r) => r.radius_km },
-    { key: "operators", label: "Operators", value: (r) => r.operator_count },
     { key: "customers", label: "Customers", value: (r) => r.customer_count },
     { key: "tickets", label: "Open tickets", value: (r) => r.open_ticket_count },
     { key: "status", label: "Status", value: (r) => r.status },
@@ -181,55 +174,53 @@ export default function Hubs() {
     setSearch("");
     setStatusFilter("all");
     setTalukFilter("all");
-    setOperatorFilter("all");
     setSort("code-asc");
   };
   return (
     <RecordListPage className="hubs-page">
       <nav className="hubs-breadcrumb" aria-label="Breadcrumb">
         <MapPin className="h-3.5 w-3.5" />
-        <span>Operations</span><span aria-hidden>›</span><strong>Hubs</strong>
+        <span>Operations</span><span aria-hidden>›</span><strong>Areas</strong>
       </nav>
 
       <header className="hubs-page-header">
         <div className="hubs-heading">
           <span className="hubs-heading-icon"><MapPin className="h-7 w-7" /></span>
           <div>
-            <h1>Hubs</h1>
-            <p>Coverage areas. Every operator, customer and technician belongs to one.</p>
+            <h1>Areas</h1>
+            <p>Every customer and technician belongs to one.</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={() => navigate("/areas/new")}><Plus className="h-4 w-4" /> Add Hub</Button>
-          <ExportMenu onExport={() => setExportOpen(true)} ariaLabel="More hub actions" />
+          <Button onClick={() => navigate("/areas/new")}><Plus className="h-4 w-4" /> Add Area</Button>
+          <ExportMenu onExport={() => setExportOpen(true)} ariaLabel="More area actions" />
         </div>
       </header>
 
-      <section className="hubs-summary-grid" aria-label="Hub summary">
+      <section className="hubs-summary-grid" aria-label="Area summary">
         <HubMetric
           icon={Building2}
           tone="blue"
-          label={isFiltered ? "Matching hubs" : "Total hubs"}
+          label={isFiltered ? "Matching areas" : "Total areas"}
           value={summaryRows.length}
-          detail={newThisMonth > 0 ? `${newThisMonth} new this month` : isFiltered ? "No new hubs in this result" : "Coverage locations"}
+          detail={newThisMonth > 0 ? `${newThisMonth} new this month` : isFiltered ? "No new areas in this result" : "Areas covered"}
           detailPositive={newThisMonth > 0}
           loading={loading}
         />
-        <HubMetric icon={UsersRound} tone="green" label="Total operators" value={operatorTotal} detail={isFiltered ? "Across matching hubs" : "Across all hubs"} loading={loading} />
-        <HubMetric icon={UserRound} tone="violet" label="Total customers" value={customerTotal} detail={isFiltered ? "Across matching hubs" : "Across all hubs"} loading={loading} />
+        <HubMetric icon={UserRound} tone="violet" label="Total customers" value={customerTotal} detail={isFiltered ? "Across matching areas" : "Across all areas"} loading={loading} />
         <HubStatusSummary total={summaryRows.length} active={activeCount} inactive={inactiveCount} loading={loading} filtered={isFiltered} />
       </section>
 
       <section className="hubs-register">
-        <div className="hubs-view-tabs" role="tablist" aria-label="Hub views">
+        <div className="hubs-view-tabs" role="tablist" aria-label="Area views">
           <button type="button" role="tab" aria-selected={view === "list"} className={cn(view === "list" && "is-active")} onClick={() => setView("list")}><List className="h-4 w-4" /> List</button>
           <button type="button" role="tab" aria-selected={view === "map"} className={cn(view === "map" && "is-active")} onClick={() => setView("map")}><Map className="h-4 w-4" /> Coverage Map</button>
         </div>
 
         <div data-list-filters="" className="hubs-filter-bar">
           <label className="hubs-search">
-            <Search className="h-4 w-4" /><span className="sr-only">Search hubs</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search hub, area, taluk or code…" />
+            <Search className="h-4 w-4" /><span className="sr-only">Search areas</span>
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search area, locality, taluk or code…" />
           </label>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger><SelectValue /></SelectTrigger>
@@ -239,25 +230,21 @@ export default function Hubs() {
             <SelectTrigger><SelectValue placeholder="All taluks" /></SelectTrigger>
             <SelectContent><SelectItem value="all">All taluks</SelectItem>{taluks.map((taluk) => <SelectItem key={taluk} value={taluk}>{taluk}</SelectItem>)}</SelectContent>
           </Select>
-          <Select value={operatorFilter} onValueChange={(value) => setOperatorFilter(value as OperatorFilter)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="all">All operators</SelectItem><SelectItem value="with">With operators</SelectItem><SelectItem value="without">No operators</SelectItem></SelectContent>
-          </Select>
           <div className="hubs-filter-spacer" />
           {view === "list" && (
             <label className="hubs-sort">
               <span>Sort by</span>
               <select value={sort} onChange={(event) => setSort(event.target.value as HubSort)}>
-                <option value="code-asc">Code (A–Z)</option><option value="code-desc">Code (Z–A)</option><option value="name-asc">Hub name</option><option value="operators-desc">Most operators</option>
+                <option value="code-asc">Code (A–Z)</option><option value="code-desc">Code (Z–A)</option><option value="name-asc">Area name</option><option value="customers-desc">Most customers</option>
               </select>
               <ChevronDown className="h-4 w-4" />
             </label>
           )}
-          <Button variant="outline" size="icon" aria-label="Clear hub filters" title="Clear filters" disabled={!isFiltered} onClick={clearFilters}><SlidersHorizontal className="h-4 w-4" /></Button>
+          <Button variant="outline" size="icon" aria-label="Clear area filters" title="Clear filters" disabled={!isFiltered} onClick={clearFilters}><SlidersHorizontal className="h-4 w-4" /></Button>
         </div>
 
         {view === "map" ? (
-          <div className="hubs-coverage-panel"><HubCoverage hubs={filtered} areas={coverage?.areas ?? []} operators={coverage?.operators ?? []} loading={loading} /></div>
+          <div className="hubs-coverage-panel"><HubCoverage hubs={filtered} areas={coverage?.areas ?? []} customers={coverage?.customers ?? []} loading={loading} /></div>
         ) : (
           <>
             <div className="hubs-table-shell">
@@ -265,12 +252,12 @@ export default function Hubs() {
                 <table className="hubs-table">
                   <thead>
                     <tr>
-                      <th>Code</th><th>Hub</th><th>Area</th><th>Taluk</th><th>Technician</th><th>Radius</th><th>Location</th><th>Operators</th><th>Customers</th><th>Open tickets</th><th>Status</th><th className="hubs-actions-cell">Actions</th>
+                      <th>Code</th><th>Area</th><th>Locality</th><th>Taluk</th><th>Technician</th><th>Radius</th><th>Location</th><th>Customers</th><th>Open tickets</th><th>Status</th><th className="hubs-actions-cell">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {loading && Array.from({ length: 7 }).map((_, row) => <tr key={row}>{Array.from({ length: 12 }).map((__, cell) => <td key={cell}><Skeleton className="h-4 w-16" /></td>)}</tr>)}
-                    {!loading && paging.rows.length === 0 && <EmptyTableRow colSpan={12} message="No hubs match these filters" />}
+                    {loading && Array.from({ length: 7 }).map((_, row) => <tr key={row}>{Array.from({ length: 11 }).map((__, cell) => <td key={cell}><Skeleton className="h-4 w-16" /></td>)}</tr>)}
+                    {!loading && paging.rows.length === 0 && <EmptyTableRow colSpan={11} message="No areas match these filters" />}
                     {!loading && paging.rows.map((hub) => (
                       <tr key={hub.id} className={ROW_OPEN_CLASS} {...rowOpenProps(() => navigate(`/areas/${hub.id}`))}>
                         <td><strong className="hubs-code">{hub.hub_code}</strong></td>
@@ -278,7 +265,7 @@ export default function Hubs() {
                         <td className="hubs-muted">{dash(hub.area)}</td><td className="hubs-muted">{dash(hub.taluk)}</td>
                         <td><Technician name={hub.technician_name} count={hub.technician_count} /></td>
                         <td>{hub.radius_km} km</td><td><Coordinate value={coords(hub.latitude, hub.longitude)} /></td>
-                        <td>{hub.operator_count.toLocaleString("en-IN")}</td><td>{hub.customer_count.toLocaleString("en-IN")}</td><td>{hub.open_ticket_count.toLocaleString("en-IN")}</td>
+                        <td>{hub.customer_count.toLocaleString("en-IN")}</td><td>{hub.open_ticket_count.toLocaleString("en-IN")}</td>
                         <td><span className={cn("hubs-status", `hubs-status--${hub.status}`)}><i />{hub.status === "active" ? "Active" : "Inactive"}</span></td>
                         <td className="hubs-actions-cell" {...stopRowOpen<HTMLTableCellElement>()}><HubActions hub={hub} onView={() => navigate(`/areas/${hub.id}`)} onEdit={() => navigate(`/areas/${hub.id}/edit`)} onDelete={() => setDeleting(hub)} /></td>
                       </tr>
@@ -288,8 +275,8 @@ export default function Hubs() {
               </ScrollableX>
             </div>
             <div className="hubs-pagination">
-              <span>{paging.total === 0 ? "No hubs to show" : `Showing ${(paging.page - 1) * paging.size + 1}–${Math.min(paging.page * paging.size, paging.total)} of ${paging.total} hubs`}</span>
-              <PaginationBar page={paging.page} totalPages={paging.totalPages} total={paging.total} itemLabel="hubs" onPage={paging.setPage} perPage={paging.size} onPerPage={paging.setSize} />
+              <span>{paging.total === 0 ? "No areas to show" : `Showing ${(paging.page - 1) * paging.size + 1}–${Math.min(paging.page * paging.size, paging.total)} of ${paging.total} areas`}</span>
+              <PaginationBar page={paging.page} totalPages={paging.totalPages} total={paging.total} itemLabel="areas" onPage={paging.setPage} perPage={paging.size} onPerPage={paging.setSize} />
             </div>
           </>
         )}
@@ -297,7 +284,7 @@ export default function Hubs() {
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle><AlertDialogDescription>A hub carrying operators, customers or technicians cannot be deleted. Reassign them first. This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle><AlertDialogDescription>An area with customers or technicians cannot be deleted. Reassign them first. This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -306,8 +293,8 @@ export default function Hubs() {
         open={exportOpen}
         onOpenChange={setExportOpen}
         reportKey="list-hubs"
-        title="Hubs"
-        filename={`mptv-hubs-${new Date().toISOString().slice(0, 10)}`}
+        title="Areas"
+        filename={`areas-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={filtered}
         totalRows={paging.total}
@@ -323,7 +310,7 @@ function HubMetric({ icon: Icon, tone, label, value, detail, detailPositive = fa
 function HubStatusSummary({ total, active, inactive, loading, filtered }: { total: number; active: number; inactive: number; loading: boolean; filtered: boolean }) {
   const activePercent = total > 0 ? (active / total) * 100 : 0;
   const style = { background: `conic-gradient(#10b981 0 ${activePercent}%, #fb923c ${activePercent}% 100%)` } as CSSProperties;
-  return <article className="hubs-status-summary"><div className="hubs-donut" style={style}><span>{loading ? "…" : total.toLocaleString("en-IN")}<small>{filtered ? "Matched" : "Hubs"}</small></span></div><div className="hubs-status-legend"><LegendRow color="green" label="Active" value={active} /><LegendRow color="orange" label="Inactive" value={inactive} /></div></article>;
+  return <article className="hubs-status-summary"><div className="hubs-donut" style={style}><span>{loading ? "…" : total.toLocaleString("en-IN")}<small>{filtered ? "Matched" : "Areas"}</small></span></div><div className="hubs-status-legend"><LegendRow color="green" label="Active" value={active} /><LegendRow color="orange" label="Inactive" value={inactive} /></div></article>;
 }
 
 function LegendRow({ color, label, value }: { color: "green" | "orange"; label: string; value: number }) {
@@ -342,5 +329,5 @@ function Coordinate({ value }: { value: string }) {
 }
 
 function HubActions({ hub, onView, onEdit, onDelete }: { hub: HubMapEntry; onView: () => void; onEdit: () => void; onDelete: () => void }) {
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${hub.name}`}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={onView}><Eye className="mr-2 h-4 w-4" /> View hub</DropdownMenuItem><DropdownMenuItem onSelect={onEdit}><Pencil className="mr-2 h-4 w-4" /> Edit hub</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onDelete}><Trash2 className="mr-2 h-4 w-4" /> Delete hub</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
+  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${hub.name}`}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={onView}><Eye className="mr-2 h-4 w-4" /> View area</DropdownMenuItem><DropdownMenuItem onSelect={onEdit}><Pencil className="mr-2 h-4 w-4" /> Edit area</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onDelete}><Trash2 className="mr-2 h-4 w-4" /> Delete area</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
 }

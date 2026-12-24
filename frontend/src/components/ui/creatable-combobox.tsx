@@ -76,7 +76,7 @@ const BUILT_IN_FALLBACKS: Record<string, string[]> = {
   // Asked only of an Internet customer, so the internet lines lead. Kept in
   // step with AdminDropdownOptionsController::builtInMap() — this list is only
   // what shows before the API answers.
-  mptv_customer_sub_type:   ["TICK", "BSNL", "RailWire"],
+  mptv_customer_sub_type:   ["RailWire", "BSNL", "TIC", "TCCL"],
   mptv_sales_item:          ["MP TV Set-top Box", "Modem", "Cable"],
   mptv_machine_category:    ["Set-top Box", "Modem", "Amplifier", "Node",
                               "Optical Receiver", "Router", "Switch", "Other"],

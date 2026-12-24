@@ -132,7 +132,7 @@ export default function Dashboard() {
   const HEADINGS: Record<string, { title: string; blurb: string }> = {
     admin: {
       title: "Dashboard",
-      blurb: "Operators, customers, tickets and recharge — all in one place.",
+      blurb: "Customers, tickets and recharge — all in one place.",
     },
     l1_helpdesk: {
       title: "Help Desk",
@@ -243,7 +243,6 @@ export default function Dashboard() {
                 <tr className="border-b border-destructive/20">
                   <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-destructive/80">Ticket</th>
                   <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-destructive/80">Customer</th>
-                  <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-destructive/80">Operator</th>
                   <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-destructive/80">Assigned to</th>
                   <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-destructive/80">Age</th>
                   <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-destructive/80">Escalation</th>
@@ -260,16 +259,7 @@ export default function Dashboard() {
                       <p className="font-medium text-card-foreground">{t.ticket_number}</p>
                       <p className="mt-0.5 max-w-56 truncate text-xs text-muted-foreground">{t.title}</p>
                     </td>
-                    {/*
-                        Two columns, because a ticket is raised about ONE of
-                        them and the other is genuinely blank — not missing
-                        data. Half this table was operator calls showing a dash
-                        under Customer, which read as a ticket nobody could
-                        attribute. The filled cell now says which kind it is
-                        without a badge having to say so.
-                    */}
                     <td className="py-3 px-4 text-card-foreground">{dash(t.customer_name)}</td>
-                    <td className="py-3 px-4 text-card-foreground">{dash(t.operator_name)}</td>
                     <td className="py-3 px-4 text-muted-foreground">{dash(t.employee_name)}</td>
                     <td className="py-3 px-4 font-medium text-destructive">{ageFrom(t.created_at)}</td>
                     <td className="py-3 px-4">
@@ -348,9 +338,9 @@ export default function Dashboard() {
               subtitleColor={focus.awaiting_pickup > 0 ? "primary" : "muted"}
             />
             <StatCard
-              title="Records added"
-              value={String(focus.operators_added + focus.customers_added)}
-              subtitle={`${focus.operators_added} operators · ${focus.customers_added} customers`}
+              title="Customers added"
+              value={String(focus.customers_added)}
+              subtitle="new records"
               icon={Users}
             />
             <StatCard
@@ -440,7 +430,7 @@ export default function Dashboard() {
             <StatCard
               title="Technicians"
               value={String(stats?.technicians ?? 0)}
-              subtitle={`across ${stats?.hubs ?? 0} hubs`}
+              subtitle={`across ${stats?.hubs ?? 0} areas`}
               icon={Users}
             />
             <StatCard
@@ -453,15 +443,15 @@ export default function Dashboard() {
         ) : (
           <>
             <StatCard
-              title="Direct Customers"
+              title="Customers"
               value={String(stats?.direct_customers ?? 0)}
-              subtitle="served directly by MP TV"
+              subtitle="on our books"
               icon={Users}
             />
             <StatCard
-              title="Operators"
-              value={String(stats?.operators ?? 0)}
-              subtitle={`across ${stats?.hubs ?? 0} hubs`}
+              title="Areas"
+              value={String(stats?.hubs ?? 0)}
+              subtitle="areas covered"
               icon={Building2}
             />
             <StatCard
@@ -504,7 +494,7 @@ export default function Dashboard() {
             ) : (
               <>
                 <RechargeBlock
-                  label="Direct Customers"
+                  label="Customers"
                   done={recharge?.direct_done ?? 0}
                   notDone={recharge?.direct_not_done ?? 0}
                   rate={recharge?.direct_collection_rate ?? 0}
@@ -567,8 +557,7 @@ export default function Dashboard() {
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Ticket</th>
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Title</th>
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Customer</th>
-                <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Operator</th>
-                <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Assigned to</th>
+                                <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Assigned to</th>
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Type</th>
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Raised</th>
@@ -580,7 +569,6 @@ export default function Dashboard() {
                   <td className="py-3 px-4"><Skeleton className="h-4 w-20" /></td>
                   <td className="py-3 px-4"><Skeleton className="h-4 w-40" /></td>
                   <td className="py-3 px-4"><Skeleton className="h-4 w-28" /></td>
-                  <td className="py-3 px-4"><Skeleton className="h-4 w-28" /></td>
                   <td className="py-3 px-4"><Skeleton className="h-4 w-24" /></td>
                   <td className="py-3 px-4"><Skeleton className="h-4 w-16" /></td>
                   <td className="py-3 px-4"><Skeleton className="h-4 w-16" /></td>
@@ -588,7 +576,7 @@ export default function Dashboard() {
                 </tr>
               ))}
               {!loading && (data?.recent_tickets?.length ?? 0) === 0 && (
-                <EmptyTableRow colSpan={8} message={isTech ? "No jobs assigned to you yet" : "No tickets yet"} />
+                <EmptyTableRow colSpan={7} message={isTech ? "No jobs assigned to you yet" : "No tickets yet"} />
               )}
               {!loading && (data?.recent_tickets ?? []).map((t) => (
                 <tr
@@ -601,7 +589,6 @@ export default function Dashboard() {
                     <span className="block truncate">{t.title}</span>
                   </td>
                   <td className="py-3 px-4 text-card-foreground">{dash(t.customer_name)}</td>
-                  <td className="py-3 px-4 text-card-foreground">{dash(t.operator_name)}</td>
                   <td className="py-3 px-4 text-muted-foreground">
                     {dash(t.employee_name)}
                   </td>

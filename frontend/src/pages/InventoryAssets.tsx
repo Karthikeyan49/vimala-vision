@@ -171,15 +171,15 @@ export default function InventoryAssets() {
 
   const assignToHub = async () => {
     if (!assigningHub) return;
-    if (!assignedHubId) { toast.error("Pick a hub"); return; }
+    if (!assignedHubId) { toast.error("Pick an area"); return; }
     setBusy(true);
     try {
       await machineApi.assignHub(assigningHub.id, Number(assignedHubId));
-      toast.success(`${assigningHub.machine_id} assigned to hub`);
+      toast.success(`${assigningHub.machine_id} assigned to area`);
       setAssigningHub(null);
       list.reload();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not assign the asset to the hub");
+      toast.error(err instanceof Error ? err.message : "Could not assign the asset to the area");
     } finally {
       setBusy(false);
     }
@@ -339,7 +339,7 @@ export default function InventoryAssets() {
     { key: "serial_no",  label: "Serial No", value: (m) => m.serial_no ?? "" },
     { key: "model",      label: "Model",     value: (m) => m.model ?? "" },
     { key: "on_date",    label: "On date",   value: (m) => m.on_date ?? "" },
-    { key: "hub_name",   label: "Hub",       value: (m) => m.hub_name ?? "" },
+    { key: "hub_name",   label: "Area",       value: (m) => m.hub_name ?? "" },
     { key: "held_by",    label: "Held by",   value: (m) => holder.get(m.id) ?? "" },
     { key: "status",     label: "Status",    value: (m) => humanise(m.status) },
     { key: "expiry",     label: "Expiry",    value: (m) => m.expiry_date ?? "", offByDefault: true },
@@ -373,7 +373,7 @@ export default function InventoryAssets() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Assets</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Headend equipment and technician kit — what MP TV owns, where it sits,
+            Headend equipment and technician kit — what we own, where it sits,
             and who is carrying it.
           </p>
         </div>
@@ -401,7 +401,7 @@ export default function InventoryAssets() {
         open={exportOpen} onOpenChange={setExportOpen}
         reportKey="list-machines"
         title="Assets"
-        filename={`mptv-assets-${new Date().toISOString().slice(0, 10)}`}
+        filename={`assets-${new Date().toISOString().slice(0, 10)}`}
         columns={EXPORT_COLUMNS}
         rows={list.rows}
         fetchAll={list.fetchAll}
@@ -456,13 +456,13 @@ export default function InventoryAssets() {
       <Dialog open={!!assigningHub} onOpenChange={(open) => { if (!busy && !open) setAssigningHub(null); }}>
         <DialogContent className="sm:max-w-md" onInteractOutside={(event) => event.preventDefault()}>
           <DialogHeader>
-            <DialogTitle>Assign {assigningHub?.machine_id} to a hub</DialogTitle>
+            <DialogTitle>Assign {assigningHub?.machine_id} to an area</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label htmlFor="asset-hub">Hub</Label>
+              <Label htmlFor="asset-hub">Area</Label>
               <Select value={assignedHubId} onValueChange={setAssignedHubId}>
-                <SelectTrigger id="asset-hub"><SelectValue placeholder="Select a hub" /></SelectTrigger>
+                <SelectTrigger id="asset-hub"><SelectValue placeholder="Select an area" /></SelectTrigger>
                 <SelectContent>
                   {hubs.map((hub) => (
                     <SelectItem key={hub.id} value={String(hub.id)}>{hub.name}</SelectItem>
@@ -471,13 +471,13 @@ export default function InventoryAssets() {
               </Select>
             </div>
             <p className="text-xs text-muted-foreground">
-              The selected hub will appear in “Where it is” while the asset is not with a technician.
+              The selected area will appear in “Where it is” while the asset is not with a technician.
             </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAssigningHub(null)} disabled={busy}>Cancel</Button>
             <Button onClick={() => void assignToHub()} disabled={busy || !assignedHubId}>
-              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : "Assign to hub"}
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : "Assign to area"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -585,9 +585,9 @@ export default function InventoryAssets() {
             </div>
             <Select value={list.filters.hub_id || "all"}
                     onValueChange={(v) => list.setFilter("hub_id", v)}>
-              <SelectTrigger className="w-full sm:w-44"><SelectValue placeholder="All hubs" /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-44"><SelectValue placeholder="All areas" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All hubs</SelectItem>
+                <SelectItem value="all">All areas</SelectItem>
                 {hubs.map((h) => <SelectItem key={h.id} value={String(h.id)}>{h.name}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -684,7 +684,7 @@ export default function InventoryAssets() {
                           disabled={busy || Boolean(heldBy) || m.status === "scrapped"}
                           onClick={() => openHubAssignment(m)}
                         >
-                          <MapPin className="h-4 w-4" /> Assign to hub
+                          <MapPin className="h-4 w-4" /> Assign to area
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => openEdit(m)}>
@@ -740,7 +740,7 @@ export default function InventoryAssets() {
         onOpenChange={(open) => { if (!open && toggling === null) setDeleteTarget(null); }}
         onConfirm={() => { if (deleteTarget) void deleteUnit(deleteTarget); }}
         title={`Delete ${deleteTarget?.machine_id ?? "this asset"}?`}
-        description="Permanent deletion is allowed only when this asset has no purchase, hub, technician, movement, maintenance, ticket, sale or other history. If it has been used, the server will refuse deletion; use Make inactive instead."
+        description="Permanent deletion is allowed only when this asset has no purchase, area, technician, movement, maintenance, ticket, sale or other history. If it has been used, the server will refuse deletion; use Make inactive instead."
       />
     </RecordListPage>
   );

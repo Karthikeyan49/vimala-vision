@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Boxes, Car, HardDrive, Loader2, Pencil, Plus, Power, PowerOff, Search, Trash2 } from "lucide-react";
+import { Boxes, HardDrive, Loader2, Pencil, Plus, Power, PowerOff, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,6 @@ import { TabStatusBar } from "@/components/TabStatusBar";
 import { RecordCount } from "@/components/RecordCount";
 import { machineApi } from "@/lib/api/mptv/machines";
 import { inventoryItemApi, productApi } from "@/lib/api/mptv/products";
-import { vehicleApi } from "@/lib/api/mptv/vehicles";
 import { publishDataChange } from "@/lib/dataRefresh";
 import { cn } from "@/lib/utils";
 import { accentOf, SUBJECT, type Accent } from "@/lib/accents";
@@ -33,32 +32,23 @@ import { inrFull } from "@/lib/currency";
 import { ROW_OPEN_CLASS, rowOpenProps } from "@/lib/rowNav";
 import type { Machine } from "@/types/mptv/machines";
 import type { Product } from "@/types/mptv/products";
-import type { Vehicle } from "@/types/mptv/vehicles";
 import { useClientSort } from "@/hooks/useClientSort";
 import { SortableHeader } from "@/components/SortableHeader";
 
 /**
  * Items — the one page that answers "what is this thing".
  *
- * Everything MP TV buys is named on a purchase line, and until now the three
- * kinds it buys were defined in three different places: stock in Sales Items
- * (filed under Sales, of all places), machines on the Assets page, vehicles on
- * the Vehicles page. So the person writing a purchase had to know which of the
- * three screens a thing lived on before they could add it.
+ * Everything we buy is named on a purchase line: stock (cable, connectors) and
+ * assets. This page says WHAT a thing is, plus HOW MANY of it there are. The
+ * quantity column is the received count for stock and the live-unit count for
+ * assets; where each unit sits and its status stay the holdings pages' job.
  *
- * WHAT a thing is, plus HOW MANY of it there are. The quantity column is the
- * received count for stock and the live-unit count for assets and vehicles;
- * where each unit sits and its status stay the holdings pages' job (Stock,
- * Assets, Vehicles).
- *
- * It does not introduce a fourth table. An item is a row in one of the three
- * that already exist, and this page is the shared front door to all of them —
- * so a machine created here is the same machine the Assets page shows, not a
- * copy of it that can drift.
+ * It does not introduce another table: an item here is the same row the Stock
+ * and Assets pages show.
  */
 
 /**
- * The three kinds, in the vocabulary the business uses.
+ * The two kinds, in the vocabulary the business uses.
  *
  * NOTE ON "asset": the wire value stays `machine`. That string is written into
  * purchase_request_items.item_kind on every historical purchase and is read by
@@ -66,7 +56,7 @@ import { SortableHeader } from "@/components/SortableHeader";
  * rename nobody can see. The word "machine" is gone from the interface; only
  * the storage key remains, and it is confined to this map.
  */
-type ItemKind = "asset" | "stock" | "vehicle";
+type ItemKind = "asset" | "stock";
 
 /**
  * The badge classes for a kind, flattened to one string.
@@ -95,21 +85,15 @@ const KIND_META: Record<ItemKind, {
     icon: Boxes,
     chip: chipOf(SUBJECT.stock),
   },
-  vehicle: {
-    label: "Vehicle", plural: "Vehicles",
-    hint: "One registration per unit — bikes, vans",
-    icon: Car,
-    chip: chipOf("indigo"),
-  },
 };
 
-const KIND_ORDER: ItemKind[] = ["asset", "stock", "vehicle"];
+const KIND_ORDER: ItemKind[] = ["asset", "stock"];
 
 /**
  * The middle columns, per tab.
  *
  * There was one "Details" column here holding a different field for each kind —
- * make and model for an asset, the unit for stock, the body type for a vehicle.
+ * make and model for an asset, the unit for stock.
  * Read down the page it was nonsense, and next to an asset whose name IS its
  * make it looked like the row simply repeated itself. Worse, two fields the Add
  * Item form asks for — a stock item's Description and everyone's HSN code —
@@ -118,7 +102,7 @@ const KIND_ORDER: ItemKind[] = ["asset", "stock", "vehicle"];
  * So the columns follow the tab. Each one shows a single field exactly as it
  * was typed, and a tab only offers columns its own kind can actually fill: no
  * Description on Assets, no Make on Stock. The All tab keeps HSN / SAC, the
- * field shared by every kind, while the serial/SKU/registration column stays
+ * field shared by every kind, while the serial/SKU column stays
  * removed from the visible table.
  */
 interface DetailColumn {
@@ -143,23 +127,17 @@ const DETAIL_COLUMNS: Record<ItemKind | "all", DetailColumn[]> = {
     { label: "Unit",        key: "unit",        value: (r) => r.unit },
     { label: "HSN / SAC",   key: "hsn",         value: (r) => r.hsn },
   ],
-  vehicle: [
-    { label: "Make",         key: "make",        value: (r) => r.make },
-    { label: "Model",        key: "model",       value: (r) => r.model },
-    { label: "Vehicle type", key: "vehicleType", value: (r) => r.vehicleType },
-    { label: "HSN / SAC",    key: "hsn",         value: (r) => r.hsn },
-  ],
 };
 
 /**
- * The item's ITM number — one run across all three kinds, so ITM-0007 names one
+ * The item's ITM number — one run across both kinds, so ITM-0007 names one
  * item and not three.
  *
  * Every item carries it: a product's SKU comes from the ITM sequence already,
- * and migration 183 put the same number on assets and vehicles, shared by every
+ * and migration 183 put the same number on assets, shared by every
  * unit of one item. This register is a single list, so its identifier is one
- * shape whatever the row happens to be; the per-unit AST/STK/VEH code is what
- * the Assets, Stock and Vehicles pages show, because there a row IS a unit.
+ * shape whatever the row happens to be; the per-unit AST/STK code is what
+ * the Assets and Stock pages show, because there a row IS a unit.
  *
  * Falls back to the lowest unit code — sorted, so it is the row the item was
  * created as — on a server that has not run 183 yet. Better a code that names a
@@ -181,8 +159,8 @@ interface ItemRow {
   /** Legacy unit identity retained for search, never shown as the Item ID. */
   identity: string;
   /**
-   * One item-level ITM code from the shared sequence across all three kinds.
-   * Unit-level AST/STK/VEH identifiers belong on their respective unit pages.
+   * One item-level ITM code from the shared sequence across both kinds.
+   * Unit-level AST/STK identifiers belong on their respective unit pages.
    */
   code: string;
   /** Legacy mixed-kind summary retained for search. */
@@ -201,14 +179,13 @@ interface ItemRow {
   unit: string;
   description: string;
   hsn: string;
-  vehicleType: string;
   /** How many of this item there are — received quantity for stock, unit count
-   *  for assets and vehicles (scrapped excluded). */
+   *  for assets (scrapped excluded). */
   qty: number;
   /*
    * Every record this row stands for.
    *
-   * A row is not always one database row: assets and vehicles are GROUPED by
+   * A row is not always one database row: assets are GROUPED by
    * name here, so "Switch" can be nine machines. `id` is the first of them —
    * enough to edit the definition — but removing the item means removing all
    * nine, and deleting only the first would leave eight behind under the same
@@ -228,9 +205,9 @@ interface ItemRow {
    * When this item first appeared, and the order the table opens in.
    *
    * The row id would be close enough on a single table, but a row here is
-   * built from three of them — products, machines and vehicles — whose ids
+   * built from two of them — products and machines — whose ids
    * are unrelated sequences, so ordering by id would interleave them by
-   * accident. The date is the one fact all three share and a reader can
+   * accident. The date is the one fact both share and a reader can
    * check. Grouped rows take the earliest of their units: the item dates
    * from the first one that arrived, not the latest.
    */
@@ -240,7 +217,6 @@ interface ItemRow {
 export default function InventoryItemsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [machines, setMachines] = useState<Machine[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   /**
    * Serial-tracked stock units (ONTs, boxes) — one machine row per serial,
    * classed `stock`. Held ONLY to count them per product below; they are never
@@ -268,13 +244,12 @@ export default function InventoryItemsPage() {
     setLoading(true);
     // Settled, not all: one unreachable list must not blank the other two, and
     // the page is still useful showing what it could read.
-    const [p, m, v, s] = await Promise.allSettled([
+    const [p, m, s] = await Promise.allSettled([
       productApi.list({ per_page: "all" }),
       // Only real assets. Serial-tracked stock (ONTs, boxes) is a stock item,
       // listed once through its product row above — its individual serial units
       // are held stock, shown on the Stock page, not separate catalogue items.
       machineApi.list({ inventory_class: "asset", per_page: "all" }),
-      vehicleApi.list({ per_page: "all" }),
       // The serial units OF that stock, classed `stock`. Counted per product to
       // fill the Quantity of a serialised stock item — receiving creates these,
       // and never touches products.stock_qty, so this is the only place its
@@ -283,12 +258,10 @@ export default function InventoryItemsPage() {
     ]);
     if (p.status === "fulfilled") setProducts(p.value.data ?? []);
     if (m.status === "fulfilled") setMachines(m.value.data ?? []);
-    if (v.status === "fulfilled") setVehicles(v.value.data ?? []);
     if (s.status === "fulfilled") setStockUnits(s.value.data ?? []);
     const failed = [
       p.status === "rejected" && "stock",
       m.status === "rejected" && "assets",
-      v.status === "rejected" && "vehicles",
     ].filter(Boolean);
     if (failed.length) toast.error(`Could not load ${failed.join(", ")}`);
     setLoading(false);
@@ -330,7 +303,6 @@ export default function InventoryItemsPage() {
         unit: first.unit ?? "",
         description: "",
         hsn: first.hsn_code ?? "",
-        vehicleType: "",
         qty: live.length,
         unitIds: units.map((u) => u.id),
         // Scrapping is how an asset is removed — the row survives it, because
@@ -357,7 +329,7 @@ export default function InventoryItemsPage() {
     const stockUnitCount = new Map<string, number>();
     for (const u of stockUnits) {
       // On the shelf only. A serialised stock unit that has been SOLD — issued
-      // or active with an operator/customer — is no longer MP TV's, so it drops
+      // or active with a customer — is no longer ours, so it drops
       // out of this count the moment it is sold, exactly as the item's detail
       // page "In stock" does. (An asset issued to a technician is still owned, so
       // the asset count above keeps counting those.)
@@ -392,7 +364,6 @@ export default function InventoryItemsPage() {
         unit: p.unit ?? "",
         description: p.description ?? "",
         hsn: p.hsn_code ?? "",
-        vehicleType: "",
         qty: p.is_serialised
           ? (stockUnitCount.get(p.name.trim().toLowerCase()) ?? 0)
           : (p.on_hand ?? p.stock_qty ?? 0),
@@ -405,40 +376,8 @@ export default function InventoryItemsPage() {
       });
     }
 
-    // Vehicles — grouped by make and model.
-    const vehGroups = new Map<string, Vehicle[]>();
-    for (const v of vehicles) {
-      const name = [v.make, v.model].filter(Boolean).join(" ") || v.registration || v.vehicle_code;
-      const g = vehGroups.get(name) ?? [];
-      g.push(v); vehGroups.set(name, g);
-    }
-    for (const [name, units] of vehGroups) {
-      const first = units[0];
-      const onHand = units.filter((u) => u.status !== "on_order" && u.status !== "retired");
-      out.push({
-        kind: "vehicle",
-        id: first.id,
-        name,
-        identity: units.length === 1 ? (first.registration || first.vehicle_code) : `${units.length} units`,
-        code: itemCode(units.map((u) => u.item_code), units.map((u) => u.vehicle_code)),
-        detail: first.vehicle_type,
-        make: first.make ?? "",
-        model: first.model ?? "",
-        unit: "",
-        description: "",
-        hsn: first.hsn_code ?? "",
-        vehicleType: first.vehicle_type ?? "",
-        qty: onHand.length,
-        unitIds: units.map((u) => u.id),
-        active: units.some((u) => u.status !== "retired"),
-        price: first.unit_price ?? 0,
-        gst: first.gst_rate ?? null,
-        href: `/inventory/items/vehicle/${encodeURIComponent(name)}`,
-        created: earliest(units.map((u) => u.created_at)),
-      });
-    }
     return out;
-  }, [machines, products, vehicles, stockUnits]);
+  }, [machines, products, stockUnits]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -449,7 +388,7 @@ export default function InventoryItemsPage() {
         r.name, r.code, r.identity, r.detail,
         // Everything a per-kind column can show. Typing a word visible in the
         // table and getting no rows back reads as a broken search.
-        r.make, r.model, r.unit, r.description, r.hsn, r.vehicleType,
+        r.make, r.model, r.unit, r.description, r.hsn,
       ].join(" ").toLowerCase().includes(q))
       // Kept, and it is now the TIE-BREAK rather than the only order.
       // `Array.prototype.sort` is stable, so rows the chosen column cannot
@@ -478,7 +417,6 @@ export default function InventoryItemsPage() {
     unit:        (r) => r.unit,
     description: (r) => r.description,
     hsn:         (r) => r.hsn,
-    vehicleType: (r) => r.vehicleType,
     qty:         (r) => r.qty,
     price:       (r) => r.price,
     gst:         (r) => r.gst,
@@ -501,7 +439,7 @@ export default function InventoryItemsPage() {
   const exportColumns: Array<ExportColumn<ItemRow>> = [
     { key: "name",     label: "Item",               value: (r) => r.name },
     { key: "kind",     label: "Type",               value: (r) => KIND_META[r.kind].label },
-    { key: "identity", label: "Serial / SKU / Reg", value: (r) => r.identity },
+    { key: "identity", label: "Serial / SKU", value: (r) => r.identity },
     { key: "code",     label: "Item ID",             value: (r) => r.code },
     { key: "qty",      label: "Quantity",           value: (r) => String(r.qty) },
     { key: "make",         label: "Make",         value: (r) => r.make },
@@ -509,7 +447,6 @@ export default function InventoryItemsPage() {
     { key: "unit",         label: "Unit",         value: (r) => r.unit },
     { key: "description",  label: "Description",  value: (r) => r.description },
     { key: "hsn",          label: "HSN / SAC",    value: (r) => r.hsn },
-    { key: "vehicle_type", label: "Vehicle type", value: (r) => r.vehicleType },
     { key: "active",   label: "Status",             value: (r) => (r.active ? "Active" : "Inactive") },
   ];
 
@@ -517,14 +454,13 @@ export default function InventoryItemsPage() {
     all: rows.length,
     asset: rows.filter((r) => r.kind === "asset").length,
     stock: rows.filter((r) => r.kind === "stock").length,
-    vehicle: rows.filter((r) => r.kind === "vehicle").length,
   }), [rows]);
 
   /**
    * Edit — the same page the Add button opens, pointed at one row.
    *
-   * The kind travels in the path because the three kinds live in three tables
-   * whose ids overlap: 41 is a real product, a real machine and a real vehicle.
+   * The kind travels in the path because the two kinds live in two tables
+   * whose ids overlap: 41 is a real product and a real machine.
    */
   const editHref = (row: ItemRow) => `/inventory/items/${row.kind}/${row.id}/edit`;
 
@@ -548,7 +484,7 @@ export default function InventoryItemsPage() {
     try {
       await inventoryItemApi.setActive({ kind: row.kind, ids: row.unitIds, active });
       toast.success(`${row.name} is now ${active ? "active" : "inactive"}`);
-      publishDataChange("products", "machines", "vehicles", "inventory", "stock");
+      publishDataChange("products", "machines", "inventory", "stock");
       void load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not change the item status");
@@ -566,7 +502,7 @@ export default function InventoryItemsPage() {
       toast.success(`${row.name} permanently deleted`);
       setDeleteTarget(null);
       // The holdings pages and the purchase pickers read these lists too.
-      publishDataChange("products", "machines", "vehicles", "inventory", "stock");
+      publishDataChange("products", "machines", "inventory", "stock");
       void load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not remove the item");
@@ -580,7 +516,7 @@ export default function InventoryItemsPage() {
     <RecordListPage>
       <PageHeader
         title="Items"
-        subtitle="What MP TV buys — assets, stock and vehicles — with how many of each there are."
+        subtitle="What we buy — assets and stock — with how many of each there are."
         action={
           <div className="flex items-center gap-2">
             <Button onClick={() => navigate("/inventory/items/new")}><Plus className="h-4 w-4" /> Add Item</Button>
@@ -595,7 +531,7 @@ export default function InventoryItemsPage() {
             <Search className="h-4 w-4 absolute left-2.5 top-3 text-muted-foreground" />
             <Input
               className="pl-8 w-72"
-              placeholder="Search name, serial, SKU, registration…"
+              placeholder="Search name, serial, SKU…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -661,7 +597,7 @@ export default function InventoryItemsPage() {
                 const meta = KIND_META[r.kind];
                 const Icon = meta.icon;
                 // Every row now has one stable item-level destination, including
-                // grouped assets and vehicles; unit-level actions remain inside
+                // grouped assets; unit-level actions remain inside
                 // that detail page.
                 return (
                   <tr
@@ -762,7 +698,7 @@ export default function InventoryItemsPage() {
         onOpenChange={setExportOpen}
         reportKey="list-inventory-items"
         title="Inventory Items"
-        filename={`mptv-inventory-items-${new Date().toISOString().slice(0, 10)}`}
+        filename={`inventory-items-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={filtered}
         totalRows={filtered.length}

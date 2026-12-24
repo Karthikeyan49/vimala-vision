@@ -186,10 +186,10 @@ function HubMapPreview({ latitude, longitude, name }: {
 
   return (
     <div className="hub-form-map">
-      <iframe src={src} title="Hub location map preview" loading="lazy" />
+      <iframe src={src} title="Area location map preview" loading="lazy" />
       <div className="hub-form-map-label">
-        <strong>{hasPoint ? (name.trim() || "Hub location") : "Location preview"}</strong>
-        <span>{hasPoint ? `${formatCoord(lat)}, ${formatCoord(lng)}` : "Add coordinates to place the hub"}</span>
+        <strong>{hasPoint ? (name.trim() || "Area location") : "Location preview"}</strong>
+        <span>{hasPoint ? `${formatCoord(lat)}, ${formatCoord(lng)}` : "Add coordinates to place the area"}</span>
       </div>
     </div>
   );
@@ -267,7 +267,7 @@ function HubFormInner({ item, onSuccess, onCancel }: {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim())  { toast.error("Hub name is required"); return; }
+    if (!form.name.trim())  { toast.error("Area name is required"); return; }
     if (!form.area.trim())  { toast.error("Area is required"); return; }
     // Optional here — but if one is typed it has to be a number that dials.
     if (form.phone && !isValidPhone(form.phone)) { toast.error(PHONE_ERROR); return; }
@@ -317,8 +317,8 @@ function HubFormInner({ item, onSuccess, onCancel }: {
 
     setSaving(true);
     try {
-      if (item) { await hubApi.update(item.id, payload); toast.success("Hub updated"); }
-      else      { await hubApi.create(payload);           toast.success("Hub created"); }
+      if (item) { await hubApi.update(item.id, payload); toast.success("Area updated"); }
+      else      { await hubApi.create(payload);           toast.success("Area created"); }
       // Settle the baseline before navigating, or the unsaved-changes guard
       // stops the very navigation that a successful save asked for.
       setSaved(form);
@@ -335,17 +335,17 @@ function HubFormInner({ item, onSuccess, onCancel }: {
       <div className="hub-form-main">
         <section className="hub-form-section hub-form-section--basic">
           <div className="hub-form-section-topline">
-            <SectionHeading icon={ClipboardList} title="Basic Information" description="Core details about this hub." />
+            <SectionHeading icon={ClipboardList} title="Basic Information" description="Core details about this area." />
           </div>
           <div className="hub-form-fields hub-form-fields--two">
             <div className="hub-form-field">
-              <FieldLabel htmlFor="hub-name" required>Hub name</FieldLabel>
+              <FieldLabel htmlFor="hub-name" required>Area name</FieldLabel>
               <IconControl icon={Building2}>
                 <Input id="hub-name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Ranipet" />
               </IconControl>
             </div>
             <div className="hub-form-field">
-              <FieldLabel htmlFor="hub-area" required>Area</FieldLabel>
+              <FieldLabel htmlFor="hub-area" required>Locality</FieldLabel>
               <IconControl icon={MapPin}>
                 <Input id="hub-area" value={form.area} onChange={(e) => set("area", e.target.value)} placeholder="e.g. Ranipet Town" />
               </IconControl>
@@ -375,7 +375,7 @@ function HubFormInner({ item, onSuccess, onCancel }: {
         </section>
 
         <section className="hub-form-section hub-form-section--inline">
-          <SectionHeading icon={NotebookPen} title="Address" description="Full address or landmark for this hub." />
+          <SectionHeading icon={NotebookPen} title="Address" description="Full address or landmark for this area." />
           <div className="hub-form-field hub-form-field--counted">
             <IconControl icon={MapPin} className="hub-form-control-shell--textarea">
               <Textarea id="hub-address" rows={2} maxLength={250} value={form.address}
@@ -386,7 +386,7 @@ function HubFormInner({ item, onSuccess, onCancel }: {
         </section>
 
         <section className="hub-form-section hub-form-section--inline">
-          <SectionHeading icon={UsersRound} title="People & Assignment" description="The Field Technician who covers this hub." />
+          <SectionHeading icon={UsersRound} title="People & Assignment" description="The Field Technician who covers this area." />
           <div className="hub-form-fields hub-form-fields--two">
             <div className="hub-form-field">
               <FieldLabel htmlFor="hub-technician">Technician</FieldLabel>
@@ -418,7 +418,7 @@ function HubFormInner({ item, onSuccess, onCancel }: {
               </IconControl>
             </div>
             <div className="hub-form-field">
-              <FieldLabel htmlFor="hub-phone">Hub phone</FieldLabel>
+              <FieldLabel htmlFor="hub-phone">Area phone</FieldLabel>
               <IconControl icon={Phone}>
                 <PhoneField id="hub-phone" value={form.phone} onChange={(v) => set("phone", v)} placeholder="e.g. 04172 123456" />
               </IconControl>
@@ -525,14 +525,14 @@ function HubFormInner({ item, onSuccess, onCancel }: {
           <div className="hub-form-field hub-form-field--counted">
             <IconControl icon={NotebookPen} className="hub-form-control-shell--textarea">
               <Textarea id="hub-notes" rows={2} maxLength={500} value={form.notes}
-                onChange={(e) => set("notes", e.target.value)} placeholder="Any additional notes about this hub…" />
+                onChange={(e) => set("notes", e.target.value)} placeholder="Any additional notes about this area…" />
             </IconControl>
             <span>{form.notes.length}/500</span>
           </div>
         </section>
 
         {item && (
-          <p className="hub-form-edit-note"><ShieldCheck /> Operators, customers and technicians already mapped to this hub stay assigned.</p>
+          <p className="hub-form-edit-note"><ShieldCheck /> Customers and technicians already mapped to this area stay assigned.</p>
         )}
       </div>
 
@@ -540,7 +540,7 @@ function HubFormInner({ item, onSuccess, onCancel }: {
         <section className="hub-form-aside-card">
           <div className="hub-form-aside-heading">
             <span className="hub-form-aside-icon"><MapPin /></span>
-            <div><h2>Hub Location</h2><p>Select a location to see it on the map.</p></div>
+            <div><h2>Area Location</h2><p>Select a location to see it on the map.</p></div>
           </div>
           <HubMapPreview latitude={form.latitude} longitude={form.longitude} name={form.name} />
         </section>
@@ -549,7 +549,7 @@ function HubFormInner({ item, onSuccess, onCancel }: {
       <div className="hub-form-actions">
         <Button type="button" variant="outline" onClick={() => confirmDiscard(onCancel)} disabled={saving}>Cancel</Button>
         <Button type="submit" disabled={saving}>
-          {saving ? <><Loader2 className="animate-spin" /> Saving…</> : <><FilePenLine /> {item ? "Save Changes" : "Create Hub"}</>}
+          {saving ? <><Loader2 className="animate-spin" /> Saving…</> : <><FilePenLine /> {item ? "Save Changes" : "Create Area"}</>}
         </Button>
       </div>
     </form>
@@ -579,7 +579,7 @@ export default function HubFormPage() {
     hubApi.get(id)
       .then((res) => setItem(res.data))
       .catch((err) => {
-        toast.error(err instanceof Error ? err.message : "Could not load that hub");
+        toast.error(err instanceof Error ? err.message : "Could not load that area");
         navigate("/areas", { replace: true });
       })
       .finally(() => setLoading(false));
@@ -588,7 +588,7 @@ export default function HubFormPage() {
   const back = () => navigate(isEdit && id ? `/areas/${id}` : "/areas", { replace: true });
 
   const form = loading ? (
-    <div className="hub-form-loading" aria-label="Loading hub form">
+    <div className="hub-form-loading" aria-label="Loading area form">
       {Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-28 w-full" />)}
     </div>
   ) : (
@@ -603,24 +603,24 @@ export default function HubFormPage() {
       <nav className="hub-form-breadcrumb" aria-label="Breadcrumb">
         <button type="button" onClick={() => confirmDiscard(() => navigate("/", { replace: true }))} aria-label="Dashboard"><Home /></button>
         <ChevronRight aria-hidden="true" />
-        <button type="button" onClick={() => confirmDiscard(() => navigate("/areas", { replace: true }))}>Hubs</button>
+        <button type="button" onClick={() => confirmDiscard(() => navigate("/areas", { replace: true }))}>Areas</button>
         <ChevronRight aria-hidden="true" />
-        <span>{isEdit ? "Edit Hub" : "New Hub"}</span>
+        <span>{isEdit ? "Edit Area" : "New Area"}</span>
       </nav>
       <header className="hub-form-page-header">
         <div className="hub-form-title-wrap">
           <span className="hub-form-page-icon" aria-hidden="true"><Building2 /></span>
           <div>
-            <h1>{isEdit ? "Edit Hub" : "New Hub"}</h1>
+            <h1>{isEdit ? "Edit Area" : "New Area"}</h1>
             <p>
               {isEdit
-                ? "Changes apply everywhere this hub appears."
-                : "Add a new hub to the system. It will be available immediately after saving."}
+                ? "Changes apply everywhere this area appears."
+                : "Add a new area to the system. It will be available immediately after saving."}
             </p>
           </div>
         </div>
         <Button type="button" variant="outline" onClick={() => confirmDiscard(() => navigate("/areas", { replace: true }))}>
-          <ArrowLeft /> Back to Hubs
+          <ArrowLeft /> Back to Areas
         </Button>
       </header>
       {form}

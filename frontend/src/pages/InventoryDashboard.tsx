@@ -6,7 +6,6 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
-  ClipboardList,
   HardDrive,
   IndianRupee,
   Info,
@@ -72,12 +71,12 @@ export default function InventoryDashboard() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  useDataRefresh(["purchases", "inventory", "stock", "machines", "vehicles", "products"], () => { void load(); });
+  useDataRefresh(["purchases", "inventory", "stock", "machines", "products"], () => { void load(); });
 
   if (loading) return <PageLoadingSkeleton />;
   if (!data) return null;
 
-  const { stock, machines, vehicles, maintenance, purchases } = data;
+  const { stock, machines, maintenance, purchases } = data;
   const lowNonZero = stock.low_stock.filter((item) => item.stock_qty > 0).length;
   const inStockSkus = Math.max(stock.items - stock.out_of_stock - lowNonZero, 0);
   const stockTotal = Math.max(stock.items, 0);
@@ -87,7 +86,7 @@ export default function InventoryDashboard() {
   // stable six-month context: changing the Purchase spend panel below must not
   // silently redraw a KPI outside that panel.
   const spendSparkline = purchaseHistory.slice(-6).map((row) => row.spend);
-  const inwardWaiting = machines.awaiting_inward + vehicles.awaiting_setup;
+  const inwardWaiting = machines.awaiting_inward;
 
   const alerts: AlertTile[] = [
     {
@@ -245,19 +244,11 @@ export default function InventoryDashboard() {
       <details className="inventory-more-queues">
         <summary><span><PackageOpen className="h-5 w-5" /> More operational queues</span><ChevronDown className="h-4 w-4" /></summary>
         <div className="inventory-more-grid">
-          <TablePanel icon={ClipboardList} tone="blue" title="Vehicles out" subtitle="Open trips, oldest first">
-            <ScrollableX>
-              <table className="inventory-table"><thead><tr>{["Vehicle", "Driver", "Going to", "Out for"].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
-                {vehicles.out.length === 0 && <EmptyTableRow colSpan={4} message="Every vehicle is back at its hub" />}
-                {vehicles.out.map((vehicle) => <tr key={vehicle.id} className={ROW_OPEN_CLASS} {...rowOpenProps(() => navigate(`/vehicles/${vehicle.id}`))}><td><strong>{vehicle.registration}</strong><span>{[vehicle.make, vehicle.model].filter(Boolean).join(" ")}</span></td><td>{dash(vehicle.employee_name)}</td><td>{dash(vehicle.destination)}</td><td className={cn(vehicle.hours_out >= data.stale_hours && "inventory-danger")}>{outFor(vehicle.hours_out)}</td></tr>)}
-              </tbody></table>
-            </ScrollableX>
-          </TablePanel>
           <TablePanel icon={Wrench} tone="amber" title="Maintenance" subtitle="Overdue first, then due this week">
             <ScrollableX>
-              <table className="inventory-table"><thead><tr>{["Unit", "Kind", "Due", "State"].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
-                {maintenance.items.length === 0 && <EmptyTableRow colSpan={4} message="Nothing is due in the next thirty days" />}
-                {maintenance.items.map((item) => <tr key={`${item.kind}-${item.id}`} className={ROW_OPEN_CLASS} {...rowOpenProps(() => navigate(item.kind === "machine" ? `/machines/${item.id}` : `/vehicles/${item.id}`))}><td><strong>{item.code}</strong><span>{item.label}</span></td><td>{item.kind === "machine" ? "Asset" : "Vehicle"}</td><td>{formatDate(item.due_on)}</td><td><Badge className={cn("border capitalize", statusClass(item.state))}>{item.state === "overdue" ? `${Math.abs(item.days_left)}d overdue` : `in ${item.days_left}d`}</Badge></td></tr>)}
+              <table className="inventory-table"><thead><tr>{["Unit", "Due", "State"].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
+                {maintenance.items.length === 0 && <EmptyTableRow colSpan={3} message="Nothing is due in the next thirty days" />}
+                {maintenance.items.map((item) => <tr key={`${item.kind}-${item.id}`} className={ROW_OPEN_CLASS} {...rowOpenProps(() => navigate(`/machines/${item.id}`))}><td><strong>{item.code}</strong><span>{item.label}</span></td><td>{formatDate(item.due_on)}</td><td><Badge className={cn("border capitalize", statusClass(item.state))}>{item.state === "overdue" ? `${Math.abs(item.days_left)}d overdue` : `in ${item.days_left}d`}</Badge></td></tr>)}
               </tbody></table>
             </ScrollableX>
           </TablePanel>

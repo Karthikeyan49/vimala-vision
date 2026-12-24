@@ -106,7 +106,7 @@ export default function Products() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Sales Items</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Set-top boxes, modems and cable — what MP TV sells to customers and operators.
+            Set-top boxes, modems and cable — what we sell to customers.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -249,7 +249,7 @@ export default function Products() {
         onOpenChange={setExportOpen}
         reportKey="list-products"
         title="Sales items"
-        filename={`mptv-sales-items-${new Date().toISOString().slice(0, 10)}`}
+        filename={`sales-items-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={list.rows}
         fetchAll={list.fetchAll}

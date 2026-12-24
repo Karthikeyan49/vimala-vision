@@ -66,7 +66,7 @@ class AdminDropdownOptionsController
             // customer's line changes meaning here. The one real line among
             // them, "Rail Wire", is the RailWire below under a second spelling;
             // migration 177 settles the four records on one of them.
-            'mptv_customer_sub_type' => ['TICK', 'BSNL', 'RailWire'],
+            'mptv_customer_sub_type' => ['RailWire', 'BSNL', 'TIC', 'TCCL'],
             'mptv_sales_item'        => ['Set-top Box', 'Modem', 'Cable'],
             'mptv_machine_category'  => ['Set-top Box', 'Modem', 'Amplifier', 'Node',
                                          'Optical Receiver', 'Router', 'Switch', 'Other'],

@@ -1,4 +1,4 @@
-import type { PurchaseRequestStatus, VehicleType } from "./common";
+import type { PurchaseRequestStatus } from "./common";
 import type { PurchaseItemKind } from "./purchases";
 
 // ── Goods receipts (migration 141) ───────────────────────────────────────────
@@ -33,7 +33,6 @@ export interface GoodsReceiptLine {
   item_kind: PurchaseItemKind;
   product_id: number | null;
   machine_id: number | null;
-  vehicle_id: number | null;
   is_serialised: boolean;
   display_name: string;
   sku: string | null;
@@ -56,25 +55,14 @@ export interface GoodsReceiptDraftLine {
   quantity: number;
   units?: Array<{
     make?: string;
-    /** Required for stock/asset units; absent for a vehicle (it has a plate, not a serial). */
+    /** Required for stock/asset units. */
     serial_no?: string;
     model?: string;
     expiry_date?: string | null;
     /** monthly | quarterly | half_yearly | yearly — sets the next service date. */
     maintenance_frequency?: string;
-    /** A vehicle's number plate, captured at receiving. */
-    registration?: string;
-    /** Prevents a plate-only payload from bypassing the receiving details step. */
-    details_confirmed?: boolean;
-    /** Full vehicle setup is captured before its receipt is posted. */
-    vehicle_type?: VehicleType;
-    insurance_provider?: string;
-    insurance_company?: string;
-    insurance_policy_no?: string;
-    insurance_expiry?: string | null;
-    fitness_expiry?: string | null;
     maintenance_required?: boolean;
-    /** Latest service date supplied while receiving an asset or vehicle. */
+    /** Latest service date supplied while receiving an asset. */
     last_maintenance_date?: string | null;
     notes?: string;
   }>;

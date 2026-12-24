@@ -158,7 +158,7 @@ function AttendancePlace({ row, dir }: { row: HrAttendance; dir: "in" | "out" })
    * area" is the only true way to say it for a desk.
    */
   const isTechnician = row.staff_role === "field_technician";
-  const noun = isTechnician ? "the hub" : "the allowed area";
+  const noun = isTechnician ? "the area" : "the allowed area";
 
   if (lat === null || lng === null) {
     return <span className="text-muted-foreground">—</span>;
@@ -384,7 +384,7 @@ export default function HrAttendance() {
     { key: "date", label: "Date", value: (r) => r.date },
     { key: "employee", label: "Staff", value: (r) => r.employee_name },
     { key: "role", label: "Role", value: (r) => r.staff_role },
-    { key: "hub", label: "Hub", value: (r) => r.hub_name },
+    { key: "hub", label: "Area", value: (r) => r.hub_name },
     { key: "status", label: "Status", value: (r) => humanise(r.status) },
     { key: "in", label: "Check in", value: (r) => clock(r.check_in) },
     { key: "out", label: "Check out", value: (r) => clock(r.check_out) },
@@ -626,7 +626,7 @@ export default function HrAttendance() {
         onOpenChange={setExportOpen}
         reportKey="list-hr-attendance"
         title="Attendance records"
-        filename={`mptv-hr-attendance-${from}-to-${to}`}
+        filename={`hr-attendance-${from}-to-${to}`}
         columns={exportColumns}
         rows={rows}
         totalRows={rows.length}
@@ -747,7 +747,7 @@ function RegisterTable({
           <Label htmlFor="att-search" className="text-xs text-muted-foreground">Search</Label>
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="att-search" className="pl-9" placeholder="Name, hub, note…"
+            <Input id="att-search" className="pl-9" placeholder="Name, area, note…"
                    value={search} onChange={(e) => onSearch(e.target.value)} />
           </div>
         </div>

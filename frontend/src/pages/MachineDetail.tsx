@@ -231,7 +231,7 @@ export default function MachineDetail() {
     ?? (machine.movements?.[0]?.direction === "out" ? machine.movements[0] : undefined);
   const currentlyOut = !!heldBy;
   // Only a received unit can be handed out; on-order and scrapped are refused by
-  // the server anyway, and a sold unit is already with an operator or customer.
+  // the server anyway, and a sold unit is already with a customer.
   const canIssue = !currentlyOut && machine.status === "in_stock";
 
   const openMaintenance = () => {
@@ -336,7 +336,7 @@ export default function MachineDetail() {
             ]
           : [
               { icon: Barcode, label: "Serial no", value: machine.serial_no ?? "" },
-              { icon: Building2, label: "Hub", value: machine.hub_name ?? "" },
+              { icon: Building2, label: "Area", value: machine.hub_name ?? "" },
               { icon: CalendarDays, label: "On date", value: machine.on_date ? formatDate(machine.on_date) : "" },
               {
                 icon: ShieldCheck, label: "Expiry",
@@ -359,8 +359,7 @@ export default function MachineDetail() {
                 status: machine.status,
                 holder: machine.sold_to ? {
                   party_type: machine.sold_to.party_type,
-                  customer_id: machine.sold_to.party_type === "customer" ? machine.sold_to.party_id : null,
-                  operator_id: machine.sold_to.party_type === "operator" ? machine.sold_to.party_id : null,
+                  customer_id: machine.sold_to.party_id,
                   party_name: machine.sold_to.party_name,
                   sale_id: machine.sold_to.sale_id,
                   sale_code: machine.sold_to.sale_code,
@@ -564,7 +563,7 @@ export default function MachineDetail() {
               {currentlyOut && (
                 <InlineField label="Held by" value={`${heldBy?.employee_name ?? "A technician"} (out with a technician)`} />
               )}
-              <InlineField label="Hub" value={machine.hub_name} />
+              <InlineField label="Area" value={machine.hub_name} />
             </DetailFieldGrid>
           </SectionCard>}
 
@@ -575,22 +574,20 @@ export default function MachineDetail() {
             unit still on the books.
 
             The buyer's name links to whichever register they live in — a sale
-            names an operator or a customer, never both — so "who has it" is one
-            click from here, and the customer and operator pages already list
+            names the customer, so "who has it" is one
+            click from here, and the customer page already lists
             what they bought coming back the other way.
           */}
           {isStock && machine.sold_to && (
             <SectionCard title="Sold to" subtitle="This unit has left the business">
               <DetailFieldGrid>
                 <InlineField
-                  label={machine.sold_to.party_type === "customer" ? "Customer" : "Operator"}
+                  label="Customer"
                   display={
                     machine.sold_to.party_name
                       ? <Link
                           className="text-primary hover:underline"
-                          to={machine.sold_to.party_type === "customer"
-                            ? `/customers/${machine.sold_to.party_id}`
-                            : `/operators/${machine.sold_to.party_id}`}>
+                          to={`/customers/${machine.sold_to.party_id}`}>
                           {machine.sold_to.party_name}
                         </Link>
                       : "—"

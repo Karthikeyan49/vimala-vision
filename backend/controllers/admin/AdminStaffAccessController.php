@@ -102,7 +102,7 @@ class AdminStaffAccessController
      * What this person types into the login box.
      *
      * A staff member with no email address gets a synthesised
-     * `<phone>@noemail.kynetropo.local` stored on the users row (see
+     * `<phone>@noemail.vimalavision.local` stored on the users row (see
      * AdminUserController::store). Showing that back would be a lie — they do
      * not type it, and it is not an address anyone can reach — so the list
      * reports the phone instead, exactly as the Staff tab already does.
@@ -110,7 +110,7 @@ class AdminStaffAccessController
     private static function loginIdentity(?string $email, string $phone): array
     {
         $value = trim((string)$email);
-        if ($value === '' || str_ends_with($value, '@noemail.kynetropo.local')) {
+        if ($value === '' || str_ends_with($value, '@noemail.vimalavision.local')) {
             return ['login_id' => $phone, 'login_via' => 'phone', 'email' => null];
         }
         return ['login_id' => $value, 'login_via' => 'email', 'email' => $value];
@@ -356,7 +356,7 @@ class AdminStaffAccessController
         if ($rawEmail !== '' && !filter_var($rawEmail, FILTER_VALIDATE_EMAIL)) {
             Response::error('Email is not valid', 422);
         }
-        $email = $rawEmail !== '' ? $rawEmail : $phone . '@noemail.kynetropo.local';
+        $email = $rawEmail !== '' ? $rawEmail : $phone . '@noemail.vimalavision.local';
 
         // Checked before the account exists. Response::error() never returns, so
         // rejecting the map after User::create() would leave a login made and
@@ -429,7 +429,7 @@ class AdminStaffAccessController
                 // rather than leaving the column blank, so they keep a login and
                 // it is the phone number they type. Blanking the column would
                 // make /auth/login's email lookup match every such account.
-                $email = $rawEmail !== '' ? $rawEmail : $phone . '@noemail.kynetropo.local';
+                $email = $rawEmail !== '' ? $rawEmail : $phone . '@noemail.vimalavision.local';
             } else {
                 $email = (string)$existing['email'];
             }

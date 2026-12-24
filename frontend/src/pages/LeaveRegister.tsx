@@ -321,7 +321,7 @@ export default function LeaveRegister() {
         open={exportOpen} onOpenChange={setExport}
         reportKey="leave-register"
         title={`Leave register ${year}`}
-        filename={`mptv-leave-register-${year}`}
+        filename={`leave-register-${year}`}
         columns={EXPORT_COLUMNS}
         rows={shownRequests}
       />

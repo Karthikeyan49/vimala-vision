@@ -6,45 +6,15 @@ import { hubColour } from "./hubPalette";
 import type { CoveragePoint, HubMapEntry } from "@/types/mptv/hubs";
 
 /**
- * Hubs on a map — rebuilt around what the coordinate data will actually support.
+ * Areas on a map.
  *
- * Three measurements drove every decision here, taken against the live data:
+ * Coverage circles are not drawn: typed radii overlap and hide the map. One
+ * area's customers are shown at a time. Pins too close to tell apart are drawn
+ * as one numbered dot, and a label that does not fit is dropped rather than
+ * allowed to overlap.
  *
- * 1 · THE RADIUS CIRCLES WERE THE OVERLAP PROBLEM, not the markers. At the
- *     median stated radius of 20 km, 162 of the 231 hub pairs overlap — and the
- *     closest pairs sit 2 to 3 km apart. Drawing them produced a wash of
- *     translucent discs in which nothing was legible. They are gone. `radius_km`
- *     is a number somebody typed, not a measured service area, and it should not
- *     be the loudest thing on the map.
- *
- * 2 · NEAREST-HUB TERRITORY WOULD BE A LIE. 91 of the 195 plotted operators are
- *     physically closer to a hub other than the one they are assigned to — 47%.
- *     So a Voronoi partition, which is the textbook answer to "draw territories
- *     that never overlap", would contradict the actual assignment for half the
- *     network. Territory is therefore shown one hub at a time, from real
- *     assignment, where it cannot overlap because nothing else is drawn.
- *
- * 3 · MARKER COLLISION IS SMALL AND FIXABLE. Only 3 hub pairs are within 3 km.
- *     So the pins themselves rarely collide; it is their LABELS that do. Labels
- *     are placed by trying eight positions around each pin and taking the first
- *     that does not hit an already-placed label, biggest hub first. A label that
- *     cannot fit is dropped rather than allowed to overlap — at any zoom you see
- *     fewer, readable names instead of a pile of unreadable ones.
- *
- * 4 · CLUSTERING, because measurement 3 was about labels and not about pins.
- *     It is right that only 3 hub PAIRS sit within 3 km — but zoomed out to the
- *     whole network, all 22 pins land inside about 50 px of each other and draw
- *     as one unreadable knot. Pins within CLUSTER_RADIUS_PX of each other are
- *     therefore drawn as a single numbered dot, regrouped on every zoom, and
- *     clicking one zooms to fit what is inside it.
- *
- * Basemap was Carto Positron — pale grey, so coloured markers carried the eye.
- * IT NO LONGER WORKS WITHOUT AN API KEY: the CDN answers 200 with a tile that
- * has "API KEY REQUIRED · carto.com/basemaps/apikey" stamped diagonally across
- * it, so nothing errors and every hub sits on a watermark. OpenStreetMap's
- * standard style is busier, which is a real loss against the pale grey, but it
- * needs no key and no account. `VITE_MAP_TILE_URL` still overrides it, so a
- * keyed Carto or Stadia URL can be put back in one environment variable.
+ * The basemap is OpenStreetMap, which needs no key. `VITE_MAP_TILE_URL`
+ * overrides it.
  */
 
 const TILE_SIZE = 256;
@@ -65,7 +35,7 @@ const CLUSTER_RADIUS_PX = 34;
 const SAME_POINT = 1e-5;
 
 /** A numbered dot is not any one hub's colour, so it takes the brand blue. */
-const CLUSTER_FILL = "#2ea0da";
+const CLUSTER_FILL = "hsl(var(--primary))";
 
 interface View { lat: number; lng: number; zoom: number }
 interface Rect { x: number; y: number; w: number; h: number }
@@ -94,10 +64,10 @@ const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 export function HubGeoMap({
-  hubs, operators, loading,
+  hubs, customers, loading,
 }: {
   hubs: HubMapEntry[];
-  operators: CoveragePoint[];
+  customers: CoveragePoint[];
   loading: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -122,7 +92,7 @@ export function HubGeoMap({
       .map((h, i) => ({ hub: h, colour: hubColour(i) }))
       .filter(({ hub }) =>
         hub.latitude && hub.longitude && !(hub.latitude === 0 && hub.longitude === 0))
-      .sort((a, b) => b.hub.operator_count - a.hub.operator_count),
+      .sort((a, b) => b.hub.customer_count - a.hub.customer_count),
     [hubs],
   );
 
@@ -355,7 +325,7 @@ export function HubGeoMap({
    * Zooming to fit is the right answer for hubs a few kilometres apart. Hubs
    * recorded at the SAME coordinate never separate however far you zoom, so
    * zooming would be a click that visibly does nothing — those focus the biggest
-   * hub in the group instead, which at least shows whose operators they are.
+   * hub in the group instead, which at least shows whose customers they are.
    */
   const openCluster = (g: { items: typeof placed }) => {
     const lats = g.items.map(({ hub }) => hub.latitude);
@@ -373,26 +343,26 @@ export function HubGeoMap({
   if (placed.length === 0) {
     return (
       <div className="px-6 py-16 text-center text-sm text-muted-foreground">
-        No hub has usable coordinates yet, so there is nothing to place on a map.
+        No area has usable coordinates yet, so there is nothing to place on a map.
       </div>
     );
   }
 
   const focused = focus !== null ? placed.find((p) => p.hub.id === focus) : null;
-  const focusOps = focused ? operators.filter((o) => o.hub_id === focused.hub.id) : [];
+  const focusOps = focused ? customers.filter((o) => o.hub_id === focused.hub.id) : [];
 
   return (
     <div className="p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {placed.length} of {hubs.length} hubs placed
+          {placed.length} of {hubs.length} areas placed
           {focused && <> · showing <span className="text-foreground font-medium">{focused.hub.name}</span>&rsquo;s
-            {" "}{focusOps.length} plotted operator{focusOps.length === 1 ? "" : "s"}</>}
+            {" "}{focusOps.length} plotted customer{focusOps.length === 1 ? "" : "s"}</>}
         </p>
         {focused && (
           <button type="button" onClick={() => setFocus(null)}
                   className="text-xs text-primary hover:underline">
-            Show all hubs
+            Show all areas
           </button>
         )}
       </div>
@@ -407,7 +377,7 @@ export function HubGeoMap({
         onPointerCancel={endDrag}
         onWheel={onWheel}
         role="img"
-        aria-label={`Map of ${placed.length} hubs`}
+        aria-label={`Map of ${placed.length} areas`}
       >
         {tiles.map((t) => (
           <img key={t.key} src={t.url} alt="" aria-hidden draggable={false} loading="lazy"
@@ -416,8 +386,7 @@ export function HubGeoMap({
         ))}
 
         <svg className="absolute inset-0 pointer-events-none" width={size.w} height={size.h}>
-          {/* The focused hub's operators. Only ever one hub's worth, so these
-              never turn into the interleaved mess that drawing all 22 would. */}
+          {/* The focused area's customers, one area at a time. */}
           {focused && focusOps.map((o) => {
             const p = toScreen(o.latitude, o.longitude);
             return (
@@ -439,9 +408,9 @@ export function HubGeoMap({
             const p = toScreen(hub.latitude, hub.longitude);
             if (p.x < -40 || p.y < -40 || p.x > size.w + 40 || p.y > size.h + 40) return null;
             const dim = focus !== null && focus !== hub.id;
-            // Head radius grows with size but is clamped, so a big hub reads as
-            // bigger without a 44-operator hub swallowing its neighbours.
-            const r = 6 + Math.min(6, Math.sqrt(hub.operator_count));
+            // Head radius grows with size but is clamped, so a big area reads as
+            // bigger without swallowing its neighbours.
+            const r = 6 + Math.min(6, Math.sqrt(hub.customer_count));
             const cy = p.y - r - 5;
             return (
               <g key={hub.id} opacity={dim ? 0.3 : 1}>
@@ -491,7 +460,7 @@ export function HubGeoMap({
           const p = toScreen(hub.latitude, hub.longitude);
           if (p.x < -40 || p.y < -40 || p.x > size.w + 40 || p.y > size.h + 40) return null;
           return (
-            <button key={hub.id} type="button" title={`${hub.name} — ${hub.operator_count} operators`}
+            <button key={hub.id} type="button" title={`${hub.name} — ${hub.customer_count} customers`}
                     aria-label={hub.name}
                     onClick={() => focusHub(hub)}
                     className="absolute h-8 w-8 -translate-x-1/2 -translate-y-full rounded-full"
@@ -505,8 +474,8 @@ export function HubGeoMap({
           return (
             <button
               key={`ct-${g.items[0].hub.id}`} type="button"
-              title={`${g.items.length} hubs — ${names}`}
-              aria-label={`${g.items.length} hubs: ${names}`}
+              title={`${g.items.length} areas — ${names}`}
+              aria-label={`${g.items.length} areas: ${names}`}
               onClick={() => openCluster(g)}
               className="absolute h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full"
               style={{ left: g.x, top: g.y }}
@@ -517,7 +486,7 @@ export function HubGeoMap({
         <div className="absolute right-3 top-3 flex flex-col gap-1">
           <MapBtn label="Zoom in"  onClick={() => zoomBy(1)}><Plus className="h-4 w-4" /></MapBtn>
           <MapBtn label="Zoom out" onClick={() => zoomBy(-1)}><Minus className="h-4 w-4" /></MapBtn>
-          <MapBtn label="Fit all hubs" onClick={() => { const f = fit(); if (f) { setView(f); setFocus(null); } }}>
+          <MapBtn label="Fit all areas" onClick={() => { const f = fit(); if (f) { setView(f); setFocus(null); } }}>
             <Crosshair className="h-4 w-4" />
           </MapBtn>
         </div>
@@ -529,26 +498,23 @@ export function HubGeoMap({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Click a hub to see the operators it serves. A numbered blue dot is several
-        hubs too close together to draw apart at this zoom — click it to zoom in
-        on them. Coverage circles are not drawn: at the stated radii, 162 of the
-        231 hub pairs overlap, which hides the map rather than explaining it.
+        Click an area to see its customers. A numbered dot is several areas too
+        close together to draw apart at this zoom — click it to zoom in on them.
       </p>
 
-      {/* The half of the network that cannot be mapped, said plainly rather than
-          left as an absence somebody has to notice. */}
+      {/* What cannot be mapped, said plainly. */}
       {unplaced.length > 0 && (
         <div className="rounded-lg border border-warning/20 bg-warning/10 p-3">
           <p className="flex items-center gap-2 text-sm font-medium text-warning">
             <MapPinOff className="h-4 w-4 shrink-0" />
-            {unplaced.length} hub{unplaced.length === 1 ? " has" : "s have"} no coordinates and cannot be mapped
+            {unplaced.length} area{unplaced.length === 1 ? " has" : "s have"} no coordinates and cannot be mapped
           </p>
           <p className="mt-1 text-xs text-warning/80">
             {unplaced.map((h) => h.name).join(", ")}
           </p>
           <p className="mt-1.5 text-xs text-warning/70">
-            Add a latitude and longitude on the hub record and they appear here. Until
-            then the two coverage drawings show them &mdash; those use area names, so
+            Add a latitude and longitude on the area record and they appear here. Until
+            then the two coverage drawings show them &mdash; those use locality names, so
             nothing is missing from either.
           </p>
         </div>

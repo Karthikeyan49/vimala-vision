@@ -8,23 +8,19 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 import { RecordCombobox, type ComboOption } from "@/components/RecordCombobox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/SearchSelect";
 import { DetailPageHeader } from "@/components/DetailPageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { PageLoadingSkeleton } from "@/components/PageLoadingSkeleton";
 import { customerApi } from "@/lib/api/mptv/customers";
 import { machineApi } from "@/lib/api/mptv/machines";
-import { operatorApi } from "@/lib/api/mptv/operators";
 import { productApi } from "@/lib/api/mptv/products";
 import { saleApi } from "@/lib/api/mptv/sales";
-import { operatorOption } from "@/lib/operatorOption";
 import { publishDataChange } from "@/lib/dataRefresh";
 import { inr } from "@/lib/mptv";
 import { getCompanyProfile, loadCompanyProfile } from "@/lib/companyProfile";
 import { cn } from "@/lib/utils";
 import type { Customer } from "@/types/mptv/customers";
 import type { Machine } from "@/types/mptv/machines";
-import type { Operator } from "@/types/mptv/operators";
 import type { Product } from "@/types/mptv/products";
 import type { SalePayload } from "@/types/mptv/sales";
 
@@ -103,9 +99,6 @@ export default function SalesOrderForm() {
   const { id } = useParams();
   const editingId = id ? Number(id) : null;
 
-  // A sale goes to one party — an operator or a customer (migration 174).
-  const [partyType, setPartyType]   = useState<"operator" | "customer">("operator");
-  const [operatorId, setOperatorId] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [soldOn, setSoldOn]         = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes]           = useState("");
@@ -121,7 +114,6 @@ export default function SalesOrderForm() {
   const [existingStatus, setExistingStatus] = useState<"draft" | "confirmed" | null>(null);
   const [lines, setLines]           = useState<Line[]>([emptyLine()]);
 
-  const [operators, setOperators]   = useState<Operator[]>([]);
   const [customers, setCustomers]   = useState<Customer[]>([]);
   const [available, setAvailable]   = useState<Machine[]>([]);
   const [items, setItems]           = useState<Product[]>([]);
@@ -136,17 +128,15 @@ export default function SalesOrderForm() {
     let active = true;
     setLoading(!!editingId);
     Promise.all([
-      operatorApi.list({ status: "active", per_page: "all" }),
       customerApi.list({ status: "active", per_page: "all" }),
       // Only free shelf units are offered for a new line. A unit already on this
       // order is added back as this line's current option below.
       machineApi.list({ inventory_class: "stock", status: "in_stock", sellable: "1", per_page: "all" }),
       productApi.list({ is_active: "1", per_page: "all" }),
       editingId ? saleApi.get(editingId) : Promise.resolve(null),
-    ]).then(([operatorRes, customerRes, machineRes, productRes, saleRes]) => {
+    ]).then(([customerRes, machineRes, productRes, saleRes]) => {
       if (!active) return;
       const productRows = productRes.data ?? [];
-      setOperators(operatorRes.data ?? []);
       setCustomers(customerRes.data ?? []);
       setAvailable(machineRes.data ?? []);
       setItems(productRows);
@@ -158,8 +148,6 @@ export default function SalesOrderForm() {
           navigate(`/sales/${sale.id}`, { replace: true });
           return;
         }
-        setPartyType(sale.party_type ?? "operator");
-        setOperatorId(sale.operator_id ? String(sale.operator_id) : "");
         setCustomerId(sale.customer_id ? String(sale.customer_id) : "");
         setSoldOn(sale.sold_on);
         setNotes(sale.notes ?? "");
@@ -199,7 +187,7 @@ export default function SalesOrderForm() {
   }, [editingId, navigate]);
 
   // Unsaved-changes guard, same as the purchase form.
-  const snapshot = JSON.stringify({ partyType, operatorId, customerId, soldOn, notes, terms, discount, lines });
+  const snapshot = JSON.stringify({ customerId, soldOn, notes, terms, discount, lines });
   const termsText = terms ?? defaultTerms;
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   useEffect(() => { if (savedSnapshot === null) setSavedSnapshot(snapshot); }, [snapshot, savedSnapshot]);
@@ -299,8 +287,7 @@ export default function SalesOrderForm() {
   const gstIncluded = Math.round((gross > 0 ? grossGst * total / gross : 0) * 100) / 100;
 
   const save = async (confirmNow: boolean) => {
-    if (partyType === "operator" && !operatorId) { toast.error("Which operator is this going to?"); return; }
-    if (partyType === "customer" && !customerId) { toast.error("Which customer is this going to?"); return; }
+    if (!customerId) { toast.error("Which customer is this going to?"); return; }
     if (!soldOn)     { toast.error("The order needs a date"); return; }
     if (filled.length === 0) { toast.error("Add at least one unit or stock item"); return; }
     if (!Number.isFinite(discountAmount) || discountAmount < 0) { toast.error("Discount cannot be negative"); return; }
@@ -321,10 +308,8 @@ export default function SalesOrderForm() {
     }
 
     const payload: SalePayload = {
-      party_type: partyType,
-      ...(partyType === "operator"
-        ? { operator_id: Number(operatorId) }
-        : { customer_id: Number(customerId) }),
+      party_type: "customer",
+      customer_id: Number(customerId),
       sold_on: soldOn,
       // A draft owes the whole amount until it is confirmed and paid; the server
       // derives the real mode from what is left owing, so this cannot disagree.
@@ -388,40 +373,18 @@ export default function SalesOrderForm() {
       />
 
       <SectionCard title="Sale details">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <div className="space-y-1.5">
-            <Label>Sold to</Label>
-            <Select value={partyType} disabled={existingStatus === "confirmed"} onValueChange={(v) => setPartyType(v as "operator" | "customer")}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="operator">Operator</SelectItem>
-                <SelectItem value="customer">Customer</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="space-y-1.5 md:col-span-2">
-            <Label htmlFor="so-party">{partyType === "operator" ? "Operator" : "Customer"}</Label>
-            {partyType === "operator" ? (
-              <RecordCombobox
-                id="so-party"
-                value={operatorId}
-                onChange={setOperatorId}
-                disabled={existingStatus === "confirmed"}
-                options={operators.map(operatorOption)}
-                placeholder="Search by name or TCCL ID…"
-                searchPlaceholder="Name or TCCL ID…"
-              />
-            ) : (
-              <RecordCombobox
-                id="so-party"
-                value={customerId}
-                onChange={setCustomerId}
-                disabled={existingStatus === "confirmed"}
-                options={customers.map(customerOption)}
-                placeholder="Search by name or code…"
-                searchPlaceholder="Name or code…"
-              />
-            )}
+            <Label htmlFor="so-party">Customer</Label>
+            <RecordCombobox
+              id="so-party"
+              value={customerId}
+              onChange={setCustomerId}
+              disabled={existingStatus === "confirmed"}
+              options={customers.map(customerOption)}
+              placeholder="Search by name or code…"
+              searchPlaceholder="Name or code…"
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="so-date">Date</Label>

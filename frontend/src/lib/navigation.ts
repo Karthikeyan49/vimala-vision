@@ -61,6 +61,7 @@ export const sections: MenuSection[] = [
           { title: "Assets", url: "/inventory/assets" },
           { title: "Material approvals", url: "/inventory/material-approvals" },
           { title: "Sales", url: "/sales" },
+          { title: "Customer dues", url: "/sales/dues" },
           { title: "Overview", url: "/inventory/dashboard" },
         ],
       },
@@ -179,6 +180,7 @@ export const MODULE_BY_PATH: Record<string, string> = {
   "/purchase-requests": "purchase_requests",
   "/vendors": "vendors",
   "/sales": "sales",
+  "/sales/dues": "operator_dues",
   // Money pages that are not built yet: shown to whoever holds the wallet.
   "/cash-bank": "wallet",
   "/expenses": "wallet",
@@ -217,7 +219,7 @@ const ROLE_ROUTES: Record<Exclude<StaffRole, "admin">, string[]> = {
     "/hr/attendance", "/hr/leave", "/reports",
   ],
   account_manager: [
-    "/", ...STORE_PAGES, "/sales", "/purchase-requests", "/inventory/dashboard", "/inventory/purchases",
+    "/", ...STORE_PAGES, "/sales", "/sales/dues", "/purchase-requests", "/inventory/dashboard", "/inventory/purchases",
     "/inventory/stock", "/inventory/service", "/recharges", "/employees", "/reports", "/settings",
   ],
   // Technicians get the phone app (/tech), not this shell.

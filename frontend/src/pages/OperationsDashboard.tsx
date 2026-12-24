@@ -68,7 +68,7 @@ const HUB_LIMIT = 8;
  * the same colour, but a Tailwind class cannot be handed to a `fill`.
  */
 const CHART = {
-  raised:   "#2ea0da",
+  raised:   "hsl(var(--primary))",
   resolved: "#10b981",
   violet:   "#8b5cf6",
   amber:    "#f59e0b",
@@ -256,7 +256,7 @@ export default function OperationsDashboard() {
     for (const t of live) {
       const id = t.hub_id ?? null;
       const key = id === null ? "none" : String(id);
-      const name = t.hub_name?.trim() || "No hub";
+      const name = t.hub_name?.trim() || "No area";
       const row = byHub.get(key) ?? { id, name, count: 0 };
       row.count += 1;
       byHub.set(key, row);
@@ -558,7 +558,7 @@ export default function OperationsDashboard() {
           </Panel>
 
           <Panel
-            icon={MapPin} accent="emerald" title="Open by hub" subtitle="Where the open work actually is."
+            icon={MapPin} accent="emerald" title="Open by area" subtitle="Where the open work actually is."
             action={(
               <Button variant="outline" size="sm" onClick={() => navigate("/areas")}>
                 View all

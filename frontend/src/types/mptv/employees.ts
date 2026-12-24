@@ -1,6 +1,6 @@
 import type { AttendanceLog } from "./attendance";
 import type { ActiveStatus, MachineStatus, StaffRole } from "./common";
-import type { OperatorDocuments } from "./documents";
+import type { EmployeeDocuments } from "./documents";
 
 // ── Employee (req.md §2, §9.2) ───────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ export interface EmployeeDetail extends Employee {
     hub_name: string | null;
   }>;
   recent_attendance: AttendanceLog[];
-  documents?: OperatorDocuments;
+  documents?: EmployeeDocuments;
   /** How this person is actually working — the technician half of the page. */
   field_work?: EmployeeFieldWork;
 }
@@ -115,6 +115,4 @@ export interface EmployeeFieldWork {
   /** Mean hours from raised to resolved, over every ticket they have closed. */
   avg_fix_hours: number | null;
   visits_30d: number;
-  /** Operators reached through tickets assigned to this technician. */
-  operators_served: Array<{ id: number; name: string; operator_code: string; tickets: number; last_ticket_at: string | null }>;
 }

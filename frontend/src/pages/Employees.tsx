@@ -64,7 +64,7 @@ export default function Employees() {
   const exportColumns: Array<ExportColumn<Employee>> = [
     { key: "name", label: "Name", value: (r) => r.name },
     { key: "role", label: "Role", value: (r) => r.staff_role },
-    { key: "hub", label: "Hub", value: (r) => r.hub_name },
+    { key: "hub", label: "Area", value: (r) => r.hub_name },
     { key: "phone", label: "Phone", value: (r) => r.phone },
     { key: "email", label: "Email", value: (r) => r.email },
     { key: "designation", label: "Designation", value: (r) => r.designation },
@@ -207,7 +207,7 @@ export default function Employees() {
               <tr className="border-b bg-muted/50">
                 <SortableHeader label="Name"        sortKey="name"        activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Role"        sortKey="role"        activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
-                <SortableHeader label="Hub"         sortKey="hub"         activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
+                <SortableHeader label="Area"        sortKey="hub"         activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Phone"       sortKey="phone"       activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Email"       sortKey="email"       activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Designation" sortKey="designation" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
@@ -240,7 +240,7 @@ export default function Employees() {
                   </td>
                   <td className="py-3 px-4">
                     {e.staff_role === "field_technician" && !e.hub_name ? (
-                      <span className="text-destructive text-xs font-medium">No hub mapped</span>
+                      <span className="text-destructive text-xs font-medium">No area mapped</span>
                     ) : (
                       <span className="text-muted-foreground">{dash(e.hub_name)}</span>
                     )}
@@ -307,7 +307,7 @@ export default function Employees() {
         onOpenChange={setExportOpen}
         reportKey="list-employees"
         title="Staff"
-        filename={`mptv-staff-${new Date().toISOString().slice(0, 10)}`}
+        filename={`staff-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={list.rows}
         fetchAll={list.fetchAll}
@@ -459,7 +459,7 @@ function EmployeeForm({ open, onOpenChange, item, onSuccess }: {
     }
     // §9.2 — a technician must be mapped to at least one hub.
     if (form.staff_role === "field_technician" && hubIds.length === 0) {
-      toast.error("A Field Technician must be mapped to at least one Hub");
+      toast.error("A Field Technician must be mapped to at least one Area");
       return;
     }
 
@@ -569,14 +569,14 @@ function EmployeeForm({ open, onOpenChange, item, onSuccess }: {
                 they cover. Other roles need no hub, so the field is hidden. */}
             {form.staff_role === "field_technician" && (
               <div className="space-y-1.5">
-                <Label>Hubs<span className="text-destructive"> *</span></Label>
+                <Label>Areas<span className="text-destructive"> *</span></Label>
                 <SearchableMultiSelect
                   values={hubIds}
                   onValuesChange={setHubIds}
                   options={hubs.map((h) => ({ value: String(h.id), label: `${h.name} · ${h.area}`, keywords: h.hub_code }))}
-                  placeholder="Select one or more hubs"
-                  searchPlaceholder="Hub name, area or code…"
-                  emptyText="No hub matches that"
+                  placeholder="Select one or more areas"
+                  searchPlaceholder="Area name, locality or code…"
+                  emptyText="No area matches that"
                 />
               </div>
             )}
@@ -762,7 +762,7 @@ export function EmployeeFormPage() {
       title={isEdit ? `Edit ${item?.name || "Staff Member"}` : "New Staff Member"}
       description={isEdit
         ? "Changes apply everywhere this staff member appears, including tickets already assigned."
-        : "Create the staff record, role, hub coverage and optional statutory details."}
+        : "Create the staff record, role, areas and optional statutory details."}
       backLabel={isEdit ? "Staff member" : "Staff"}
       onBack={back}
       headerIcon={

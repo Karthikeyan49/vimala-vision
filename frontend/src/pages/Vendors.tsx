@@ -37,7 +37,7 @@ import type { ExportColumn } from "@/lib/exportCsv";
  * "Sun Cables" and "SUN CABLES " were two suppliers and nobody could be asked
  * what had been bought from either, or what was still owed.
  *
- * THE SIGN IS THE MEANING, exactly as on Operator Dues:
+ * THE SIGN IS THE MEANING, exactly as on Customer dues:
  *   positive  MP TV still owes the vendor
  *   negative  the vendor is in credit with MP TV — usually an overpayment
  *
@@ -118,7 +118,7 @@ export default function Vendors() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Suppliers</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Who MP TV buys from, what has been bought, and what is still owed.
+            Who we buy from, what has been bought, and what is still owed.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -312,7 +312,7 @@ export default function Vendors() {
         onOpenChange={setExportOpen}
         reportKey="list-vendors"
         title="Suppliers"
-        filename={`mptv-vendors-${new Date().toISOString().slice(0, 10)}`}
+        filename={`vendors-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={list.rows}
         fetchAll={list.fetchAll}

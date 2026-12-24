@@ -9,22 +9,15 @@ const STORAGE_KEY = "erp_admin_auth";
 export type AuthRole = "admin" | "employee";
 
 /**
- * The user_types that may sign in. MP TV has staff logins only; the server
+ * The user_types that may sign in. We have staff logins only; the server
  * refuses every other type at sign-in too (AuthController::login). Keep this
  * list and the route tree in step.
  */
 const ROLES_WITH_A_PORTAL: AuthRole[] = ["admin", "employee"];
 
-/**
- * `operator` is listed here rather than simply omitted. The portal was removed,
- * but migration 114 only stops NEW operator logins being made — a token issued
- * before the change still authenticates, and any operator row left behind on a
- * database where 114 has not run yet would otherwise sign in to a blank screen.
- * Naming the case turns that into a sentence the person can act on.
- */
+/** Why a sign-in that is not staff is turned away, in words. */
 const NO_PORTAL_REASON: Record<string, string> = {
-  customer: "That is a Customer account. MP TV has no customer portal — customers are managed by staff inside the admin app.",
-  operator: "The Operator portal has been withdrawn. Operators no longer sign in — call MP TV and staff will raise the ticket or update the record for you.",
+  customer: "That is a Customer account. There is no customer portal — customers are managed by staff inside the admin app.",
 };
 
 export interface LoginResult {
@@ -48,7 +41,7 @@ interface AuthContextType {
   /** Which shell to render. */
   role: AuthRole | null;
   /**
-   * Which MP TV role this person holds — what they may see inside the admin
+   * Which staff role this person holds — what they may see inside the admin
    * shell (§5.1). `admin` for the owner, null while the session is still
    * resolving.
    */

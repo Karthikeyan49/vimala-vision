@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowRight, Boxes, Building2, Loader2, MapPin, Pencil, Plus, Radio, Users, Wrench } from "lucide-react";
+import { ArrowRight, Boxes, Building2, Loader2, MapPin, Pencil, Plus, Users, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { RecordDetailPage } from "@/components/RecordDetailPage";
 import { DetailFieldGrid } from "@/components/DetailFieldGrid";
@@ -8,7 +8,6 @@ import { RecordProfileHeader } from "@/components/RecordProfileHeader";
 import { PaginationBar } from "@/components/PaginationBar";
 import { StatusPill } from "@/components/StatusPill";
 import { MapThumbnail } from "@/components/MapThumbnail";
-import { EmptyTableRow } from "@/components/EmptyTableRow";
 import { InlineField } from "@/components/InlineField";
 import { PageLoadingSkeleton } from "@/components/PageLoadingSkeleton";
 import { SectionCard } from "@/components/SectionCard";
@@ -19,7 +18,6 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { RecordCombobox, type ComboOption } from "@/components/RecordCombobox";
-import { ScrollableX } from "@/components/ui/scrollable-x";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCardPagedRows } from "@/hooks/usePagedRows";
 import { hubApi } from "@/lib/api/mptv/hubs";
@@ -29,7 +27,6 @@ import { cn } from "@/lib/utils";
 import { CARD_PAGE_SIZES } from "@/types/mptv/common";
 import type { HubDetail as HubDetailType } from "@/types/mptv/hubs";
 import type { Machine } from "@/types/mptv/machines";
-import { ROW_OPEN_CLASS, rowOpenProps } from "@/lib/rowNav";
 import "./HubDetail.css";
 
 /**
@@ -60,7 +57,7 @@ export default function HubDetail() {
     hubApi.get(id)
       .then((res) => setHub(res.data))
       .catch((err) => {
-        toast.error(err instanceof Error ? err.message : "Hub not found");
+        toast.error(err instanceof Error ? err.message : "Area not found");
         navigate("/areas");
       })
       .finally(() => setLoading(false));
@@ -131,7 +128,7 @@ export default function HubDetail() {
     setAttaching(true);
     try {
       await machineApi.assignHub(picked, hubId, true);
-      toast.success("Asset added to this hub");
+      toast.success("Asset added to this area");
       setAddOpen(false);
       setPicked("");
       loadAssets();
@@ -145,11 +142,9 @@ export default function HubDetail() {
   const assetTotal = assets.length;
   const underRepair = assets.filter((asset) => asset.status === "under_repair").length;
 
-  const operators   = hub?.operators ?? [];
   const technicians = hub?.technicians ?? [];
   const assetPage = useCardPagedRows(assets);
   const technicianPage = useCardPagedRows(technicians);
-  const operatorPage = useCardPagedRows(operators);
 
   if (loading) return <PageLoadingSkeleton />;
   if (!hub) return null;
@@ -162,8 +157,8 @@ export default function HubDetail() {
           read. The people and money facts sit a card below, as reference. */}
       <RecordProfileHeader
         backTo="/areas"
-        backLabel="Hubs"
-        crumb={hub.hub_code || `Hub ${hub.id}`}
+        backLabel="Areas"
+        crumb={hub.hub_code || `Area ${hub.id}`}
         icon={Building2}
         eyebrow={hub.hub_code}
         status={<StatusPill status={hub.status} />}
@@ -193,15 +188,14 @@ export default function HubDetail() {
         }
         actions={
           <Button size="sm" onClick={() => navigate(`/areas/${hub.id}/edit`)}>
-            <Pencil className="h-4 w-4" /> Edit Hub
+            <Pencil className="h-4 w-4" /> Edit Area
           </Button>
         }
       />
 
       {/* Four different subjects rather than four of the same, so each takes
           the whole card rather than only its icon chip. */}
-      <div className="hub-detail-summary grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Operators"   value={String(operators.length)}   subtitle="Attached to this hub" icon={Radio}  accent="sky" />
+      <div className="hub-detail-summary grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard title="Customers"   value={String(hub.customer_count)} subtitle="Inside its coverage"  icon={Users}  accent="emerald" />
         <StatCard title="Technicians" value={String(technicians.length)} subtitle="Posted here"          icon={Wrench} accent="violet" />
         <StatCard title="Coverage radius" value={`${hub.radius_km} km`}  subtitle="Radius"               icon={MapPin} accent="amber" />
@@ -211,11 +205,11 @@ export default function HubDetail() {
           facts down the left, everything attached to the hub — the building,
           its stock, its people — down the right. */}
       <div className="hub-detail-layout grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-        <SectionCard title="Hub details" className="hub-details-panel">
+        <SectionCard title="Area details" className="hub-details-panel">
           <DetailFieldGrid cols={3}>
-            <InlineField label="Hub code"  value={hub.hub_code} />
+            <InlineField label="Area code"  value={hub.hub_code} />
             <InlineField label="Name"      value={hub.name} />
-            <InlineField label="Area"      value={hub.area} />
+            <InlineField label="Locality"      value={hub.area} />
             <InlineField label="Taluk"     value={hub.taluk} />
             <InlineField label="District"  value={hub.district} />
             <InlineField label="State"     value={hub.state} />
@@ -233,7 +227,7 @@ export default function HubDetail() {
         <SectionCard title="Premises" subtitle="The building, and what it costs" className="hub-premises-panel">
           <DetailFieldGrid>
             <InlineField label="EB service number" value={hub.eb_service_number} />
-            <InlineField label="Hub phone"    value={hub.phone} />
+            <InlineField label="Area phone"    value={hub.phone} />
             <InlineField label="Monthly rent" display={hub.rent_amount ? inr(hub.rent_amount) : "—"} />
             <InlineField label="Rent due on"  display={hub.rent_due_day ? `Day ${hub.rent_due_day}` : "—"} />
             <InlineField label="Landlord"     value={hub.landlord_name} />
@@ -244,7 +238,7 @@ export default function HubDetail() {
 
         <SectionCard title="Where it is" className="hub-location-panel">
           <DetailFieldGrid cols={3}>
-            <InlineField label="Area"     value={hub.area} />
+            <InlineField label="Locality"     value={hub.area} />
             <InlineField label="Taluk"    value={hub.taluk} />
             <InlineField label="District" value={hub.district} />
             <InlineField label="State"    value={hub.state} />
@@ -263,7 +257,7 @@ export default function HubDetail() {
             earns a full column beside a six-field card. */}
         <div className="hub-assets-tech grid grid-cols-1 items-start gap-4">
         <SectionCard
-          title="Assets at this hub"
+          title="Assets in this area"
           headerAction={
             <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
               <Plus className="h-4 w-4" /> Add asset
@@ -272,8 +266,8 @@ export default function HubDetail() {
           subtitle={assetsLoading
             ? "Reading the inventory…"
             : assetTotal === 0
-              ? "Nothing on the inventory carries this hub"
-              : `${assetTotal} asset${assetTotal === 1 ? "" : "s"} physically at this hub`}
+              ? "Nothing on the inventory carries this area"
+              : `${assetTotal} asset${assetTotal === 1 ? "" : "s"} physically in this area`}
         >
           <div className="space-y-2">
             {assetsLoading && Array.from({ length: 3 }).map((_, i) => (
@@ -282,7 +276,7 @@ export default function HubDetail() {
 
             {!assetsLoading && assets.length === 0 && (
               <p className="text-sm text-muted-foreground py-4 text-center">
-                No equipment is recorded against this hub yet
+                No equipment is recorded against this area yet
               </p>
             )}
 
@@ -335,17 +329,17 @@ export default function HubDetail() {
                 onClick={() => navigate(`/inventory/assets?hub_id=${hub.id}`)}
               >
                 <Boxes className="h-4 w-4" />
-                Open the full inventory for this hub
+                Open the full inventory for this area
                 {underRepair > 0 && ` · ${underRepair} under repair`}
               </Button>
             )}
           </div>
         </SectionCard>
 
-        <SectionCard title="Technicians posted here" subtitle={`${technicians.length} on this hub`}>
+        <SectionCard title="Technicians posted here" subtitle={`${technicians.length} in this area`}>
           <div className="space-y-2">
             {technicians.length === 0 && (
-              <p className="text-sm text-muted-foreground py-4 text-center">Nobody posted to this hub</p>
+              <p className="text-sm text-muted-foreground py-4 text-center">Nobody posted to this area</p>
             )}
             {technicianPage.rows.map((t) => (
               <div
@@ -392,77 +386,6 @@ export default function HubDetail() {
         </div>
 
         <SectionCard
-          title="Operators on this hub"
-          className="hub-operators-panel"
-          headerAction={
-            <span className="text-xs text-muted-foreground">
-              {operators.length} operator{operators.length === 1 ? "" : "s"}
-            </span>
-          }
-          bodyPadding=""
-        >
-          <ScrollableX>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/50">
-                  {["Code", "Name", "Area", "Phone", "Status"].map((h) => (
-                    <th key={h} className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {operators.length === 0 && <EmptyTableRow colSpan={5} message="No operators on this hub" />}
-                {operatorPage.rows.map((o) => (
-                  <tr
-                    key={o.id}
-                    className={ROW_OPEN_CLASS}
-                    {...rowOpenProps(() => navigate(`/operators/${o.id}`))}
-                  >
-                    <td className="py-3 px-4 font-medium text-card-foreground">{o.code || o.operator_code}</td>
-                    <td className="py-3 px-4 text-card-foreground">{o.name}</td>
-                    <td className="py-3 px-4 text-muted-foreground">{dash(o.area)}</td>
-                    <td className="py-3 px-4 text-muted-foreground">{dash(o.phone)}</td>
-                    <td className="py-3 px-4">
-                      <Badge className={cn("border capitalize", statusClass(o.status))}>{humanise(o.status)}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollableX>
-          {operatorPage.total > CARD_PAGE_SIZES[0] && (
-            <div className="border-t px-4 py-3">
-              <PaginationBar
-                page={operatorPage.page}
-                totalPages={operatorPage.totalPages}
-                total={operatorPage.total}
-                onPage={operatorPage.setPage}
-                perPage={operatorPage.size}
-                onPerPage={operatorPage.setSize}
-                sizes={CARD_PAGE_SIZES}
-                itemLabel="operators"
-              />
-            </div>
-          )}
-          {operators.length > 0 && (
-            // The operator list carries the columns this preview has no room
-            // for, already narrowed to this hub.
-            <div className="border-t p-2 text-right">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate(`/operators?hub_id=${hub.id}`)}
-              >
-                View all operators <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
-        </SectionCard>
-
-        <SectionCard
           title="Notes"
           className="hub-notes-panel"
           headerAction={<Button variant="ghost" size="sm" onClick={() => navigate(`/areas/${hub.id}/edit`)}><Pencil className="h-3.5 w-3.5" /> Edit</Button>}
@@ -485,7 +408,7 @@ export default function HubDetail() {
           </DialogHeader>
           <div className="space-y-1.5">
             <p className="text-sm text-muted-foreground">
-              Only unassigned, in-stock assets are shown. Assets at another hub or
+              Only unassigned, in-stock assets are shown. Assets in another area or
               currently held by a technician are not available here.
             </p>
             <RecordCombobox

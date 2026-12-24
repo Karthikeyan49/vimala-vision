@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  Boxes, Car, HardDrive, List, Loader2, NotebookPen, Package, Receipt, Save, Shapes, Wrench,
+  Boxes, HardDrive, List, Loader2, NotebookPen, Package, Receipt, Save, Shapes, Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,44 +17,35 @@ import { UomCombobox } from "@/components/UomCombobox";
 import { markFormSaved, useUnsavedChanges, useDiscardConfirm } from "@/components/UnsavedChangesGuard";
 import { machineApi } from "@/lib/api/mptv/machines";
 import { productApi } from "@/lib/api/mptv/products";
-import { vehicleApi } from "@/lib/api/mptv/vehicles";
 import { publishDataChange } from "@/lib/dataRefresh";
 import { cn } from "@/lib/utils";
-import type { VehicleType } from "@/types/mptv/common";
 import type { Machine } from "@/types/mptv/machines";
 import type { Product } from "@/types/mptv/products";
-import type { Vehicle } from "@/types/mptv/vehicles";
 
 /**
  * Item create / edit — a full page, both times.
  *
- * An item is one of three different records behind one front door: a stock
- * product, an asset, or a vehicle. The kind decides which half of the form you
- * get, so it is picked from three cards rather than hidden inside a closed
- * dropdown — and on edit it is locked, because an item cannot turn from a
- * vehicle into a stock line. That is a different record.
+ * An item is one of two different records behind one front door: a stock
+ * product or an asset. The kind decides which half of the form you get, so it is
+ * picked from cards rather than hidden inside a closed dropdown — and on edit it
+ * is locked, because an item cannot turn from an asset into a stock line. That is
+ * a different record.
  *
- * Both used to be a popup over the Items list, and the popup was doing a page's
- * job badly: "add" opened a dialog stretched to the whole viewport, which
- * scrolls inside the page's own scroll, has no address of its own, and stacks a
- * second dialog on top of itself the moment a discard prompt or a select opens.
- * Now they are one page at their own URL, the same shape as Add Vehicle — see
+ * It is a page at its own URL rather than a popup over the Items list — see
  * `FormPage` for why a record form is never a dialog.
  *
  * The edit route carries the kind (`/inventory/items/:kind/:id/edit`) because
- * these three ids come from three different sequences: 41 is a valid row in all
- * of them, and only the URL says which table to read.
+ * the two ids come from different sequences: 41 is a valid row in both, and only
+ * the URL says which table to read.
  */
 
-type ItemKind = "asset" | "stock" | "vehicle";
+type ItemKind = "asset" | "stock";
 
 const KIND_META: Record<ItemKind, { label: string; plural: string; hint: string; icon: typeof Boxes }> = {
   asset:   { label: "Asset",   plural: "Assets",   hint: "One serial number per unit — set-top boxes, modems, nodes", icon: HardDrive },
   stock:   { label: "Stock",   plural: "Stock",    hint: "Counted by quantity — cable, connectors, spares",           icon: Boxes },
-  vehicle: { label: "Vehicle", plural: "Vehicles", hint: "Bikes, cars and vans on the fleet",                         icon: Car },
 };
-const KIND_ORDER: ItemKind[] = ["asset", "stock", "vehicle"];
-const VEHICLE_TYPES: VehicleType[] = ["bike", "car", "van", "truck"];
+const KIND_ORDER: ItemKind[] = ["asset", "stock"];
 
 // Serial-tracked by default (switch on the form): a unit's Serial No is captured at receiving, so
 // every stock item added here asks for one per unit when the goods arrive.
@@ -71,11 +62,8 @@ const EMPTY_ASSET = {
   expiry_date: "", maintenance_required: false, maintenance_frequency: "monthly",
   last_maintenance_date: "", notes: "",
 };
-// No registration either — it comes off the delivery note at receiving.
-const EMPTY_VEHICLE = { make: "", model: "", vehicle_type: "bike" as VehicleType, unit_price: "", gst_rate: "", hsn_code: "" };
-
 /**
- * Price and tax, as the API wants them, for any of the three kinds.
+ * Price and tax, as the API wants them, for either kind.
  *
  * The one subtlety is `gst_rate`: an empty box sends `null`, not 0. The server
  * treats NULL as "nobody has said" and falls back to the tenant's default rate
@@ -101,7 +89,6 @@ export default function InventoryItemForm() {
   );
   const [stock, setStock]     = useState(EMPTY_STOCK);
   const [asset, setAsset]     = useState(EMPTY_ASSET);
-  const [vehicle, setVehicle] = useState(EMPTY_VEHICLE);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving]   = useState(false);
   const [dirty, setDirty]     = useState(false);
@@ -117,8 +104,8 @@ export default function InventoryItemForm() {
     let cancelled = false;
     setLoading(true);
 
-    // Which table to read is carried in the URL, because these three ids come
-    // from three different sequences and 41 is a valid row in all of them.
+    // Which table to read is carried in the URL, because the two ids come
+    // from different sequences and 41 is a valid row in both.
     const fetch = kind === "stock"
       ? productApi.get(id).then((r) => {
           const p = r.data as Product | undefined;
@@ -139,8 +126,7 @@ export default function InventoryItemForm() {
             hsn_code: p.hsn_code ?? "",
           });
         })
-      : kind === "asset"
-        ? machineApi.get(id).then((r) => {
+      : machineApi.get(id).then((r) => {
             const m = r.data as Machine | undefined;
             if (!m || cancelled) return;
             setName(m.name || m.model || "");
@@ -155,18 +141,6 @@ export default function InventoryItemForm() {
               maintenance_frequency: m.maintenance_frequency ?? "monthly",
               last_maintenance_date: m.last_maintenance_date ?? "",
               notes: m.notes ?? "",
-            });
-          })
-        : vehicleApi.get(id).then((r) => {
-            const v = r.data as Vehicle | undefined;
-            if (!v || cancelled) return;
-            setName(v.registration || [v.make, v.model].filter(Boolean).join(" "));
-            setVehicle({
-              make: v.make ?? "", model: v.model ?? "",
-              vehicle_type: v.vehicle_type,
-              unit_price: v.unit_price ? String(v.unit_price) : "",
-              gst_rate: v.gst_rate === null || v.gst_rate === undefined ? "" : String(v.gst_rate),
-              hsn_code: v.hsn_code ?? "",
             });
           });
 
@@ -206,7 +180,7 @@ export default function InventoryItemForm() {
         };
         if (isEdit && id) await productApi.update(Number(id), body);
         else await productApi.create(body);
-      } else if (kind === "asset") {
+      } else {
         // Nothing is required when ADDING an asset — make, model and name are
         // all optional; the code is auto-allocated and identity (serial, expiry)
         // is captured at receiving. `inventory_class: "asset"` is what puts it
@@ -234,21 +208,10 @@ export default function InventoryItemForm() {
         // code untouched: neither is sent.
         if (isEdit && id) await machineApi.update(Number(id), body);
         else await machineApi.create({ ...body, awaiting_receipt: true });
-      } else {
-        // Optional when adding — make and model can both be blank; the
-        // registration is captured at receiving.
-        const body: Partial<Vehicle> & { awaiting_receipt?: boolean } = {
-          make: vehicle.make.trim(),
-          model: vehicle.model.trim(),
-          vehicle_type: vehicle.vehicle_type,
-          ...taxBody(vehicle),
-        };
-        if (isEdit && id) await vehicleApi.update(Number(id), body);
-        else await vehicleApi.create({ ...body, awaiting_receipt: true });
       }
       toast.success(isEdit ? "Item updated" : "Item added");
       // The holdings pages and the purchase pickers read these lists too.
-      publishDataChange("products", "machines", "vehicles", "inventory", "stock");
+      publishDataChange("products", "machines", "inventory", "stock");
       // markFormSaved before setDirty, not instead of it: the state update is
       // async, so at the instant navigate() runs the guard would still read
       // this form as dirty and block the very navigation the save asked for.
@@ -291,8 +254,8 @@ export default function InventoryItemForm() {
 
   /**
    * Stock keeps buying and selling apart (item request, migration 187): what the
-   * supplier charges and what the operator is billed are two different figures,
-   * each with its own GST, sharing one HSN. Assets and vehicles keep the single
+   * supplier charges and what the customer is billed are two different figures,
+   * each with its own GST, sharing one HSN. Assets keep the single
    * `taxFields` price — only stock is bought to be sold on.
    */
   const stockPriceFields = () => {
@@ -303,7 +266,7 @@ export default function InventoryItemForm() {
           <Label htmlFor="st-buy-price">Buying price</Label>
           <Input id="st-buy-price" type="number" min="0" step="0.01" placeholder="0.00"
                  value={stock.buy_price} onChange={(e) => patch({ buy_price: e.target.value })} />
-          <p className="text-xs text-muted-foreground">What MP TV pays the supplier for one unit.</p>
+          <p className="text-xs text-muted-foreground">What we pay the supplier for one unit.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="st-buy-gst">Buying GST %</Label>
@@ -315,7 +278,7 @@ export default function InventoryItemForm() {
           <Label htmlFor="st-sell-price">Selling price</Label>
           <Input id="st-sell-price" type="number" min="0" step="0.01" placeholder="0.00"
                  value={stock.unit_price} onChange={(e) => patch({ unit_price: e.target.value })} />
-          <p className="text-xs text-muted-foreground">What the operator is billed — fills a sale line's rate.</p>
+          <p className="text-xs text-muted-foreground">What the customer is billed — fills a sale line's rate.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="st-sell-gst">Selling GST %</Label>
@@ -341,7 +304,7 @@ export default function InventoryItemForm() {
       description={
         isEdit
           ? "Changes apply everywhere this item appears."
-          : "Add something MP TV buys, so purchase lines can pick it by name."
+          : "Add something we buy, so purchase lines can pick it by name."
       }
       backLabel="Items"
       onBack={() => confirmDiscard(leave)}
@@ -383,7 +346,7 @@ export default function InventoryItemForm() {
             {/* Three cards rather than a dropdown: the choice decides which half
                 of this form you get, so it should not be hidden inside a closed
                 list. */}
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {KIND_ORDER.map((k) => {
                 const meta = KIND_META[k];
                 const Icon = meta.icon;
@@ -497,53 +460,18 @@ export default function InventoryItemForm() {
             </FormSection>
           )}
 
-          {kind === "vehicle" && (
-            <FormSection
-              icon={Car}
-              title="Vehicle"
-              description="Registration, papers and service details are confirmed together when the vehicle is received."
-              tone="blue"
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="it-vmake">Make</Label>
-                  <Input id="it-vmake" placeholder="Hero, Bajaj…" value={vehicle.make}
-                         onChange={(e) => touch(setVehicle)({ ...vehicle, make: e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="it-vmodel">Model</Label>
-                  <Input id="it-vmodel" value={vehicle.model}
-                         onChange={(e) => touch(setVehicle)({ ...vehicle, model: e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Vehicle type</Label>
-                  <Select value={vehicle.vehicle_type}
-                          onValueChange={(v) => touch(setVehicle)({ ...vehicle, vehicle_type: v as VehicleType })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {VEHICLE_TYPES.map((t) => (
-                        <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </FormSection>
-          )}
-
           <FormSection
             icon={Receipt}
             title="Price and Tax"
             description={
               kind === "stock"
-                ? "Buying and selling are two figures for stock — what the supplier charges, and what the operator is billed."
+                ? "Buying and selling are two figures for stock — what the supplier charges, and what the customer is billed."
                 : "The same questions for every kind, so a purchase line gets the same answer whatever it is buying."
             }
             tone="green"
           >
             {kind === "stock"   && stockPriceFields()}
             {kind === "asset"   && taxFields("as", asset,   (n) => touch(setAsset)({ ...asset, ...n }))}
-            {kind === "vehicle" && taxFields("ve", vehicle, (n) => touch(setVehicle)({ ...vehicle, ...n }))}
           </FormSection>
 
           {/* An asset's lifecycle and service schedule, asked here as well as on

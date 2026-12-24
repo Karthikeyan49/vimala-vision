@@ -17,11 +17,10 @@ export interface ServiceCase {
   unit_class: string | null;
   unit_serial: string | null;
   item_name: string;
-  /** `return` from a customer/operator, or `old_stock` off our own shelf. */
+  /** `return` from a customer, or `old_stock` off our own shelf. */
   source: "return" | "old_stock";
-  party_type: "customer" | "operator" | null;
+  party_type: "customer" | null;
   customer_id: number | null;
-  operator_id: number | null;
   party_name: string | null;
   party_code: string | null;
   sale_id: number | null;
@@ -31,7 +30,7 @@ export interface ServiceCase {
   outcome: ServiceCaseOutcome | null;
   service_centre: string;
   vendor_id: number | null;
-  /** The serial the customer/operator had been given. */
+  /** The serial the customer had been given. */
   issued_serial: string | null;
   /** The serial noted at the latest turn — what the next turn is checked against. */
   current_serial: string | null;
@@ -72,13 +71,12 @@ export interface ServiceCaseDetail extends ServiceCase {
 
 /** Who has a unit now, as the server works it out. */
 export interface UnitHolder {
-  party_type: "customer" | "operator";
+  party_type: "customer";
   customer_id: number | null;
-  operator_id: number | null;
   party_name: string | null;
   sale_id: number | null;
   sale_code: string | null;
-  via: "sale" | "box_adjustment" | "service_replacement";
+  via: "sale" | "service_replacement";
 }
 
 /** A unit out with somebody, as offered on the return form. */
@@ -107,11 +105,11 @@ export interface OldStockUnit {
   mac_address: string;
   inventory_class: string;
   returned_on: string | null;
-  returned_by_type: "customer" | "operator" | null;
+  returned_by_type: "customer" | null;
   returned_by_id: number | null;
   returned_by: string | null;
   returned_by_code: string | null;
-  source: "box_adjustment" | "service" | "other";
+  source: "service" | "other";
   reference: string | null;
   case_id: number | null;
   notes: string | null;

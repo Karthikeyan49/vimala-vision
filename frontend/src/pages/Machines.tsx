@@ -135,7 +135,7 @@ type InventoryStatusOption = {
 /**
  * The two inventory pages deliberately use different business words for the
  * same stored `issued` state. An asset is issued to a technician; a stock unit
- * is sold to an operator or customer. Keeping the mapping in the UI avoids a
+ * is sold to a customer. Keeping the mapping in the UI avoids a
  * database-wide status rename that would also affect movements and sales.
  */
 export const ASSET_STATUS_OPTIONS: readonly InventoryStatusOption[] = [
@@ -750,7 +750,7 @@ export function MachineForm({ open, onOpenChange, item, onSuccess, defaultClass 
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Buying and selling</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  What the supplier charged, and what the operator is billed. The selling price and tax are what a sales order reads; the buyer and sale number are recorded by Sales.
+                  What the supplier charged, and what the customer is billed. The selling price and tax are what a sales order reads; the buyer and sale number are recorded by Sales.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -78,7 +78,7 @@ export default function ProductDetail() {
   // A serialised item's units live in `machines`, so its shelf/sold counts come
   // from the server's machine-derived figures — not `stock_qty` (always 0 for
   // it) and not the bulk-issue rows (which it never uses). A Box/ONT only leaves
-  // the shelf by being SOLD to an operator or customer, never issued to a
+  // the shelf by being SOLD to a customer, never issued to a
   // technician, so its "out" figure is what is sold. A plain-stock item keeps
   // the shelf figure and the issue-ledger tallies (out with staff, consumed).
   const ser       = !!product.is_serialised;
@@ -137,7 +137,7 @@ export default function ProductDetail() {
         <StatCard surface="tint" accent="violet"
           title={ser ? "Sold" : "Out with technicians"}
           value={`${out.toLocaleString("en-IN")} ${unit}`.trim()}
-          subtitle={ser ? "gone to operators & customers" : "issued and not accounted for"}
+          subtitle={ser ? "gone to customers" : "issued and not accounted for"}
           icon={PackageOpen}
           subtitleColor={out > 0 ? "primary" : "muted"}
         />
@@ -227,7 +227,7 @@ export default function ProductDetail() {
                 <dd className="text-card-foreground">{inStock} {unit}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">{ser ? "Sold to operators / customers" : "With technicians"}</dt>
+                <dt className="text-muted-foreground">{ser ? "Sold to customers" : "With technicians"}</dt>
                 <dd className="text-card-foreground">{out} {unit}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 border-t pt-3">
@@ -237,7 +237,7 @@ export default function ProductDetail() {
             </dl>
             <p className="text-xs text-muted-foreground mt-4 pt-4 border-t">
               {ser
-                ? "A serialised item leaves the shelf only by being sold — each unit goes to an operator or a customer, so what is sold is counted apart from what is still on hand."
+                ? "A serialised item leaves the shelf only by being sold — each unit goes to a customer, so what is sold is counted apart from what is still on hand."
                 : "Consumed material is installed at a customer and will not come back — it settles an issue without being chased, which is why it is counted apart from what is outstanding."}
             </p>
           </SectionCard>

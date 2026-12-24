@@ -6,11 +6,11 @@
  * the shared navigation, tables, or other forms.
  */
 
-.operator-form-page-surface > :first-child {
+.customer-form-page-surface > :first-child {
   padding: 0;
 }
 
-.operator-form-page-icon {
+.customer-form-page-icon {
   display: inline-flex;
   height: 3.25rem;
   width: 3.25rem;
@@ -22,21 +22,21 @@
   color: hsl(var(--primary));
 }
 
-.operator-form-layout {
+.customer-form-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem);
   align-items: start;
   gap: 1rem;
 }
 
-.operator-form-main {
+.customer-form-main {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 1rem;
 }
 
-.operator-form-section {
+.customer-form-section {
   border: 1px solid hsl(var(--border));
   border-radius: 0.875rem;
   background: hsl(var(--card));
@@ -44,16 +44,16 @@
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.025);
 }
 
-.operator-form-section-heading,
-.operator-form-aside-heading {
+.customer-form-section-heading,
+.customer-form-aside-heading {
   display: flex;
   min-width: 0;
   align-items: flex-start;
   gap: 0.75rem;
 }
 
-.operator-form-section-heading h2,
-.operator-form-aside-heading h2 {
+.customer-form-section-heading h2,
+.customer-form-aside-heading h2 {
   margin: 0;
   color: hsl(var(--foreground));
   font-size: 1rem;
@@ -61,16 +61,16 @@
   line-height: 1.25rem;
 }
 
-.operator-form-section-heading p,
-.operator-form-aside-heading p {
+.customer-form-section-heading p,
+.customer-form-aside-heading p {
   margin: 0.18rem 0 0;
   color: hsl(var(--muted-foreground));
   font-size: 0.8125rem;
   line-height: 1.2rem;
 }
 
-.operator-form-section-icon,
-.operator-form-aside-icon {
+.customer-form-section-icon,
+.customer-form-aside-icon {
   display: inline-flex;
   height: 2.5rem;
   width: 2.5rem;
@@ -82,39 +82,39 @@
   color: hsl(var(--primary));
 }
 
-.operator-form-section-icon--violet,
-.operator-form-aside-icon--violet {
+.customer-form-section-icon--violet,
+.customer-form-aside-icon--violet {
   background: rgb(124 58 237 / 0.09);
   color: rgb(109 40 217);
 }
 
-.operator-form-section-icon--purple {
+.customer-form-section-icon--purple {
   background: rgb(99 102 241 / 0.09);
   color: rgb(79 70 229);
 }
 
-.operator-form-section-icon--indigo {
+.customer-form-section-icon--indigo {
   background: rgb(59 130 246 / 0.09);
   color: rgb(37 99 235);
 }
 
-.operator-form-section-icon--cyan {
+.customer-form-section-icon--cyan {
   background: rgb(6 182 212 / 0.1);
-  color: rgb(8 145 178);
+  color: hsl(var(--primary));
 }
 
-.operator-form-section-icon--green,
-.operator-form-aside-icon--green {
+.customer-form-section-icon--green,
+.customer-form-aside-icon--green {
   background: rgb(16 185 129 / 0.1);
   color: rgb(5 150 105);
 }
 
-.operator-form-input-icon {
+.customer-form-input-icon {
   position: relative;
   min-width: 0;
 }
 
-.operator-form-input-icon > svg {
+.customer-form-input-icon > svg {
   pointer-events: none;
   position: absolute;
   z-index: 1;
@@ -123,32 +123,32 @@
   color: hsl(var(--muted-foreground));
 }
 
-.operator-form-input-icon > div > input,
-.operator-form-input-icon > input,
-.operator-form-control {
+.customer-form-input-icon > div > input,
+.customer-form-input-icon > input,
+.customer-form-control {
   min-height: 2.5rem;
   border-color: hsl(var(--border));
   background: hsl(var(--background));
 }
 
-.operator-form-input-icon > div > input,
-.operator-form-input-icon > input {
+.customer-form-input-icon > div > input,
+.customer-form-input-icon > input {
   padding-left: 2.45rem;
 }
 
-.operator-form-control:focus-visible,
-.operator-form-select:focus-visible {
+.customer-form-control:focus-visible,
+.customer-form-select:focus-visible {
   border-color: hsl(var(--primary) / 0.55);
   box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
 }
 
-.operator-form-select {
+.customer-form-select {
   min-height: 2.5rem;
   border-color: hsl(var(--border));
   background: hsl(var(--background));
 }
 
-.operator-form-aside {
+.customer-form-aside {
   /*
    * Not sticky.
    *
@@ -164,7 +164,7 @@
   gap: 1rem;
 }
 
-.operator-form-aside-card {
+.customer-form-aside-card {
   border: 1px solid hsl(var(--border));
   border-radius: 0.875rem;
   background: hsl(var(--card));
@@ -173,7 +173,7 @@
 }
 
 
-.operator-form-aside-heading h2 span {
+.customer-form-aside-heading h2 span {
   color: hsl(var(--muted-foreground));
   font-size: 0.75rem;
   font-weight: 500;
@@ -184,17 +184,17 @@
 
 /* The document component is intentionally reused. These rules only tighten
    its create/edit slot rows when they appear in this narrow sidebar. */
-.operator-form-aside-card .space-y-3 > .flex {
+.customer-form-aside-card .space-y-3 > .flex {
   gap: 0.5rem;
   border-radius: 0.625rem;
   padding: 0.625rem;
 }
 
-.operator-form-aside-card .space-y-3 > .flex .text-sm {
+.customer-form-aside-card .space-y-3 > .flex .text-sm {
   font-size: 0.8125rem;
 }
 
-.operator-form-aside-card .space-y-3 > .flex .text-xs {
+.customer-form-aside-card .space-y-3 > .flex .text-xs {
   font-size: 0.6875rem;
 }
 
@@ -205,7 +205,7 @@
    The rule used to sit here to fence the buttons off from the last field, but
    the gap already does that, and a full-width line one row above the primary
    action reads as the end of the PAGE rather than the end of the form. */
-.operator-form-actions {
+.customer-form-actions {
   grid-column: 1 / -1;
   display: flex;
   justify-content: flex-start;
@@ -214,43 +214,43 @@
   padding: 0.9rem 0.15rem calc(0.9rem + env(safe-area-inset-bottom));
 }
 
-.operator-form-actions button {
+.customer-form-actions button {
   min-height: 2.625rem;
 }
 
 @media (max-width: 72rem) {
-  .operator-form-layout {
+  .customer-form-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .operator-form-aside {
+  .customer-form-aside {
     /* `position: static` was here to undo the sticky above. The base rule no
        longer sets it, so there is nothing left to undo. */
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .operator-form-aside-card:first-child {
+  .customer-form-aside-card:first-child {
     grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 42rem) {
-  .operator-form-section,
-  .operator-form-aside-card {
+  .customer-form-section,
+  .customer-form-aside-card {
     border-radius: 0.75rem;
     padding: 0.875rem;
   }
 
-  .operator-form-aside {
+  .customer-form-aside {
     display: flex;
   }
 
-  .operator-form-actions {
+  .customer-form-actions {
     justify-content: stretch;
   }
 
-  .operator-form-actions button {
+  .customer-form-actions button {
     flex: 1;
   }
 }

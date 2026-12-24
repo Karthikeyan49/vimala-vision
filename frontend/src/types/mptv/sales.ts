@@ -1,6 +1,6 @@
 import type { MachineStatus } from "./common";
 
-// ── Sales, and what an operator owes (migrations 147 and 148) ────────────────
+// ── Sales, and what a customer owes (migrations 147 and 148) ────────────────
 
 export type SalePaymentMode = "cash" | "credit";
 /**
@@ -8,7 +8,6 @@ export type SalePaymentMode = "cash" | "credit";
  * closed, with `void` off to the side. Older rows are `confirmed` or `void`.
  */
 export type SaleStatus      = "draft" | "confirmed" | "invoiced" | "closed" | "void";
-export type ReplacementMode = "swap" | "cash";
 
 /**
  * Ledger entry kinds. `sale` and `cash_in_lieu` are written by whatever
@@ -46,35 +45,17 @@ export interface Sale {
   sale_code: string;
   /** Permanent internal bill reference, allocated with the order. */
   bill_number: string;
-  /** Null on a customer sale. Exactly one of operator_id / customer_id is set. */
-  operator_id: number | null;
-  operator_name: string | null;
-  operator_code: string | null;
-  /** Detail read only — the invoice cannot be addressed without them. */
-  operator_phone?: string | null;
-  operator_address?: string | null;
-  operator_gstin?: string;
-  /** The customer as a party (migration 174). Null on an operator sale. */
   customer_id?: number | null;
   customer_name?: string | null;
   customer_code?: string | null;
-  /** Resolves to whichever party the sale is to — what the badge, header and
-   *  invoice read without knowing which kind it is. */
-  party_type?: "operator" | "customer";
+  /** The buyer, as the badge, header and invoice read it. */
+  party_type?: "customer";
   party_name?: string | null;
   party_code?: string | null;
-  /** TCCL ID of an operator sale (detail read only); a customer sale has none. */
-  party_tccl?: string | null;
-  operator_tccl?: string | null;
   party_phone?: string | null;
   party_address?: string | null;
   /** Empty for a customer — customers carry no GSTIN. */
   party_gstin?: string;
-  /** The buyer's area and hub, on the list read. Null on a customer sale —
-   *  a customer belongs to no hub, which is not the same as a blank area. */
-  operator_area?: string | null;
-  hub_name?: string | null;
-  hub_district?: string | null;
   sold_on: string;
   payment_mode: SalePaymentMode;
   status: SaleStatus;
@@ -135,12 +116,8 @@ export interface SalePaymentInput {
 }
 
 export interface SalePayload {
-  /** Which kind of party. Defaults to "operator" when omitted. */
-  party_type?: "operator" | "customer";
-  /** Set for an operator sale. */
-  operator_id?: number;
-  /** Set for a customer sale (migration 174). */
-  customer_id?: number;
+  party_type: "customer";
+  customer_id: number;
   sold_on: string;
   payment_mode: SalePaymentMode;
   discount_amount?: number;
@@ -169,14 +146,15 @@ export interface SalePayload {
   payments?: SalePaymentInput[];
 }
 
-/** One operator's outstanding balance, on the dues list. */
-export interface OperatorDueRow {
+/** One customer's outstanding balance, on the dues list. */
+export interface CustomerDueRow {
   id: number;
   name: string;
+  /** The customer code, under the server's old key name. */
   operator_code: string;
   phone: string;
   area: string;
-  /** Positive: they owe MP TV. Negative: MP TV owes them. Never take ABS(). */
+  /** Positive: they owe us. Negative: we owe them. Never take ABS(). */
   balance: number;
   last_entry: string | null;
   entry_count: number;
@@ -186,71 +164,28 @@ export interface LedgerEntry {
   id: number;
   entry_date: string;
   kind: LedgerKind;
-  /** Signed. Positive increases what the operator owes. */
+  /** Signed. Positive increases what the customer owes. */
   amount: number;
   /** The running total after this line, oldest first. */
   balance_after: number;
   reference: string;
   sale_id: number | null;
   sale_code: string | null;
-  replacement_id: number | null;
   notes: string | null;
   created_at: string;
 }
 
-export interface OperatorLedger {
-  /** `code` is the TCCL ID (the quoted number); `operator_code` is the internal OPR-xxxx. */
+export interface CustomerLedger {
+  /** The customer, under the server's old key name. */
   operator: { id: number; name: string; code?: string; operator_code: string; phone: string; area: string };
-  /**
-   * Which side of the book this is. MP TV sells to operators and to direct
-   * customers, and both run a balance in the one ledger — `operator` is still
-   * the key holding the party either way, so the page renders one shape.
-   */
-  party?: LedgerParty;
   balance: number;
   entries: LedgerEntry[];
 }
-
-export type LedgerParty = "operator" | "customer";
 
 export interface LedgerEntryPayload {
   kind: "settlement" | "adjustment";
   amount: number;
   entry_date?: string;
   reference?: string;
-  notes?: string;
-}
-
-export interface BoxReplacement {
-  id: number;
-  operator_id: number;
-  operator_name: string | null;
-  operator_code: string | null;
-  /** Null when the old box was never one of ours — `old_serial` carries it. */
-  old_unit_id: number | null;
-  old_serial: string;
-  old_code: string | null;
-  new_unit_id: number | null;
-  new_code: string | null;
-  new_serial: string | null;
-  mode: ReplacementMode;
-  cash_amount: number;
-  /** 'in' = operator paid us on a swap; 'out' = we paid them instead of a box. */
-  cash_direction: "in" | "out" | null;
-  replaced_on: string;
-  notes: string | null;
-  created_at: string;
-}
-
-export interface BoxReplacementPayload {
-  operator_id: number;
-  mode: ReplacementMode;
-  old_unit_id?: number | null;
-  old_serial?: string;
-  /** What a typed box is, so its Old stock unit is named (migration 204). */
-  old_product_id?: number | null;
-  new_unit_id?: number | null;
-  cash_amount?: number;
-  replaced_on: string;
   notes?: string;
 }

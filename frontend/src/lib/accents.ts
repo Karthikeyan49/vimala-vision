@@ -108,8 +108,6 @@ export const SUBJECT: Record<string, Accent> = {
   tickets: "sky",
   /** Coverage areas (§9). */
   hubs: "teal",
-  /** Operators and customers alike — both are people. */
-  operators: "violet",
   /** Field staff. */
   technicians: "emerald",
 };
@@ -120,7 +118,7 @@ export const SUBJECT: Record<string, Accent> = {
  */
 export const MODULE: Record<string, Accent> = {
   Overview: "sky",
-  /** Operators and Customers — the two masters (req.md §1). */
+  /** Customers — the master list (req.md §1). */
   CRM: "violet",
   /** Tickets and Hubs — the fault-handling spine (§2, §9). */
   Operations: "sky",

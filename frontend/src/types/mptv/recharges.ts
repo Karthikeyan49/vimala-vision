@@ -4,7 +4,7 @@ import type { RechargeMethod, RechargeStatus } from "./common";
 
 /**
  * A recharge is always a customer's. Migration 128 dropped `payer_type` and
- * `operator_id` — MP TV bills customers only, operators are never billed.
+ * `operator_id` — we bill customers only.
  */
 /** Migration 201 — one movement in the company wallet ledger. */
 export interface WalletTransaction {

@@ -13,10 +13,10 @@
 @media (min-width: 1024px) {
   /* The two stacks must flow independently. A normal grid makes every next
      left-side card wait for the full height of the right stack, creating the
-     unwanted empty space between “Where it is” and Operators. */
+     unwanted empty space under “Where it is”. */
   .hub-detail-layout { display: block; }
   .hub-detail-layout::after { content: ""; display: block; clear: both; }
-  .hub-details-panel, .hub-location-panel, .hub-operators-panel { float: left; width: calc(66.666% - .5rem); margin-bottom: 1rem; }
+  .hub-details-panel, .hub-location-panel { float: left; width: calc(66.666% - .5rem); margin-bottom: 1rem; }
   .hub-premises-panel, .hub-assets-tech { float: right; width: calc(33.334% - .5rem); margin-bottom: 1rem; }
   .hub-notes-panel { clear: both; }
 }
@@ -30,8 +30,4 @@
 .hub-detail-page [data-field] dd { font-size: .78rem; font-weight: 500; }
 .hub-assets-tech [data-panel-body] { padding: .75rem; }
 .hub-assets-tech button.rounded-lg, .hub-assets-tech .rounded-lg { border-radius: .55rem; padding: .65rem .75rem; }
-.hub-operators-panel [data-panel-body] { padding: 0; }
-.hub-operators-panel table { font-size: var(--list-cell); }
-.hub-operators-panel th { color: hsl(var(--muted-foreground)); font-size: var(--list-head); font-weight: var(--list-head-weight); letter-spacing: var(--list-head-tracking); text-transform: uppercase; }
-.hub-operators-panel th, .hub-operators-panel td { padding: 0.7rem 1rem; }
 .hub-notes-panel [data-panel-body] { min-height: 3.5rem; }

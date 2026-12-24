@@ -169,7 +169,7 @@ export default function TicketWorkspace() {
       >
         <SearchInput
           containerClassName="mb-4 w-full"
-          placeholder="Search ticket, customer, technician, hub…"
+          placeholder="Search ticket, customer, technician, area…"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />

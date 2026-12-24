@@ -28,9 +28,6 @@ const Contact      = lazy(() => import("./pages/Contact"));
 const MyProfile    = lazy(() => import("./pages/MyProfile"));
 
 // CRM — req.md §1
-const Operators      = lazy(() => import("./pages/Operators"));
-const OperatorDetail = lazy(() => import("./pages/OperatorDetail"));
-const OperatorForm   = lazy(() => import("./pages/OperatorForm"));
 const Customers      = lazy(() => import("./pages/Customers"));
 const CustomerForm   = lazy(() => import("./pages/CustomerForm"));
 const CustomerDetail = lazy(() => import("./pages/CustomerDetail"));
@@ -38,9 +35,6 @@ const CustomerDetail = lazy(() => import("./pages/CustomerDetail"));
 // Operations — req.md §2, §9
 const Tickets      = lazy(() => import("./pages/Tickets"));
 const TicketDetail = lazy(() => import("./pages/TicketDetail"));
-const TrunkLinks = lazy(() => import("./pages/TrunkLinks"));
-const TrunkLinkForm = lazy(() => import("./pages/TrunkLinkForm"));
-const TrunkLinkDetail = lazy(() => import("./pages/TrunkLinkDetail"));
 const InventoryItemsPage = lazy(() => import("./pages/InventoryItemsPage"));
 const InventoryItemForm = lazy(() => import("./pages/InventoryItemForm"));
 const MachineFormPage = lazy(() => import("./pages/MachineFormPage"));
@@ -52,9 +46,8 @@ const InventoryAssets = lazy(() => import("./pages/InventoryAssets"));
 const SalesPage      = lazy(() => import("./pages/Sales"));
 const SalesOrderDetail = lazy(() => import("./pages/SalesOrderDetail"));
 const SalesOrderForm = lazy(() => import("./pages/SalesOrderForm"));
-const OperatorDues   = lazy(() => import("./pages/OperatorDues"));
-const OperatorDuesDetail = lazy(() => import("./pages/OperatorDuesDetail"));
-const BoxReplacements = lazy(() => import("./pages/BoxReplacements"));
+const CustomerDues   = lazy(() => import("./pages/CustomerDues"));
+const CustomerDuesDetail = lazy(() => import("./pages/CustomerDuesDetail"));
 const LeaveRegister  = lazy(() => import("./pages/LeaveRegister"));
 const TicketWorkspace = lazy(() => import("./pages/TicketWorkspace"));
 const TicketFormPage = lazy(() => import("./pages/TicketForm"));
@@ -85,14 +78,6 @@ const Recharges = lazy(() => import("./pages/Recharges"));
 const RechargeFormPage = lazy(() => import("./pages/Recharges").then((m) => ({ default: m.RechargeFormPage })));
 const Wallet = lazy(() => import("./pages/Wallet"));
 const RechargeDetail = lazy(() => import("./pages/RechargeDetail"));
-
-// v2 — §3.5 vehicles, §7.3 stock issues, §9.5 patrol days
-const Vehicles    = lazy(() => import("./pages/Vehicles"));
-const VehicleForm = lazy(() => import("./pages/VehicleForm"));
-const VehicleDetail = lazy(() => import("./pages/VehicleDetail"));
-const Patrols     = lazy(() => import("./pages/Patrols"));
-const PatrolDetail = lazy(() => import("./pages/PatrolDetail"));
-const PatrolForm  = lazy(() => import("./pages/PatrolForm"));
 
 // Field Team — req.md §3
 const Employees  = lazy(() => import("./pages/Employees"));
@@ -237,10 +222,6 @@ function ProtectedRoutes() {
         <Routes>
           <Route path="/"                     element={<Dashboard />} />
           {/* CRM — §1 */}
-          <Route path="/operators"            element={<Operators />} />
-          <Route path="/operators/new"        element={<OperatorForm />} />
-          <Route path="/operators/:id/edit"   element={<OperatorForm />} />
-          <Route path="/operators/:id"        element={<OperatorDetail />} />
           <Route path="/customers"            element={<Customers />} />
           {/* /new before /:id — otherwise "new" is captured as an id. */}
           <Route path="/customers/new"        element={<CustomerForm />} />
@@ -291,12 +272,6 @@ function ProtectedRoutes() {
           <Route path="/inventory/purchases/:id/edit"    element={<PurchaseRequestForm />} />
           <Route path="/inventory/purchases/:id"         element={<PurchaseRequestDetail />} />
           {/* The catalogue every purchase line names — see InventoryItemsPage. */}
-          {/* CRM — the named fibre runs faults are raised against. */}
-          <Route path="/trunk-links"          element={<TrunkLinks />} />
-          {/* /new above /:id — "new" would otherwise be read as an id. */}
-          <Route path="/trunk-links/new"      element={<TrunkLinkForm />} />
-          <Route path="/trunk-links/:id/edit" element={<TrunkLinkForm />} />
-          <Route path="/trunk-links/:id"      element={<TrunkLinkDetail />} />
           <Route path="/inventory/items"      element={<InventoryItemsPage />} />
           {/* Adding and editing an item are both a page, not a popup over the
               list — see InventoryItemForm. The edit path carries the kind
@@ -315,10 +290,9 @@ function ProtectedRoutes() {
           <Route path="/sales"                element={<SalesPage />} />
           <Route path="/sales/new"            element={<SalesOrderForm />} />
           <Route path="/sales/:id/edit"       element={<SalesOrderForm />} />
-          <Route path="/sales/dues"           element={<OperatorDues />} />
-          <Route path="/sales/dues/:id"       element={<OperatorDuesDetail />} />
+          <Route path="/sales/dues"           element={<CustomerDues />} />
+          <Route path="/sales/dues/:id"       element={<CustomerDuesDetail />} />
           <Route path="/sales/:id"            element={<SalesOrderDetail />} />
-          <Route path="/sales/replacements"   element={<BoxReplacements />} />
           <Route path="/purchase-requests"    element={<PurchaseRequests />} />
           {/* Migration 156 — who MP TV buys from. Both create and edit are
           the same dialog: a vendor is small, and the purchase form opens
@@ -345,18 +319,6 @@ function ProtectedRoutes() {
           <Route path="/recharges/:id/edit"   element={<RechargeFormPage />} />
           <Route path="/recharges/:id"        element={<RechargeDetail />} />
           <Route path="/wallet"               element={<Wallet />} />
-          {/* v2 */}
-          <Route path="/vehicles"             element={<Vehicles />} />
-          {/* /new above /:id — "new" would otherwise be read as an id. */}
-          <Route path="/vehicles/new"         element={<VehicleForm />} />
-          <Route path="/vehicles/:id/edit"    element={<VehicleForm />} />
-          <Route path="/vehicles/:id"         element={<VehicleDetail />} />
-          <Route path="/patrols"              element={<Patrols />} />
-          {/* Planning a round and changing one are the same form, and both
-              choose which hubs are on it — hence a route, not a popup. */}
-          <Route path="/patrols/new"          element={<PatrolForm />} />
-          <Route path="/patrols/:id/edit"     element={<PatrolForm />} />
-          <Route path="/patrols/:id"          element={<PatrolDetail />} />
           {/* Field Team — §3 */}
           <Route path="/employees"            element={<Employees />} />
           <Route path="/employees/new"        element={<EmployeeFormPage />} />
@@ -372,10 +334,6 @@ function ProtectedRoutes() {
           <Route path="/attendance"           element={<Navigate to="/tickets" replace />} />
           {/* Intelligence — §10 */}
           <Route path="/reports"              element={<Reports />} />
-          {/* The operator portal was removed — operators no longer sign in at
-              all. Old bookmarks land on the dashboard rather than a 404, which
-              is the honest answer: the pages are gone, not misplaced. */}
-          <Route path="/operator/*"           element={<Navigate to="/" replace />} />
           {/* /tech/* is handled by TechRoutes for a technician, and there is
               nothing for anybody else to land on. */}
           <Route path="/tech/*"               element={<Navigate to="/" replace />} />

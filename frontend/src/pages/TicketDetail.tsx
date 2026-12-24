@@ -269,7 +269,7 @@ export default function TicketDetail() {
   /*
    * Deletable only until somebody has taken the job on.
    *
-   * A ticket raised against the wrong operator, or twice, should stop existing
+   * A ticket raised against the wrong customer, or twice, should stop existing
    * — a queue full of cancelled rows is a queue nobody reads. Once a technician
    * accepts, there is agreed work behind it and the way out is resolve or
    * close, which keep the history. The server enforces the same rule; this
@@ -298,13 +298,13 @@ export default function TicketDetail() {
    *
    * This used to fall back to the customer's address and then the hub when the
    * visit carried no `location_name` — so a photo taken anywhere at all was
-   * captioned with the OPERATOR's address, stated as fact. That is worse than
+   * captioned with somebody else's address, stated as fact. That is worse than
    * saying nothing: the caption is the only thing anyone checks the photo
    * against.
    *
    * The visit row carries the position it was checked in at, so the coordinates
    * answer the question honestly. A name is used when one was recorded; failing
-   * that the coordinates themselves; and failing both, nothing. The operator's
+   * that the coordinates themselves; and failing both, nothing. The customer's
    * address is never an answer to "where was this taken".
    */
   const visitCoords = coords(latestVisit?.check_in_lat, latestVisit?.check_in_lng);
@@ -606,21 +606,16 @@ export default function TicketDetail() {
           <SectionCard title="Ticket details">
             <DetailFieldGrid cols={2}>
               <InlineField
-                label={ticket.subject_type === "operator" ? "Operator" : "Customer"}
+                label="Customer"
                 display={`${dash(ticket.subject_name ?? ticket.customer_name)} · ${dash(ticket.subject_code ?? ticket.customer_code)}`}
               />
               <InlineField label="Phone" value={ticket.subject_phone ?? ticket.customer_phone} />
-              <InlineField label="Hub" value={ticket.hub_name} />
+              <InlineField label="Area" value={ticket.hub_name} />
               {ticket.resolution_type === "in_person" && (
                 <InlineField
                   label={(ticket.team_size ?? 1) > 1 ? "Technicians" : "Technician"}
                   display={teamLabel}
                 />
-              )}
-              {/* The named run, when the fault was raised against one. Shown above
-                  the raw hub pair because that is what the desk chose. */}
-              {ticket.trunk_link_name && (
-                <InlineField label="Trunk link" display={ticket.trunk_link_name} />
               )}
               {ticket.from_hub_name && (
                 <InlineField label="Line" display={`${ticket.from_hub_name} → ${dash(ticket.to_hub_name)}`} />

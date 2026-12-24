@@ -188,7 +188,7 @@ export default function Recharges() {
     { key: "code", label: "Code", value: (row) => row.code },
     { key: "name", label: "Customer", value: (row) => row.name },
     { key: "phone", label: "Phone", value: (row) => row.phone },
-    { key: "area", label: "Area", value: (row) => row.area },
+    { key: "area", label: "Locality", value: (row) => row.area },
     { key: "period", label: "Month", value: () => formatPeriod(period) },
     { key: "due", label: "Due date", value: (row) => row.period_due },
     { key: "monthly", label: "Monthly amount", value: (row) => row.monthly ?? "" },
@@ -198,7 +198,7 @@ export default function Recharges() {
     { key: "paid", label: "Paid on", value: (row) => row.paid_on },
     { key: "method", label: "Method", value: (row) => row.method },
     { key: "state", label: "Status", value: (row) => STATE_LABEL[row.state] },
-    { key: "hub", label: "Hub", value: (row) => row.hub_name ?? "", offByDefault: true },
+    { key: "hub", label: "Area", value: (row) => row.hub_name ?? "", offByDefault: true },
     { key: "customer_type", label: "Type", value: (row) => row.customer_type ?? "", offByDefault: true },
     { key: "cycle_from", label: "Cycle from", value: (row) => row.period_start ?? "", offByDefault: true },
     { key: "last_paid", label: "Last paid month", value: (row) => row.last_paid_period ?? "", offByDefault: true },
@@ -210,7 +210,7 @@ export default function Recharges() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Recharge</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Who has recharged, who is pending, and what is outstanding. MP TV collects from Direct Customers only.
+            Who has recharged, who is pending, and what is outstanding. Collected from customers only.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -311,7 +311,7 @@ export default function Recharges() {
         onOpenChange={setExportOpen}
         reportKey="list-recharges"
         title="Recharge collection"
-        filename={`mptv-recharge-${period}`}
+        filename={`recharge-${period}`}
         columns={exportColumns}
         rows={rows}
         totalRows={rows.length}
@@ -488,7 +488,7 @@ function CollectionList({
           <thead>
             <tr className="border-b bg-muted/50">
               <SortableHeader label="Customer" sortKey="name"    activeSort={sorting.sort} dir={sorting.dir} onSort={sorting.toggleSort} />
-              <SortableHeader label="Area"     sortKey="area"    activeSort={sorting.sort} dir={sorting.dir} onSort={sorting.toggleSort} />
+              <SortableHeader label="Locality" sortKey="area"    activeSort={sorting.sort} dir={sorting.dir} onSort={sorting.toggleSort} />
               <SortableHeader label="Due"      sortKey="due"     activeSort={sorting.sort} dir={sorting.dir} onSort={sorting.toggleSort} />
               <SortableHeader label="Monthly"  sortKey="monthly" activeSort={sorting.sort} dir={sorting.dir} onSort={sorting.toggleSort} align="right" />
               <SortableHeader label="Behind"   sortKey="behind"  activeSort={sorting.sort} dir={sorting.dir} onSort={sorting.toggleSort} />

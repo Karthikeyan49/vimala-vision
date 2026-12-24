@@ -32,7 +32,7 @@ export default function TechMe() {
       <TechHeading
         title={userName || "Me"}
         subtitle={hubNames.length > 1
-          ? `${hubNames.length} hubs · Field Technician`
+          ? `${hubNames.length} areas · Field Technician`
           : hubNames[0] ? `${hubNames[0]} · Field Technician` : "Field Technician"}
       />
 
@@ -46,7 +46,7 @@ export default function TechMe() {
         */}
       {hubNames.length > 0 && (
         <TechCard
-          title={hubNames.length === 1 ? "My hub" : `My hubs · ${hubNames.length}`}
+          title={hubNames.length === 1 ? "My area" : `My areas · ${hubNames.length}`}
           hint={hubNames.length === 1
             ? "Where you are posted"
             : "Jobs from any of these reach you"}

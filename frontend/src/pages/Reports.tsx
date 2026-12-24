@@ -94,26 +94,21 @@ const CATEGORY_ICONS: Record<string, typeof BarChart3> = {
  */
 const MODULE_REPORT_NAMES: Record<string, string> = {
   // CRM
-  "module-operators": "Operators",
   "module-customers": "Customers",
-  "module-trunk-links": "Trunk Links",
   // Operations
   "module-tickets": "Tickets",
-  "module-hubs": "Hubs",
-  "module-patrols": "Patrol Days",
+  "module-hubs": "Areas",
   // Inventory
   "module-inventory": "Items",
   "module-vendors": "Vendors",
   "module-purchases": "Purchases",
   "module-stock-issues": "Stock Issues",
   "module-assets": "Assets",
-  "module-vehicles": "Vehicles",
   "module-movements": "Movements",
   "module-asset-purchases": "Asset Purchases",
   // Sales & Billing
   "module-sales": "Sales",
-  "module-operator-dues": "Operator Dues",
-  "module-box-adjustments": "Box Adjustments",
+  "module-operator-dues": "Customer Dues",
   "module-recharge": "Recharge",
   // People
   "module-employees": "Employees",
@@ -357,8 +352,8 @@ export default function Reports() {
    * This was `asExportColumns(result.columns)`, which made the Customise dialog
    * unable to do the one thing it exists for. A preset arrives with eight
    * columns; the dialog was then built from those eight, so a column could be
-   * unticked and reordered but never ADDED — the Operators report offered Code,
-   * Operator, Area, Taluk, Hub, Status, STBs and Internet lines, and there was
+   * unticked and reordered but never ADDED — a report offered a handful of
+   * columns and there was
    * no route from there to any of the other forty-eight fields the dataset
    * defines. "Every report can be customised" was true only downwards.
    *
@@ -581,7 +576,7 @@ export default function Reports() {
             closeLabel="Save"
             onColumnsChange={applyColumnChoice}
             title={resultTitle}
-            filename={`mptv-${result.dataset}-${result.window.from ?? "all"}-to-${result.window.to ?? "all"}`}
+            filename={`${result.dataset}-${result.window.from ?? "all"}-to-${result.window.to ?? "all"}`}
             columns={exportColumns}
             rows={result.rows}
             fetchAll={fetchExportRows}

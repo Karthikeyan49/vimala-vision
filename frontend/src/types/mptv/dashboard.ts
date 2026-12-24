@@ -18,8 +18,6 @@ export interface DashboardData {
   } | null;
   stats: {
     direct_customers: number;
-    operator_customers: number;
-    operators: number;
     hubs: number;
     open_tickets: number;
     tickets_today: number;
@@ -32,7 +30,7 @@ export interface DashboardData {
   focus?:
     | { kind: "full" }
     | { kind: "helpdesk"; raised_today: number; awaiting_pickup: number;
-        operators_added: number; customers_added: number; stock_out: number; movements_open: number }
+        customers_added: number; stock_out: number; movements_open: number }
     | { kind: "technical"; awaiting_diagnosis: number; in_progress: number;
         assigned_to_me: number; unassigned: number; visits_today: number; resolved_this_month: number }
     | { kind: "accounts"; asset_spend_month: number; asset_bills_month: number;
@@ -57,7 +55,7 @@ export interface DashboardData {
     id: number; ticket_number: string; title: string; status: TicketStatus;
     priority: TicketPriority; resolution_type: ResolutionType; created_at: string;
     subject_type?: TicketSubject;
-    customer_name: string | null; operator_name?: string | null; employee_name: string | null;
+    customer_name: string | null; employee_name: string | null;
   }>;
   tickets_by_status: Array<{ status: TicketStatus; count: number }>;
 }

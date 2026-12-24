@@ -7,6 +7,6 @@ import { type Params, qs } from "./shared";
 
 export const dashboardApi = {
   stats:   (init?: ApiInit) => apiFetch<ApiEnvelope<DashboardData>>("/admin/mptv/dashboard", init),
-  /** §4.4 — 1..N months, filterable by Direct / Operator. */
+  /** §4.4 — 1..N months, over the chosen months. */
   monthly: (params?: Params) => apiFetch<ApiEnvelope<MonthlyData>>(`/admin/mptv/dashboard/monthly${qs(params)}`),
 };

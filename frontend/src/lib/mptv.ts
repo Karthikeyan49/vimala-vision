@@ -59,7 +59,6 @@ const statusStyles: Record<string, string> = {
 
   // Belongs To (req.md §1.4)
   direct:   "bg-sky-50 text-sky-700 border-sky-200",
-  operator: "bg-teal-50 text-teal-700 border-teal-200",
 
   // Attendance (req.md §3.1)
   present:  "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -76,11 +75,6 @@ const statusStyles: Record<string, string> = {
   // A day marked from outside the office boundary. Not a status of its own —
   // it sits beside one — but it is a pill and so it belongs in this map.
   outside_boundary: "bg-amber-50 text-amber-600 border-amber-200",
-
-  // Patrol findings — what the walk-round concluded about a hub's plant.
-  ok:        "bg-emerald-50 text-emerald-700 border-emerald-200",
-  attention: "bg-amber-50 text-amber-600 border-amber-200",
-  critical:  "bg-red-50 text-red-600 border-red-200",
 
   // How a sale was settled. No direction to signal — cash is not better than
   // UPI — so these are told apart by hue, not by good and bad.
@@ -191,7 +185,7 @@ export function geofenceVerdict(
   staffRole: string | null | undefined,
 ): string | null {
   if (within === null || within === undefined) return null;
-  const noun = staffRole === "field_technician" ? "the hub" : "the allowed area";
+  const noun = staffRole === "field_technician" ? "the area" : "the allowed area";
   return `${within ? "inside" : "outside"} ${noun}`;
 }
 
@@ -248,7 +242,7 @@ export function recentPeriods(count = 12): string[] {
  * "963268619176" → "XXXX XXXX 9176".
  *
  * The last four are enough to confirm you are looking at the right person,
- * which is all a list or an export needs. The full number is on the operator's
+ * which is all a list or an export needs. The full number is on the customer's
  * own detail page, where somebody had to navigate to reach it.
  */
 export function maskAadhaar(value: string | null | undefined): string {

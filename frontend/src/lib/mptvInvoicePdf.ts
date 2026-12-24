@@ -189,7 +189,7 @@ export async function buildSaleInvoicePdf(sale: Sale, options: InvoiceOptions): 
   const lines  = compute(sale, options, company.gstRate);
 
   const sellerState = stateOf(company.gstin) || company.placeOfSupply;
-  const buyerState  = stateOf((sale.party_gstin ?? sale.operator_gstin) ?? "");
+  const buyerState  = stateOf(sale.party_gstin ?? "");
   // No buyer GSTIN means an unregistered local buyer, which is intra-state.
   const interState  = taxed && buyerState !== "" && buyerState !== sellerState;
 
@@ -226,14 +226,14 @@ export async function buildSaleInvoicePdf(sale: Sale, options: InvoiceOptions): 
   doc.setFont("helvetica", "normal");
   y += 12;
   doc.setFontSize(10).setFont("helvetica", "bold");
-  doc.text((sale.party_name ?? sale.operator_name) ?? "—", margin, y);
+  doc.text(sale.party_name ?? "—", margin, y);
   doc.setFont("helvetica", "normal").setFontSize(9);
   y += 12;
   for (const line of [
-    (sale.party_tccl ?? sale.party_code ?? sale.operator_code) ?? "",
-    (sale.party_address ?? sale.operator_address) ?? "",
-    (sale.party_phone ?? sale.operator_phone) ?? "",
-    taxed ? ((sale.party_gstin ?? sale.operator_gstin) ? `GSTIN: ${sale.party_gstin ?? sale.operator_gstin}` : "GSTIN: Unregistered") : "",
+    sale.party_code ?? "",
+    sale.party_address ?? "",
+    sale.party_phone ?? "",
+    taxed ? (sale.party_gstin ? `GSTIN: ${sale.party_gstin}` : "GSTIN: Unregistered") : "",
   ]) {
     if (!line) continue;
     for (const wrapped of doc.splitTextToSize(line, pageWidth / 2)) {

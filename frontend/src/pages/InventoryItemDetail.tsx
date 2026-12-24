@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  Boxes, Building2, Car, HardDrive, PackageCheck, ShoppingCart,
+  Boxes, Building2, HardDrive, PackageCheck, ShoppingCart,
   Wrench, AlertTriangle, Warehouse,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,15 +17,13 @@ import { ScrollableX } from "@/components/ui/scrollable-x";
 import { useCardPagedRows } from "@/hooks/usePagedRows";
 import { machineApi, machineMovementApi } from "@/lib/api/mptv/machines";
 import { productApi } from "@/lib/api/mptv/products";
-import { vehicleApi } from "@/lib/api/mptv/vehicles";
 import { inventoryStatusLabel } from "@/pages/Machines";
-import { dash, formatDate, humanise, statusClass } from "@/lib/mptv";
+import { dash, formatDate, statusClass } from "@/lib/mptv";
 import { cn } from "@/lib/utils";
 import { ROW_OPEN_CLASS, rowOpenProps } from "@/lib/rowNav";
 import { CARD_PAGE_SIZES } from "@/types/mptv/common";
 import type { Machine, MachineMovement } from "@/types/mptv/machines";
 import type { Product } from "@/types/mptv/products";
-import type { Vehicle } from "@/types/mptv/vehicles";
 
 /**
  * One ITEM, and where every unit of it currently is.
@@ -49,36 +47,28 @@ import type { Vehicle } from "@/types/mptv/vehicles";
  * The tiles say HOW MANY are with technicians or in hubs; the cards below say
  * WHICH technicians and WHICH hubs, because "four are out" is the start of the
  * question and "two with Ravi, two at Nagercoil" is the end of it. Assets break
- * down by holder — hubs and technicians — and stock by BUYER, split into
- * operators and direct customers, because those are two different books
- * (mptv_sales names one or the other, never both) and totalling them would
- * hide which.
+ * down by holder — areas and technicians — and stock by BUYER.
  *
  * ## Grouping mirrors the list exactly
  *
- * An "item" is not a table row: assets group by name and vehicles by make and
- * model, exactly as InventoryItemsPage groups them. The rule is repeated here
+ * An "item" is not a table row: assets group by name, exactly as
+ * InventoryItemsPage groups them. The rule is repeated here
  * rather than shared because the two pages must agree, and a helper that lived
  * in one of them would be the first thing a future edit to the other forgot.
  * If the list's grouping changes, this must change with it — the counts on this
  * page are only trustworthy while they add up to the row that led here.
  */
 
-type ItemKind = "asset" | "stock" | "vehicle";
+type ItemKind = "asset" | "stock";
 
 const KIND_META: Record<ItemKind, { label: string; icon: typeof HardDrive; chip: string }> = {
   asset:   { label: "Asset",   icon: HardDrive, chip: "bg-violet-50 text-violet-700 border-violet-200" },
   stock:   { label: "Stock",   icon: Boxes,     chip: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  vehicle: { label: "Vehicle", icon: Car,       chip: "bg-sky-50 text-sky-700 border-sky-200" },
 };
 
 /** The list's own naming rule for an asset group. */
 const assetName = (m: Machine): string =>
   m.name?.trim() || [m.make, m.model].filter(Boolean).join(" ") || m.machine_id;
-
-/** The list's own naming rule for a vehicle group. */
-const vehicleName = (v: Vehicle): string =>
-  [v.make, v.model].filter(Boolean).join(" ") || v.registration || v.vehicle_code;
 
 /**
  * The item's ITM number, falling back to the lowest unit code before migration
@@ -115,12 +105,11 @@ export default function InventoryItemDetail() {
   const { kind, ref } = useParams<{ kind: string; ref: string }>();
   const navigate = useNavigate();
 
-  const itemKind = (["asset", "stock", "vehicle"].includes(kind ?? "") ? kind : "asset") as ItemKind;
+  const itemKind = (["asset", "stock"].includes(kind ?? "") ? kind : "asset") as ItemKind;
   const itemRef  = decodeURIComponent(ref ?? "");
 
   const [loading, setLoading]   = useState(true);
   const [units, setUnits]       = useState<Machine[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [product, setProduct]   = useState<Product | null>(null);
   const [out, setOut]           = useState<MachineMovement[]>([]);
 
@@ -140,9 +129,6 @@ export default function InventoryItemDetail() {
           .catch(() => ({ data: [] as Machine[] }));
         const name = (p.data?.name ?? "").trim().toLowerCase();
         setUnits((u.data ?? []).filter((m) => (m.item_type ?? "").trim().toLowerCase() === name));
-      } else if (itemKind === "vehicle") {
-        const v = await vehicleApi.list({ per_page: "all" });
-        setVehicles((v.data ?? []).filter((row) => vehicleName(row) === itemRef));
       } else {
         const [u, o] = await Promise.all([
           machineApi.list({ inventory_class: "asset", per_page: "all" }),
@@ -189,7 +175,7 @@ export default function InventoryItemDetail() {
       const row  = by.get(key) ?? {
         key,
         href:   u.hub_id > 0 ? `/areas/${u.hub_id}` : "",
-        name:   u.hub_id > 0 ? (u.hub_name ?? `Hub ${u.hub_id}`) : "Not at a hub",
+        name:   u.hub_id > 0 ? (u.hub_name ?? `Area ${u.hub_id}`) : "Not in an area",
         detail: u.hub_id > 0 ? "" : "on the shelf or unplaced",
         count:  0,
       };
@@ -227,52 +213,42 @@ export default function InventoryItemDetail() {
       .sort(byCount);
   }, [live, holder]);
 
-  /**
-   * Stock that has been sold, split by the kind of buyer.
-   *
-   * A sale names an operator OR a customer, never both (migration 174), so the
-   * two lists are disjoint and adding them up gives the number sold.
-   */
+  /** Stock that has been sold, by customer. */
   const buyerRows = useMemo(() => {
-    const build = (party: "operator" | "customer"): Holding[] => {
-      const by = new Map<string, Holding & { last: string }>();
-      for (const u of units) {
-        const sale = u.sold_to;
-        if (!sale || sale.party_type !== party) continue;
-        // Gone, by the same definition the "Sold" tile above uses: issued or
-        // active with the buyer. A unit that came back and is on the shelf
-        // again still HAS a sale on file, and counting it here would make the
-        // two cards add up to more than the tile they sit under.
-        if (u.status !== "issued" && u.status !== "active") continue;
-        const key = `${party}${sale.party_id}`;
-        const row = by.get(key) ?? {
-          key,
-          href:   sale.party_id > 0 ? `/${party === "operator" ? "operators" : "customers"}/${sale.party_id}` : "",
-          name:   sale.party_name || (party === "operator" ? "An operator" : "A customer"),
-          detail: "",
-          count:  0,
-          last:   sale.sold_on ?? "",
-        };
-        row.count += 1;
-        if ((sale.sold_on ?? "") > row.last) row.last = sale.sold_on ?? "";
-        by.set(key, row);
-      }
-      return [...by.values()]
-        .map((r) => ({ ...r, detail: r.last ? `last on ${formatDate(r.last)}` : "" }))
-        .sort(byCount);
-    };
-    return { operators: build("operator"), customers: build("customer") };
+    const by = new Map<string, Holding & { last: string }>();
+    for (const u of units) {
+      const sale = u.sold_to;
+      if (!sale) continue;
+      // Gone, by the same definition the "Sold" tile above uses: issued or
+      // active with the buyer. A unit that came back and is on the shelf
+      // again still HAS a sale on file, and counting it here would make the
+      // card add up to more than the tile it sits under.
+      if (u.status !== "issued" && u.status !== "active") continue;
+      const key = `c${sale.party_id}`;
+      const row = by.get(key) ?? {
+        key,
+        href:   sale.party_id > 0 ? `/customers/${sale.party_id}` : "",
+        name:   sale.party_name || "A customer",
+        detail: "",
+        count:  0,
+        last:   sale.sold_on ?? "",
+      };
+      row.count += 1;
+      if ((sale.sold_on ?? "") > row.last) row.last = sale.sold_on ?? "";
+      by.set(key, row);
+    }
+    return [...by.values()]
+      .map((r) => ({ ...r, detail: r.last ? `last on ${formatDate(r.last)}` : "" }))
+      .sort(byCount);
   }, [units]);
 
   // Every card pages independently — moving through the units must not send
   // the hub breakdown back to its first page. All are already in hand; this
   // only slices what is drawn.
   const unitPaging     = useCardPagedRows(units);
-  const vehiclePaging  = useCardPagedRows(vehicles);
   const hubPaging      = useCardPagedRows(hubRows);
   const techPaging     = useCardPagedRows(techRows);
-  const operatorPaging = useCardPagedRows(buyerRows.operators);
-  const customerPaging = useCardPagedRows(buyerRows.customers);
+  const customerPaging = useCardPagedRows(buyerRows);
 
   const title = itemKind === "stock" ? (product?.name ?? itemRef) : itemRef;
   const meta  = KIND_META[itemKind];
@@ -293,9 +269,6 @@ export default function InventoryItemDetail() {
   const inStock   = live.filter((u) => u.status === "in_stock").length;
   const inHubs    = live.filter((u) => !holder.has(u.id) && u.hub_id > 0).length;
   const overdue   = live.filter((u) => u.maintenance_required && isPastDue(u.next_maintenance_date)).length;
-
-  const liveVehicles = vehicles.filter((v) => v.status !== "retired" && v.status !== "on_order");
-  const vehOverdue   = liveVehicles.filter((v) => isPastDue(v.next_maintenance_date)).length;
 
   const ser        = !!product?.is_serialised;
   const stockLeft  = ser ? (product?.serialised_in_stock ?? 0) : (product?.on_hand ?? product?.stock_qty ?? 0);
@@ -367,7 +340,7 @@ export default function InventoryItemDetail() {
           <span>
             {itemKind === "stock"
               ? (ser ? "Serialised — every unit is tracked by serial" : "Counted stock")
-              : `${units.length || vehicles.length} unit${(units.length || vehicles.length) === 1 ? "" : "s"} on record`}
+              : `${units.length} unit${units.length === 1 ? "" : "s"} on record`}
           </span>
         }
         facts={
@@ -380,9 +353,7 @@ export default function InventoryItemDetail() {
                 label: "Item ID",
                 // The same code the Items list shows, so the row you clicked
                 // and the page you landed on name the item identically.
-                value: itemKind === "vehicle"
-                  ? itemCodes(vehicles.map((v) => v.item_code), vehicles.map((v) => v.vehicle_code))
-                  : itemCodes(units.map((u) => u.item_code), units.map((u) => u.machine_id)),
+                value: itemCodes(units.map((u) => u.item_code), units.map((u) => u.machine_id)),
               }]
         }
       />
@@ -395,8 +366,8 @@ export default function InventoryItemDetail() {
           <StatCard title="With technicians" value={String(withTechs)}
                     subtitle={withTechs ? "issued and not back" : "all returned"}
                     icon={Wrench} subtitleColor={withTechs ? "primary" : "muted"} />
-          <StatCard title="In hubs" value={String(inHubs)}
-                    subtitle="based at a hub" icon={Warehouse} />
+          <StatCard title="In areas" value={String(inHubs)}
+                    subtitle="based in an area" icon={Warehouse} />
           <StatCard title="On the shelf" value={String(inStock)}
                     subtitle="in store, unissued" icon={Boxes} />
         </div>
@@ -421,33 +392,18 @@ export default function InventoryItemDetail() {
         </div>
       )}
 
-      {/* ── Vehicle ────────────────────────────────────────────────────── */}
-      {itemKind === "vehicle" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="On the road" value={String(liveVehicles.length)}
-                    subtitle="active or in service" icon={Car} />
-          <StatCard title="Service overdue" value={String(vehOverdue)}
-                    subtitle={vehOverdue ? "past the due date" : "all up to date"}
-                    icon={AlertTriangle} subtitleColor={vehOverdue ? "primary" : "muted"} />
-          <StatCard title="Retired" value={String(vehicles.filter((v) => v.status === "retired").length)}
-                    subtitle="off the fleet" icon={Warehouse} />
-        </div>
-      )}
-
       {/*
         * Who has them.
         *
-        * Assets are held; stock is bought. Vehicles have neither breakdown —
-        * a van is not issued to a technician and is never sold on, so it stays
-        * one card and one place.
+        * Assets are held; stock is bought.
         */}
       {itemKind === "asset" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {holdingCard({
-            title: "In hubs",
+            title: "In areas",
             subtitle: "Where the units that are not out with anybody are based",
-            who: "Hub",
-            empty: "No unit of this item is based at a hub",
+            who: "Area",
+            empty: "No unit of this item is based in an area",
             paging: hubPaging,
           })}
           {holdingCard({
@@ -461,26 +417,18 @@ export default function InventoryItemDetail() {
       )}
 
       {itemKind === "stock" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-6">
           {holdingCard({
-            title: "With operators",
-            subtitle: "Sold to an operator, by operator",
-            who: "Operator",
-            empty: "No unit of this item has gone to an operator",
-            paging: operatorPaging,
-          })}
-          {holdingCard({
-            title: "Direct customers",
-            subtitle: "Sold straight to a customer, by customer",
+            title: "With customers",
+            subtitle: "Sold to customers, by customer",
             who: "Customer",
-            empty: "No unit of this item has gone straight to a customer",
+            empty: "No unit of this item has gone to a customer",
             paging: customerPaging,
           })}
         </div>
       )}
 
       {/* ── Every unit, and where it is ────────────────────────────────── */}
-      {itemKind !== "vehicle" && (
         <SectionCard
           title="Units"
           subtitle={
@@ -558,56 +506,6 @@ export default function InventoryItemDetail() {
             />
           )}
         </SectionCard>
-      )}
-
-      {itemKind === "vehicle" && (
-        <SectionCard title="Vehicles" subtitle="Every vehicle of this make and model" bodyPadding="">
-          <ScrollableX>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/50">
-                  {["Vehicle", "Registration", "Status", "Hub", "Service due"].map((h) => (
-                    <th key={h} className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground whitespace-nowrap">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {vehicles.length === 0 && (
-                  <EmptyTableRow colSpan={5} message="No vehicles of this item have been received yet." />
-                )}
-                {vehiclePaging.rows.map((v) => (
-                  <tr key={v.id} className={cn(ROW_OPEN_CLASS, "border-b hover:bg-muted/30 transition-colors")}
-                      {...rowOpenProps(() => navigate(`/vehicles/${v.id}`))}>
-                    <td className="py-3 px-4 font-medium text-card-foreground">{v.vehicle_code}</td>
-                    <td className="py-3 px-4 text-muted-foreground">{dash(v.registration)}</td>
-                    <td className="py-3 px-4">
-                      <Badge className={cn("border capitalize", statusClass(v.status))}>{humanise(v.status)}</Badge>
-                    </td>
-                    <td className="py-3 px-4 text-card-foreground">{dash(v.hub_name)}</td>
-                    <td className={cn("py-3 px-4", isPastDue(v.next_maintenance_date) ? "text-destructive" : "text-muted-foreground")}>
-                      {v.next_maintenance_date ? formatDate(v.next_maintenance_date) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollableX>
-          {vehiclePaging.total > CARD_PAGE_SIZES[0] && (
-            <PaginationBar
-              page={vehiclePaging.page}
-              totalPages={vehiclePaging.totalPages}
-              total={vehiclePaging.total}
-              onPage={vehiclePaging.setPage}
-              perPage={vehiclePaging.size}
-              onPerPage={vehiclePaging.setSize}
-              sizes={CARD_PAGE_SIZES}
-              itemLabel="vehicles"
-            />
-          )}
-        </SectionCard>
-      )}
     </RecordDetailPage>
   );
 }

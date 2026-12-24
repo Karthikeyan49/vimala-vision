@@ -38,8 +38,8 @@
   flex: none;
   place-items: center;
   border-radius: 0.95rem;
-  background: linear-gradient(145deg, rgb(224 242 254), rgb(240 249 255));
-  color: rgb(14 165 233);
+  background: linear-gradient(145deg, hsl(var(--primary) / 0.1), hsl(var(--primary) / 0.1));
+  color: hsl(var(--primary));
 }
 .hubs-heading h1 { margin: 0; color: hsl(var(--foreground)); font-size: var(--list-title); font-weight: var(--list-title-weight); line-height: 1.1; }
 .hubs-heading p { margin: 0.32rem 0 0; color: hsl(var(--muted-foreground)); font-size: var(--list-subtitle); }
@@ -70,7 +70,7 @@
   place-items: center;
   border-radius: 0.7rem;
 }
-.hubs-metric-icon--blue { background: rgb(224 242 254); color: rgb(14 165 233); }
+.hubs-metric-icon--blue { background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); }
 .hubs-metric-icon--green { background: rgb(220 252 231); color: rgb(5 150 105); }
 .hubs-metric-icon--violet { background: rgb(237 233 254); color: rgb(79 70 229); }
 .hubs-metric-copy { position: relative; z-index: 1; min-width: 0; }

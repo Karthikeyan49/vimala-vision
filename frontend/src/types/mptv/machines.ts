@@ -102,16 +102,13 @@ export interface Machine {
 
 /**
  * The sale a unit left on, or null while it is still ours.
- *
- * A sale names either an operator or a customer, never both (migration 174),
- * so the buyer arrives as one party rather than two fields to choose between.
  */
 export interface UnitSale {
   sale_id: number;
   sale_code: string;
   sold_on: string | null;
   payment_mode: string;
-  party_type: "customer" | "operator";
+  party_type: "customer";
   party_id: number;
   party_name: string;
 }

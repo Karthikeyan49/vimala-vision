@@ -1,19 +1,16 @@
 import { apiFetch } from "@/lib/api/client";
 import type { ApiEnvelope } from "@/types/mptv/common";
 import type {
-  BoxReplacement,
-  BoxReplacementPayload,
+  CustomerDueRow,
+  CustomerLedger,
   LedgerEntryPayload,
-  LedgerParty,
-  OperatorDueRow,
-  OperatorLedger,
   Sale,
   SalePayload,
   SalePaymentInput,
 } from "@/types/mptv/sales";
 import { type Params, qs } from "./shared";
 
-// ── Sales, and what an operator owes (migrations 147 and 148) ───────────────
+// ── Sales, and what a customer owes (migrations 147 and 148) ────────────────
 
 export const saleApi = {
   list:   (params?: Params) => apiFetch<ApiEnvelope<Sale[]>>(`/admin/mptv-sales${qs(params)}`),
@@ -53,30 +50,21 @@ export const saleApi = {
    *
    * closed -> invoiced -> confirmed -> draft. The last of those puts the units
    * back on the shelf and reverses the amount owed, so Stock, Assets and the
-   * party's dues all need refreshing after it — see the publishDataChange on
+   * customer's dues all need refreshing after it — see the publishDataChange on
    * the caller.
    */
   revert: (id: string | number) =>
     apiFetch<ApiEnvelope<Sale>>(`/admin/mptv-sales/${id}/revert`, { method: "POST" }),
 };
 
-export const operatorDuesApi = {
-  list: (params?: Params) => apiFetch<ApiEnvelope<OperatorDueRow[]>>(`/admin/operator-dues${qs(params)}`),
-  /**
-   * One party's ledger. `party` picks the side — an id means an operator or a
-   * customer depending on it, and getting it wrong reads somebody else's book.
-   */
-  get:  (id: string | number, party: LedgerParty = "operator") =>
-    apiFetch<ApiEnvelope<OperatorLedger>>(`/admin/operator-dues/${id}${qs({ party })}`),
-  /** Only a settlement or an adjustment. Sales and payouts post their own. */
-  addEntry: (id: string | number, body: LedgerEntryPayload, party: LedgerParty = "operator") =>
-    apiFetch<ApiEnvelope<OperatorLedger>>(`/admin/operator-dues/${id}/entries${qs({ party })}`, {
-      method: "POST", body: JSON.stringify(body),
-    }),
-  replacements: (params?: Params) =>
-    apiFetch<ApiEnvelope<BoxReplacement[]>>(`/admin/box-replacements${qs(params)}`),
-  createReplacement: (body: BoxReplacementPayload) =>
-    apiFetch<ApiEnvelope<{ id: number; old_unit_id?: number; old_code?: string }>>("/admin/box-replacements", {
+// The server paths keep their old name; every account on them is a customer's.
+export const customerDuesApi = {
+  list: (params?: Params) => apiFetch<ApiEnvelope<CustomerDueRow[]>>(`/admin/operator-dues${qs(params)}`),
+  get:  (id: string | number) =>
+    apiFetch<ApiEnvelope<CustomerLedger>>(`/admin/operator-dues/${id}${qs({ party: "customer" })}`),
+  /** Only a settlement or an adjustment. Sales post their own. */
+  addEntry: (id: string | number, body: LedgerEntryPayload) =>
+    apiFetch<ApiEnvelope<CustomerLedger>>(`/admin/operator-dues/${id}/entries${qs({ party: "customer" })}`, {
       method: "POST", body: JSON.stringify(body),
     }),
 };

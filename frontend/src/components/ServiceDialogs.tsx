@@ -51,7 +51,6 @@ export function RecordReturnDialog({ open, onOpenChange, onDone, preset = null }
   onDone: (created: ServiceCase) => void;
   preset?: ReturnableUnit | null;
 }) {
-  const [kind, setKind]         = useState<"customer" | "operator">("operator");
   const [subject, setSubject]   = useState<TicketSubject | null>(null);
   const [units, setUnits]       = useState<ReturnableUnit[]>([]);
   const [unitsLoading, setUnitsLoading] = useState(false);
@@ -69,7 +68,7 @@ export function RecordReturnDialog({ open, onOpenChange, onDone, preset = null }
 
   useEffect(() => {
     if (!open) return;
-    setKind("operator"); setSubject(null); setUnits([]); setSearchMode(false); setTerm(""); setFound([]);
+    setSubject(null); setUnits([]); setSearchMode(false); setTerm(""); setFound([]);
     setUnitId(preset ? String(preset.id) : ""); setSerial(EMPTY_SERIAL_CHECK);
     setReceivedOn(todayIso()); setProblem(""); setNotes("");
   }, [open, preset]);
@@ -129,7 +128,7 @@ export function RecordReturnDialog({ open, onOpenChange, onDone, preset = null }
         notes: notes.trim(),
         ...serialCheckPayload(serial, selected.serial_no),
         ...(needsParty && subject
-          ? { party_type: subject.type, ...(subject.type === "customer" ? { customer_id: subject.id } : { operator_id: subject.id }) }
+          ? { party_type: subject.type, customer_id: subject.id }
           : {}),
       });
       toast.success(res.message ?? "Return recorded");
@@ -164,21 +163,9 @@ export function RecordReturnDialog({ open, onOpenChange, onDone, preset = null }
           ) : (
             <>
               {needsParty && (
-                <div className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-3">
-                  <div className="space-y-1.5">
-                    <Label>Returned by</Label>
-                    <Select value={kind} onValueChange={(v) => { setKind(v as "customer" | "operator"); setSubject(null); }}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="operator">Operator</SelectItem>
-                        <SelectItem value="customer">Customer</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{kind === "operator" ? "Operator" : "Customer"} <span className="text-destructive">*</span></Label>
-                    <TicketSubjectPicker kind={kind} value={subject} onChange={(s) => setSubject(s)} />
-                  </div>
+                <div className="space-y-1.5">
+                  <Label>Customer <span className="text-destructive">*</span></Label>
+                  <TicketSubjectPicker value={subject} onChange={(s) => setSubject(s)} />
                 </div>
               )}
 

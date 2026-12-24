@@ -32,7 +32,7 @@ import { leaveApi, type LeaveRequest } from "@/lib/api/leave";
 import { dash, formatDate, formatDateTime, humanise, inr, maskAadhaar, statusClass, STAFF_ROLE_LABELS } from "@/lib/mptv";
 import { cn } from "@/lib/utils";
 import { CARD_PAGE_SIZES } from "@/types/mptv/common";
-import type { OperatorDocuments } from "@/types/mptv/documents";
+import type { EmployeeDocuments } from "@/types/mptv/documents";
 import type { EmployeeDetail as EmployeeDetailType } from "@/types/mptv/employees";
 import type { Machine } from "@/types/mptv/machines";
 
@@ -48,7 +48,7 @@ import type { Machine } from "@/types/mptv/machines";
  * The panels of this record, as tabs.
  *
  * Everything below the header used to be stacked in one long two-column scroll:
- * person, statutory, bank, machines held, van stock, operators, documents. Nine
+ * person, statutory, bank, machines held, van stock, documents. Nine
  * cards deep, the answer to "what is their PAN" was three screens below the
  * answer to "what have they got of ours", and nobody could see at a glance that
  * either existed. The same cards, addressed by name.
@@ -256,7 +256,7 @@ export default function EmployeeDetail() {
    * the panel only mounts when its tab is opened and the header is on screen
    * from the first moment. The newest `employee_photo` is the one shown.
    */
-  const [filed, setFiled] = useState<OperatorDocuments | null>(null);
+  const [filed, setFiled] = useState<EmployeeDocuments | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const employeeId = employee?.id ?? null;
@@ -383,7 +383,7 @@ export default function EmployeeDetail() {
     // Person leads, because opening a staff record is asking who they are.
     { value: "person", label: "Person" },
     { value: "permission", label: "Permission" },
-    ...(showHubsTab ? [{ value: "hubs" as DetailTab, label: "Hubs", count: hubs.length }] : []),
+    ...(showHubsTab ? [{ value: "hubs" as DetailTab, label: "Areas", count: hubs.length }] : []),
     ...(isTechnician ? [{ value: "assets" as DetailTab, label: "Assets held", count: machinesOut.length }] : []),
     { value: "documents", label: "Documents" },
   ];
@@ -477,7 +477,7 @@ export default function EmployeeDetail() {
           so an office employee's page is not padded with four dashes. */}
       {fieldWork && (fieldWork.visits_30d > 0 || fieldWork.stock_outstanding.length > 0
                      || fieldWork.materials_30d.lines > 0 || fieldWork.avg_fix_hours !== null
-                     || fieldWork.operators_served.length > 0) && (
+                    ) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard title="Average fix time"
                     value={fieldWork.avg_fix_hours !== null ? `${fieldWork.avg_fix_hours} h` : "—"}
@@ -506,7 +506,7 @@ export default function EmployeeDetail() {
       {/* One record, addressed by name.
 
           The nine cards below used to be one long two-column scroll: person,
-          statutory, bank, machines, van stock, operators, documents. Reading a
+          statutory, bank, machines, van stock, documents. Reading a
           PAN meant scrolling past what the person was holding, and neither was
           visible from the other. Nothing is hidden that was not hidden before —
           it was all below the fold anyway — but now the page says what it has.
@@ -518,10 +518,10 @@ export default function EmployeeDetail() {
 
       {tab === "hubs" && (
         <SectionCard
-          title="Hubs covered"
+          title="Areas covered"
           subtitle={hubs.length === 1
-            ? "The hub this technician works out of"
-            : `${hubs.length} hubs — jobs from any of them reach this technician`}
+            ? "The area this technician works in"
+            : `${hubs.length} areas — jobs from any of them reach this technician`}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {hubs.map((hub) => (
@@ -575,7 +575,7 @@ export default function EmployeeDetail() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50">
-                  {["Asset ID", "Asset name", "Serial number", "Home hub", "Issued", "Purpose"].map((heading) => (
+                  {["Asset ID", "Asset name", "Serial number", "Home area", "Issued", "Purpose"].map((heading) => (
                     <th key={heading} className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
                       {heading}
                     </th>
@@ -632,7 +632,7 @@ export default function EmployeeDetail() {
               <InlineField label="Designation" value={employee.designation} />
               <InlineField label="Department"  value={employee.department} />
               <InlineField label="Staff role"  display={employee.role_label ?? STAFF_ROLE_LABELS[employee.staff_role] ?? humanise(employee.staff_role)} />
-              <InlineField label="Hub"         display={hubSummary} />
+              <InlineField label="Area"        display={hubSummary} />
               <InlineField label="Date of joining" display={employee.date_of_joining ?? "—"} />
               <InlineField label="Status"      display={humanise(employee.status)} />
               <InlineField label="Login account" display={employee.user_id ? `User #${employee.user_id}` : "No login"} />

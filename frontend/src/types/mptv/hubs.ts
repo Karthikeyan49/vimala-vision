@@ -1,5 +1,4 @@
 import type { ActiveStatus, StaffRole } from "./common";
-import type { Operator } from "./operators";
 
 export interface Hub {
   id: number;
@@ -22,7 +21,7 @@ export interface Hub {
   /** employees.id of the hub's lead technician. 0 = unassigned. */
   technician_id: number;
   technician_name: string | null;
-  /** Free text — TCOA is an outside association, not MP TV staff. */
+  /** Free text — TCOA is an outside association, not our staff. */
   tcoa_incharge: string;
 
   // ── The premises (migration 144) ───────────────────────────────────────
@@ -41,16 +40,15 @@ export interface Hub {
 }
 
 export interface HubMapEntry extends Hub {
-  operator_count: number;
   customer_count: number;
   technician_count: number;
   open_ticket_count: number;
 }
 
-/** One operator or customer plotted inside a hub's coverage — §9.4. */
+/** One customer plotted inside an area's coverage — §9.4. */
 export interface CoveragePoint {
   id: number;
-  kind: "operator" | "customer";
+  kind: "customer";
   code: string;
   name: string;
   area: string;
@@ -60,37 +58,25 @@ export interface CoveragePoint {
   longitude: number;
 }
 
-/**
- * GET /admin/hubs/map — the hubs AND what sits inside them.
- *
- * `coverage` exists so the map can say "195 of 555 plotted" rather than letting
- * a sparse map imply MP TV has few operators. Most of the missing ones simply
- * have no coordinates yet.
- */
-/** One area a hub covers, with how much sits in it. Name-based, so it covers
- *  all 555 operators rather than only the geocoded ones. */
+/** GET /admin/hubs/map — the areas AND what sits inside them. */
+/** One locality an area covers, with how many customers sit in it. */
 export interface HubAreaCoverage {
   hub_id: number;
   area: string;
-  operator_count: number;
   customer_count: number;
 }
 
 export interface HubMapData {
   hubs: HubMapEntry[];
-  operators: CoveragePoint[];
   customers: CoveragePoint[];
   areas: HubAreaCoverage[];
   coverage: {
-    operators_plotted: number;
-    operators_total: number;
     customers_plotted: number;
     customers_total: number;
   };
 }
 
 export interface HubDetail extends Hub {
-  operators: Array<Pick<Operator, "id" | "operator_code" | "code" | "name" | "area" | "phone" | "status">>;
   technicians: Array<{ id: number; name: string; phone: string; staff_role: StaffRole; status: ActiveStatus }>;
   customer_count: number;
 }

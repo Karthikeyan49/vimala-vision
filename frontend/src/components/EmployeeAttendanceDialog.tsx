@@ -183,7 +183,7 @@ export function EmployeeAttendanceDialog({ employeeId, employeeName, onOpenChang
           onOpenChange={setExportOpen}
           reportKey="hr-attendance-employee"
           title={`${employeeName} — attendance`}
-          filename={`mptv-attendance-${employeeName.replace(/\s+/g, "-").toLowerCase()}-${month}`}
+          filename={`attendance-${employeeName.replace(/\s+/g, "-").toLowerCase()}-${month}`}
           columns={columns}
           rows={rows}
           totalRows={rows.length}

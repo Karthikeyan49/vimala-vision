@@ -27,38 +27,31 @@ const RESOLVED = ["resolved", "closed"];
 
 interface Props {
   /** Exactly one of these. The other filter is simply not sent. */
-  operatorId?: number;
   customerId?: number;
 }
 
 /**
- * Every complaint ever raised for one operator or one customer, with what broke
+ * Every complaint ever raised for one customer, with what broke
  * and what was done about it.
  *
- * This replaced "Hub coverage" on the operator page. That panel answered a
- * question nobody had open the record to ask, and was blank until you pressed a
- * button; the question people actually arrive with is "has this one been
- * trouble before, and what was it last time".
  *
  * Counts are computed here rather than asked of the server. The rows have to be
  * fetched to be listed anyway, so a separate aggregate endpoint would be a
  * second round trip to re-derive what is already in hand.
  */
-export function IssueHistoryPanel({ operatorId, customerId }: Props) {
+export function IssueHistoryPanel({ customerId }: Props) {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const key = operatorId ?? customerId;
-    if (!key) { setLoading(false); return; }
+    if (!customerId) { setLoading(false); return; }
 
     let dead = false;
     setLoading(true);
     ticketApi
       .list({
-        ...(operatorId ? { operator_id: String(operatorId) } : {}),
-        ...(customerId ? { customer_id: String(customerId) } : {}),
+        customer_id: String(customerId),
         per_page: "all",
         sort: "created",
         dir: "desc",
@@ -68,7 +61,7 @@ export function IssueHistoryPanel({ operatorId, customerId }: Props) {
       .finally(() => { if (!dead) setLoading(false); });
 
     return () => { dead = true; };
-  }, [operatorId, customerId]);
+  }, [customerId]);
 
   const resolved = tickets.filter((t) => RESOLVED.includes(String(t.status))).length;
   const open = tickets.length - resolved;

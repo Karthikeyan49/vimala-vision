@@ -90,8 +90,7 @@ export default function ServiceCaseDetail() {
   const canDeliver = row.source === "return" && hasParty && !row.replacement_unit_id;
   const canReplace = hasParty && row.source === "return" && !row.replacement_unit_id && row.status !== "closed";
   const canClose = row.status === "received" || row.status === "serviced";
-  const partyLink = row.party_type === "customer" && row.customer_id ? `/customers/${row.customer_id}`
-    : row.party_type === "operator" && row.operator_id ? `/operators/${row.operator_id}` : null;
+  const partyLink = row.party_type === "customer" && row.customer_id ? `/customers/${row.customer_id}` : null;
 
   const closeMenu = canClose && (
     <DropdownMenu>
@@ -200,12 +199,12 @@ export default function ServiceCaseDetail() {
             </DetailFieldGrid>
           </SectionCard>
 
-          <SectionCard title={row.party_type === "customer" ? "Customer" : row.party_type === "operator" ? "Operator" : "Returned by"}>
+          <SectionCard title={row.party_type === "customer" ? "Customer" : "Returned by"}>
             <DetailFieldGrid cols={2}>
               <InlineField label="Name" display={partyLink && row.party_name
                 ? <Link className="text-primary hover:underline" to={partyLink}>{row.party_name}</Link>
                 : dash(row.party_name ?? (row.source === "old_stock" ? "Old stock" : null))} />
-              {row.party_code && <InlineField label={row.party_type === "operator" ? "TCCL ID" : "Code"} value={row.party_code} />}
+              {row.party_code && <InlineField label="Code" value={row.party_code} />}
               <InlineField label="Problem" value={row.problem} />
               {row.notes && <InlineField label="Notes" value={row.notes} />}
             </DetailFieldGrid>

@@ -38,13 +38,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { customerFacets } from "@/lib/api/mptv/customers";
 
 /**
- * Customers (req.md §1) — MP TV Direct only.
- *
- * An operator's customers are the operator's list, not MP TV's. They are still
- * in the database, still carry tickets and machines, and are still reachable on
- * that operator's own record (§1.14, Operators → an operator → Customer list).
- * They are simply not part of this master, which is the list of people MP TV
- * serves and bills directly (§8.1).
+ * Customers (req.md §1).
  *
  * Paged and sorted on the server. The header used to read "N Direct · M active",
  * both counted from the fetched array; with a page of 25 that count would have
@@ -120,8 +114,6 @@ export default function Customers() {
      * ones named. So the promotion is attempted, and its own refusal — which is
      * a better message than any guess made here — becomes the reason for
      * opening the form.
-     *
-     * Same as the operators list.
      */
     if (c.status === "draft") {
       setToggling(c.id);
@@ -168,8 +160,8 @@ export default function Customers() {
     { key: "name",          label: "Name",         value: (c) => c.name },
     { key: "phone",         label: "Phone",        value: (c) => c.phone },
     { key: "email",         label: "Email",        value: (c) => c.email ?? "" },
-    { key: "area",          label: "Area",         value: (c) => c.area ?? "" },
-    { key: "hub_name",      label: "Hub",          value: (c) => c.hub_name ?? "" },
+    { key: "area",          label: "Locality",     value: (c) => c.area ?? "" },
+    { key: "hub_name",      label: "Area",         value: (c) => c.hub_name ?? "" },
     { key: "customer_type", label: "Type",         value: (c) => c.customer_type ?? "" },
     { key: "line_type",     label: "Line type",    value: (c) => c.line_type ?? "" },
     { key: "is_cctv",       label: "CCTV",         value: (c) => (c.is_cctv ? "Yes" : "No"), offByDefault: true },
@@ -204,7 +196,7 @@ export default function Customers() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Customers</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {total.toLocaleString("en-IN")} MP TV Direct customer{total === 1 ? "" : "s"}
+            {total.toLocaleString("en-IN")} customer{total === 1 ? "" : "s"}
             {list.isFiltered && " matching"}
           </p>
         </div>
@@ -226,7 +218,7 @@ export default function Customers() {
         open={exportOpen} onOpenChange={setExportOpen}
         reportKey="list-customers"
         title="Customers"
-        filename={`mptv-customers-${new Date().toISOString().slice(0, 10)}`}
+        filename={`customers-${new Date().toISOString().slice(0, 10)}`}
         columns={EXPORT_COLUMNS}
         rows={list.rows}
         fetchAll={list.fetchAll}
@@ -234,12 +226,12 @@ export default function Customers() {
         dateRange={{ label: "Added", value: (customer) => customer.created_at }}
       />
       <div data-list-card="" className="bg-card rounded-xl border shadow-sm">
-        {/* Same row of marks as Operators, so the two lists are read the same
+        {/* A row of marks, so lists are read the same
             way: filters left, search right, each pill carrying its own icon. */}
         <div data-list-filters="" className="p-4 border-b flex flex-wrap items-center gap-3">
           <FilterSelect
             icon={MapPin}
-            allLabel="All hubs"
+            allLabel="All areas"
             value={list.filters.hub_id}
             onChange={(v) => list.setFilter("hub_id", v)}
             options={hubs.map((h) => ({ value: String(h.id), label: h.name }))}
@@ -291,7 +283,7 @@ export default function Customers() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50">
-                {/* Paired the same way as Operators: the code sits under the name,
+                {/* Paired: the code sits under the name,
                     the sub type under the type, the TCCL code under the area. Ten
                     columns became seven without losing a value. */}
                 <SortableHeader label="Customer" sortKey="name"   activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
@@ -304,7 +296,7 @@ export default function Customers() {
                 <SortableHeader label="Type"     sortKey="type"   activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Line" />
                 <SortableHeader label="Location" sortKey="area"   activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
-                <SortableHeader label="Hub"      sortKey="hub"    activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
+                <SortableHeader label="Area"     sortKey="hub"    activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Phone"    sortKey="phone"  activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Status"   sortKey="status" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label="Actions" align="right" className="w-20" />
@@ -319,7 +311,7 @@ export default function Customers() {
                 </tr>
               ))}
               {!list.loading && list.rows.length === 0 && (
-                <EmptyTableRow colSpan={9} message="No MP TV Direct customers found" />
+                <EmptyTableRow colSpan={9} message="No customers found" />
               )}
               {!list.loading && list.rows.map((c) => (
                 <tr

@@ -149,7 +149,7 @@ export default function PurchaseRequestDetail() {
     try {
       const res = await goodsReceiptApi.void(receiptId);
       toast.success(res.message ?? "Receipt voided");
-      publishDataChange("purchases", "inventory", "stock", "products", "machines", "vehicles");
+      publishDataChange("purchases", "inventory", "stock", "products", "machines");
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not void the receipt");
@@ -363,12 +363,7 @@ export default function PurchaseRequestDetail() {
                             Asset · {humanise(it.machine_status ?? "on order")}
                           </span>
                         )}
-                        {it.item_kind === "vehicle" && (
-                          <span className="block text-xs text-muted-foreground">
-                            Vehicle · {humanise(it.vehicle_status ?? "on order")}
-                          </span>
-                        )}
-                        {it.item_kind !== "machine" && it.item_kind !== "vehicle" && it.is_serialised && (
+                        {it.item_kind !== "machine" && it.is_serialised && (
                           <span className="block text-xs text-muted-foreground">
                             Received as serialised assets
                           </span>
@@ -469,7 +464,7 @@ export default function PurchaseRequestDetail() {
                                   <AlertDialogTitle>Void {r.grn_number}?</AlertDialogTitle>
                                   <AlertDialogDescription>
                                     The goods on this receipt go back to being outstanding, and the stock,
-                                    assets or vehicles it brought in are taken back out. The receipt is
+                                    assets it brought in are taken back out. The receipt is
                                     kept and struck through rather than deleted. This is refused if any of
                                     those goods have already moved on.
                                   </AlertDialogDescription>

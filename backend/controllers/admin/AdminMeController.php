@@ -165,7 +165,7 @@ class AdminMeController
      * The two things a person may change about their own login.
      *
      * A login with no email of its own carries a synthesised
-     * `<phone>@noemail.kynetropo.local` address, because /auth/login looks up by
+     * `<phone>@noemail.vimalavision.local` address, because /auth/login looks up by
      * email and a blank column would match every such account. That address is
      * plumbing, not something anybody typed, so it reads back as empty — see
      * AdminStaffAccessController, which spells the same rule.
@@ -178,7 +178,7 @@ class AdminMeController
         );
         $email = (string)($row['email'] ?? '');
         return [
-            'email' => str_ends_with($email, '@noemail.kynetropo.local') ? '' : $email,
+            'email' => str_ends_with($email, '@noemail.vimalavision.local') ? '' : $email,
             'phone' => (string)($row['phone'] ?? ''),
         ];
     }

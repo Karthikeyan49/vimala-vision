@@ -686,9 +686,9 @@ class AdminTicketController
 
         $internetProvider = trim((string)($body['internet_provider'] ?? ''));
         if ($lineCategory === 'internet') {
-            $providers = ['TICK', 'BSNL', 'RailWire'];
+            $providers = ['RailWire', 'BSNL', 'TIC', 'TCCL'];
             $matched = array_values(array_filter($providers, static fn(string $p): bool => strcasecmp($p, $internetProvider) === 0));
-            if ($matched === []) Response::error('Choose the internet provider: TICK, BSNL or RailWire', 422);
+            if ($matched === []) Response::error('Choose the internet provider: RailWire, BSNL, TIC or TCCL', 422);
             $internetProvider = $matched[0];
         } else {
             $internetProvider = '';
@@ -937,9 +937,9 @@ class AdminTicketController
             $effectiveLine = (string)($updates['line_category'] ?? $ticket['line_category'] ?? '');
             if ($effectiveLine === 'internet') {
                 $provider = trim((string)($body['internet_provider'] ?? $ticket['internet_provider'] ?? ''));
-                $providers = ['TICK', 'BSNL', 'RailWire'];
+                $providers = ['RailWire', 'BSNL', 'TIC', 'TCCL'];
                 $matched = array_values(array_filter($providers, static fn(string $p): bool => strcasecmp($p, $provider) === 0));
-                if ($matched === []) Response::error('Choose the internet provider: TICK, BSNL or RailWire', 422);
+                if ($matched === []) Response::error('Choose the internet provider: RailWire, BSNL, TIC or TCCL', 422);
                 $updates['internet_provider'] = $matched[0];
             } elseif (array_key_exists('line_category', $body) || array_key_exists('internet_provider', $body)) {
                 $updates['internet_provider'] = null;

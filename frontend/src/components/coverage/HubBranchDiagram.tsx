@@ -7,18 +7,12 @@ import type { HubAreaCoverage, HubMapEntry } from "@/types/mptv/hubs";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 
 /**
- * One hub, drawn as its covered areas branching off it.
+ * One area, drawn as its localities branching off it.
  *
- * A TWO-SIDED FAN, not a radial burst. A radial layout is the obvious choice
- * and the wrong one here: the labels are Tamil place names of very uneven
- * length — SAMPATHRAYANPETAI next to ATHUR — and radiating them at arbitrary
- * angles means rotated text, collisions at the top and bottom, and no
- * alignment to read down. Splitting them left and right and stacking each side
- * vertically keeps every label horizontal, left- or right-aligned, and legible
- * at 32 areas, which is the worst case in this data.
+ * A two-sided fan, not a radial burst: place names are of very uneven length,
+ * and stacking them left and right keeps every label horizontal and legible.
  *
- * Branch thickness carries operator count. The eye picks up "this hub is really
- * one big town plus twenty hamlets" from the shape before reading any number.
+ * Branch thickness carries the customer count.
  */
 
 const ROW_H      = 22;   // vertical pitch between branches
@@ -47,7 +41,7 @@ export function HubBranchDiagram({
     return () => ro.disconnect();
   }, []);
 
-  /** Hubs with their areas, biggest first — the default pick is the busiest. */
+  /** Areas with their localities, biggest first — the default pick is the busiest. */
   const ranked = useMemo(() => {
     const by = new Map<number, HubAreaCoverage[]>();
     for (const a of areas) {
@@ -58,15 +52,15 @@ export function HubBranchDiagram({
       .map((h, i) => {
         const list = (by.get(h.id) ?? [])
           .slice()
-          .sort((x, y) => (y.operator_count - x.operator_count) || x.area.localeCompare(y.area));
+          .sort((x, y) => (y.customer_count - x.customer_count) || x.area.localeCompare(y.area));
         return {
           hub: h,
           colour: hubColour(i),
           areas: list,
-          operators: list.reduce((s, a) => s + a.operator_count, 0),
+          customers: list.reduce((s, a) => s + a.customer_count, 0),
         };
       })
-      .sort((a, b) => b.operators - a.operators);
+      .sort((a, b) => b.customers - a.customers);
   }, [hubs, areas]);
 
   useEffect(() => {
@@ -76,7 +70,7 @@ export function HubBranchDiagram({
   const current = ranked.find((r) => r.hub.id === hubId) ?? ranked[0];
 
   if (loading) return <div className="p-4"><Skeleton className="h-[520px] w-full" /></div>;
-  if (!current) return <div className="px-6 py-16 text-center text-sm text-muted-foreground">No hubs to draw</div>;
+  if (!current) return <div className="px-6 py-16 text-center text-sm text-muted-foreground">No areas to draw</div>;
 
   // Split the areas down the middle, biggest alternating so neither side is
   // all the heavy branches.
@@ -88,7 +82,7 @@ export function HubBranchDiagram({
   const height = Math.max(HUB_H + PAD_Y * 2, rows * ROW_H + PAD_Y * 2);
   const cx     = width / 2;
   const cy     = height / 2;
-  const top    = current.areas[0]?.operator_count ?? 1;
+  const top    = current.areas[0]?.customer_count || 1;
 
   /** Where a branch on one side sits vertically, centred as a group. */
   const yFor = (i: number, count: number) =>
@@ -99,7 +93,7 @@ export function HubBranchDiagram({
     const dir  = side === "left" ? -1 : 1;
     const x0   = cx + dir * (HUB_W / 2);
     const x1   = cx + dir * (HUB_W / 2 + GAP);
-    const w    = 1 + (a.operator_count / top) * 5;
+    const w    = 1 + (a.customer_count / top) * 5;
     // A cubic with horizontal control points leaves the hub and meets the label
     // flat, so branches read as lines rather than as a spray of diagonals.
     const d    = `M ${x0} ${cy} C ${x0 + dir * GAP * 0.55} ${cy}, ${x1 - dir * GAP * 0.45} ${y}, ${x1} ${y}`;
@@ -107,17 +101,17 @@ export function HubBranchDiagram({
     return (
       <g key={`${side}-${a.area}`}>
         <path d={d} fill="none" stroke={current.colour.stroke} strokeWidth={w} strokeOpacity={0.55} />
-        <circle cx={x1} cy={y} r={2.5 + (a.operator_count / top) * 2} fill={current.colour.stroke} />
+        <circle cx={x1} cy={y} r={2.5 + (a.customer_count / top) * 2} fill={current.colour.stroke} />
         <text
           x={x1 + dir * LABEL_PAD}
           y={y}
           textAnchor={side === "left" ? "end" : "start"}
           dominantBaseline="central"
           className="text-[11px] fill-foreground"
-          style={{ fontWeight: a.operator_count / top > 0.55 ? 600 : 400 }}
+          style={{ fontWeight: a.customer_count / top > 0.55 ? 600 : 400 }}
         >
           {a.area}
-          <tspan className="fill-muted-foreground"> · {a.operator_count}</tspan>
+          <tspan className="fill-muted-foreground"> · {a.customer_count}</tspan>
         </text>
       </g>
     );
@@ -127,13 +121,13 @@ export function HubBranchDiagram({
     <div className="p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Hub</span>
+          <span className="text-sm text-muted-foreground">Area</span>
           <Select value={String(current.hub.id)} onValueChange={(v) => setHubId(Number(v))}>
             <SelectTrigger className="w-72"><SelectValue /></SelectTrigger>
             <SelectContent className="max-h-80">
               {ranked.map((r) => (
                 <SelectItem key={r.hub.id} value={String(r.hub.id)}>
-                  {r.hub.name} · {r.operators} ops · {r.areas.length} areas
+                  {r.hub.name} · {r.customers} customers · {r.areas.length} localities
                 </SelectItem>
               ))}
             </SelectContent>
@@ -141,7 +135,7 @@ export function HubBranchDiagram({
         </div>
         <p className="text-sm text-muted-foreground">
           {current.hub.taluk && <>{current.hub.taluk} taluk · </>}
-          {current.areas.length} areas · {current.operators} operators
+          {current.areas.length} localities · {current.customers} customers
           {current.hub.radius_km ? <> · {current.hub.radius_km} km stated radius</> : null}
         </p>
       </div>
@@ -166,7 +160,7 @@ export function HubBranchDiagram({
             {current.hub.name}
           </text>
           <text x={cx} y={cy + 8} textAnchor="middle" className="text-[10px] fill-muted-foreground">
-            {current.operators} operators
+            {current.customers} customers
           </text>
           <text x={cx} y={cy + 22} textAnchor="middle" className="text-[10px] fill-muted-foreground">
             {current.hub.technician_count} technician{current.hub.technician_count === 1 ? "" : "s"}
@@ -176,14 +170,12 @@ export function HubBranchDiagram({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Branch thickness is the number of operators in that area. Areas come from
-        the operator records, so every operator is represented &mdash; not only
-        the ones with map coordinates.
+        Branch thickness is the number of customers in that locality.
       </p>
 
       {current.areas.length === 0 && (
         <p className={cn("text-sm text-muted-foreground")}>
-          No areas are recorded against this hub yet.
+          No localities are recorded against this area yet.
         </p>
       )}
     </div>

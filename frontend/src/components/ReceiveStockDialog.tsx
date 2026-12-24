@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Boxes, Car, CheckCircle2, HardDrive, Loader2, PackageCheck, Pencil, Trash2 } from "lucide-react";
+import { Boxes, HardDrive, Loader2, PackageCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +13,6 @@ import { publishDataChange } from "@/lib/dataRefresh";
 import { todayIso } from "@/lib/mptv";
 import { cn } from "@/lib/utils";
 import type { SerialSheetRow } from "@/lib/serialSheet";
-import type { VehicleType } from "@/types/mptv/common";
 import type { GoodsReceiptDraftLine } from "@/types/mptv/goodsReceipts";
 import type { PurchaseItemKind, PurchaseRequestDetail, PurchaseRequestItem } from "@/types/mptv/purchases";
 
@@ -34,11 +31,9 @@ import type { PurchaseItemKind, PurchaseRequestDetail, PurchaseRequestItem } fro
  * What a line asks for depends on what it is. Serial-tracked stock asks for one
  * Serial No per unit. An asset asks for its Serial No too — captured here, not
  * when it was ordered, since a box being ordered has not been made yet — plus
- * its Make when the order left that blank. A vehicle opens its own focused setup
- * form so its identity, papers and service details are confirmed together before
- * it joins the fleet. Plain stock — cable, a drum of wire — is a quantity,
- * because asking for serial numbers on a drum is how people learn to type
- * anything into the box to get past it.
+ * its Make when the order left that blank. Plain stock — cable, a drum of wire —
+ * is a quantity, because asking for serial numbers on a drum is how people learn
+ * to type anything into the box to get past it.
  */
 interface UnitRow {
   make: string;
@@ -54,58 +49,6 @@ interface UnitRow {
 
 const EMPTY_UNIT: UnitRow = {
   make: "", serial_no: "", model: "", expiry: "", frequency: "", lastMaintenance: "",
-};
-
-interface VehicleReceiptDetails {
-  registration: string;
-  make: string;
-  model: string;
-  vehicle_type: VehicleType;
-  insurance_provider: string;
-  insurance_policy_no: string;
-  insurance_expiry: string;
-  fitness_expiry: string;
-  maintenance_required: boolean;
-  maintenance_frequency: string;
-  last_maintenance_date: string;
-  notes: string;
-  /** The user opened the focused form and explicitly confirmed these details. */
-  confirmed: boolean;
-}
-
-const VEHICLE_TYPES: Array<{ value: VehicleType; label: string }> = [
-  { value: "bike", label: "Bike" },
-  { value: "car", label: "Car" },
-  { value: "van", label: "Van" },
-  { value: "truck", label: "Truck" },
-];
-
-const EMPTY_VEHICLE_DETAILS: VehicleReceiptDetails = {
-  registration: "",
-  make: "",
-  model: "",
-  vehicle_type: "bike",
-  insurance_provider: "",
-  insurance_policy_no: "",
-  insurance_expiry: "",
-  fitness_expiry: "",
-  maintenance_required: false,
-  maintenance_frequency: "monthly",
-  last_maintenance_date: "",
-  notes: "",
-  confirmed: false,
-};
-
-const vehicleDefaults = (item: PurchaseRequestItem): VehicleReceiptDetails => {
-  const rawType = item.vehicle_type ?? "bike";
-  const vehicleType = VEHICLE_TYPES.some((option) => option.value === rawType) ? rawType : "bike";
-  return {
-    ...EMPTY_VEHICLE_DETAILS,
-    registration: item.registration ?? EMPTY_VEHICLE_DETAILS.registration,
-    make: item.vehicle_make ?? EMPTY_VEHICLE_DETAILS.make,
-    model: item.vehicle_model ?? EMPTY_VEHICLE_DETAILS.model,
-    vehicle_type: vehicleType,
-  };
 };
 
 /**
@@ -163,7 +106,7 @@ function UnitCount({ rows }: { rows: UnitRow[] }) {
 }
 
 const KIND_ICON: Record<PurchaseItemKind, typeof Boxes> = {
-  stock: Boxes, machine: HardDrive, vehicle: Car,
+  stock: Boxes, machine: HardDrive,
 };
 
 /**
@@ -171,7 +114,7 @@ const KIND_ICON: Record<PurchaseItemKind, typeof Boxes> = {
  * an asset, and interpolating the raw key printed "A single machine" on screen.
  */
 const KIND_NOUN: Record<PurchaseItemKind, string> = {
-  stock: "stock item", machine: "asset", vehicle: "vehicle",
+  stock: "stock item", machine: "asset",
 };
 
 /** `2.000` → `2`, `90.273` → `90.273`. Quantities are read by people. */
@@ -188,8 +131,6 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
   /** The vendor's own bill / invoice number — it arrives with the goods (migration 207). */
   const [supplierBill, setSupplierBill] = useState("");
   const [units, setUnits]   = useState<Record<number, UnitRow[]>>({});
-  const [vehicleDetails, setVehicleDetails] = useState<Record<number, VehicleReceiptDetails>>({});
-  const [vehicleEditorId, setVehicleEditorId] = useState<number | null>(null);
   const [qty, setQty]       = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -209,7 +150,6 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
     setNotes("");
     setSupplierBill("");
     const u: Record<number, UnitRow[]> = {};
-    const vehicles: Record<number, VehicleReceiptDetails> = {};
     const q: Record<number, string> = {};
     for (const item of outstandingItems) {
       const owed = item.outstanding ?? item.quantity;
@@ -231,17 +171,11 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
         // for more than one used to open empty, with the same silent-drop
         // consequence as serialised stock above.)
         u[item.id!] = blankUnits(owed, item.product_name ?? "", today);
-      } else if (kind === "vehicle") {
-        // One registered unit. It has a focused form rather than squeezing a
-        // vehicle record into the receiving table's final cell.
-        vehicles[item.id!] = vehicleDefaults(item);
       } else {
         q[item.id!] = qtyText(owed);
       }
     }
     setUnits(u);
-    setVehicleDetails(vehicles);
-    setVehicleEditorId(null);
     setQty(q);
   }, [open, pr, outstandingItems]);
 
@@ -326,13 +260,6 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
   const leftBehind = outstandingItems.filter((item) => {
     const itemId = item.id!;
     const kind   = (item.item_kind ?? "stock") as PurchaseItemKind;
-    if (kind === "vehicle") {
-      const details = vehicleDetails[itemId];
-      return !details?.confirmed
-        || !details.registration.trim()
-        || !details.make.trim()
-        || !details.model.trim();
-    }
     if (kind === "machine" || (kind === "stock" && item.is_serialised)) {
       return (units[itemId] ?? []).every((u) => !u.serial_no.trim());
     }
@@ -403,33 +330,6 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
         continue;
       }
 
-      if (kind === "vehicle") {
-        // One unit. Leaving its details unconfirmed means "not this one today",
-        // just like leaving a serialised unit blank.
-        const details = vehicleDetails[itemId];
-        if (!details?.confirmed) continue;
-        lines.push({
-          item_id: itemId,
-          quantity: 1,
-          units: [{
-            registration: details.registration.trim().toUpperCase(),
-            make: details.make.trim(),
-            model: details.model.trim(),
-            vehicle_type: details.vehicle_type,
-            insurance_provider: details.insurance_provider.trim(),
-            insurance_policy_no: details.insurance_policy_no.trim(),
-            insurance_expiry: details.insurance_expiry || null,
-            fitness_expiry: details.fitness_expiry || null,
-            maintenance_required: details.maintenance_required,
-            maintenance_frequency: details.maintenance_frequency,
-            last_maintenance_date: details.last_maintenance_date || null,
-            notes: details.notes.trim(),
-            details_confirmed: true,
-          }],
-        });
-        continue;
-      }
-
       const value = Number(qty[itemId] ?? 0);
       if (!value) continue;
       if (value < 0) { toast.error(`${item.product_name}: a receipt cannot be negative`); return; }
@@ -455,8 +355,8 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
         lines,
       });
       toast.success(res.message ?? "Goods receipt recorded");
-      // Stock, machines and vehicles can all have moved in one press.
-      publishDataChange("purchases", "inventory", "stock", "products", "machines", "vehicles", "payables", "ledger");
+      // Stock and machines can both have moved in one press.
+      publishDataChange("purchases", "inventory", "stock", "products", "machines", "payables", "ledger");
       onOpenChange(false);
       onReceived();
     } catch (err) {
@@ -466,17 +366,12 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
     }
   };
 
-  const vehicleEditorItem = vehicleEditorId === null
-    ? null
-    : outstandingItems.find((item) => item.id === vehicleEditorId) ?? null;
-
   return (
     <>
       <Dialog
         open={open}
         onOpenChange={(next) => {
           if (saving) return;
-          if (!next) setVehicleEditorId(null);
           onOpenChange(next);
         }}
       >
@@ -511,7 +406,7 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="grn-notes">Notes</Label>
-              <Input id="grn-notes" placeholder="Vehicle no., condition…"
+              <Input id="grn-notes" placeholder="Delivery details, condition…"
                      value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
           </div>
@@ -540,9 +435,7 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
                     const Icon      = KIND_ICON[kind];
                     const serial    = kind === "stock" && !!item.is_serialised;
                     const machine   = kind === "machine";
-                    const vehicle   = kind === "vehicle";
                     const needMake  = machine && !(item.machine_make ?? "").trim();
-                    const details   = vehicle ? vehicleDetails[itemId] : undefined;
                     const freqSelect = (i: number) => (
                       <Select value={(units[itemId] ?? [])[i]?.frequency || "none"}
                               onValueChange={(v) => setUnit(itemId, i, "frequency", v)}>
@@ -573,12 +466,6 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
                                   {owed > 1
                                     ? `A Serial No${needMake ? " and Make" : ""} per unit. If only part of it arrived, lower the count — the rest stays outstanding.`
                                     : `Enter its Serial No${needMake ? " and Make" : ""} to book it in. Leave blank to receive it later.`}
-                                </p>
-                              )}
-                              {vehicle && (
-                                <p className="text-xs text-muted-foreground">
-                                  Confirm the vehicle identity, papers and service details before
-                                  booking it in. Leave it unconfirmed to receive it later.
                                 </p>
                               )}
                             </div>
@@ -708,24 +595,6 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
                                 ))}
                               </div>
                             </div>
-                          ) : vehicle ? (
-                            <div className="space-y-2">
-                              <Button
-                                type="button"
-                                variant={details?.confirmed ? "outline" : "default"}
-                                onClick={() => setVehicleEditorId(itemId)}
-                              >
-                                {details?.confirmed
-                                  ? <><Pencil className="h-4 w-4" /> Edit vehicle details</>
-                                  : <><Car className="h-4 w-4" /> Enter vehicle details</>}
-                              </Button>
-                              {details?.confirmed && (
-                                <p className="flex items-center gap-1.5 text-xs text-emerald-600">
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  {details.registration} · {details.make} {details.model}
-                                </p>
-                              )}
-                            </div>
                           ) : (
                             <Input type="number" min="0" step="1" max={owed}
                                    value={qty[itemId] ?? ""}
@@ -770,176 +639,6 @@ export function ReceiveStockDialog({ pr, open, onOpenChange, onReceived }: {
         </DialogContent>
       </Dialog>
 
-      <VehicleDetailsDialog
-        open={vehicleEditorItem !== null}
-        itemName={vehicleEditorItem?.product_name ?? "Vehicle"}
-        initial={vehicleEditorId === null ? null : vehicleDetails[vehicleEditorId] ?? null}
-        onOpenChange={(next) => { if (!next) setVehicleEditorId(null); }}
-        onSave={(details) => {
-          if (vehicleEditorId === null) return;
-          setVehicleDetails((current) => ({ ...current, [vehicleEditorId]: details }));
-          setVehicleEditorId(null);
-        }}
-      />
     </>
-  );
-}
-
-function VehicleDetailsDialog({ open, itemName, initial, onOpenChange, onSave }: {
-  open: boolean;
-  itemName: string;
-  initial: VehicleReceiptDetails | null;
-  onOpenChange: (open: boolean) => void;
-  onSave: (details: VehicleReceiptDetails) => void;
-}) {
-  const [form, setForm] = useState<VehicleReceiptDetails>(() => initial ?? EMPTY_VEHICLE_DETAILS);
-
-  useEffect(() => {
-    if (open && initial) setForm(initial);
-  }, [open, initial]);
-
-  const set = <K extends keyof VehicleReceiptDetails>(key: K, value: VehicleReceiptDetails[K]) =>
-    setForm((current) => ({ ...current, [key]: value }));
-
-  const save = (event: React.FormEvent) => {
-    event.preventDefault();
-    const registration = form.registration.trim().toUpperCase();
-    const make = form.make.trim();
-    const model = form.model.trim();
-    if (!registration) { toast.error("Registration number is required"); return; }
-    if (!make) { toast.error("Vehicle make is required"); return; }
-    if (!model) { toast.error("Vehicle model is required"); return; }
-
-    onSave({
-      ...form,
-      registration,
-      make,
-      model,
-      insurance_provider: form.insurance_provider.trim(),
-      insurance_policy_no: form.insurance_policy_no.trim(),
-      notes: form.notes.trim(),
-      confirmed: true,
-    });
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" onInteractOutside={(event) => event.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle>Vehicle details — {itemName}</DialogTitle>
-          <p className="text-sm text-muted-foreground">
-            Confirm the complete vehicle record before it joins the fleet.
-          </p>
-        </DialogHeader>
-
-        <form onSubmit={save} className="space-y-5 pt-2">
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-card-foreground">Identity</h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-registration">Registration number <span className="text-destructive">*</span></Label>
-                <Input
-                  id="receive-vehicle-registration"
-                  maxLength={40}
-                  placeholder="TN 20 AB 1234"
-                  value={form.registration}
-                  onChange={(event) => set("registration", event.target.value.toUpperCase())}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-type">Vehicle type</Label>
-                <Select value={form.vehicle_type} onValueChange={(value) => set("vehicle_type", value as VehicleType)}>
-                  <SelectTrigger id="receive-vehicle-type"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {VEHICLE_TYPES.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-make">Make <span className="text-destructive">*</span></Label>
-                <Input id="receive-vehicle-make" maxLength={120} value={form.make}
-                       onChange={(event) => set("make", event.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-model">Model <span className="text-destructive">*</span></Label>
-                <Input id="receive-vehicle-model" maxLength={120} value={form.model}
-                       onChange={(event) => set("model", event.target.value)} />
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-3 border-t pt-4">
-            <h3 className="text-sm font-semibold text-card-foreground">Papers</h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-insurer">Insurer</Label>
-                <Input id="receive-vehicle-insurer" maxLength={120} value={form.insurance_provider}
-                       onChange={(event) => set("insurance_provider", event.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-policy">Policy number</Label>
-                <Input id="receive-vehicle-policy" maxLength={60} value={form.insurance_policy_no}
-                       onChange={(event) => set("insurance_policy_no", event.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-insurance-expiry">Insurance expires</Label>
-                <Input id="receive-vehicle-insurance-expiry" type="date" value={form.insurance_expiry}
-                       onChange={(event) => set("insurance_expiry", event.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receive-vehicle-fitness-expiry">Fitness (FC) expires</Label>
-                <Input id="receive-vehicle-fitness-expiry" type="date" value={form.fitness_expiry}
-                       onChange={(event) => set("fitness_expiry", event.target.value)} />
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-3 border-t pt-4">
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div className="pr-4">
-                <p className="text-sm font-medium text-card-foreground">Needs scheduled maintenance</p>
-                <p className="text-xs text-muted-foreground">Set the service interval before receiving.</p>
-              </div>
-              <Switch checked={form.maintenance_required}
-                      onCheckedChange={(value) => set("maintenance_required", value)} />
-            </div>
-            {form.maintenance_required && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="receive-vehicle-frequency">Frequency</Label>
-                  <Select value={form.maintenance_frequency}
-                          onValueChange={(value) => set("maintenance_frequency", value)}>
-                    <SelectTrigger id="receive-vehicle-frequency"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {FREQUENCY_OPTIONS.filter((option) => option.value !== "none").map((option) => (
-                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="receive-vehicle-last-service">Last maintenance date</Label>
-                  <Input id="receive-vehicle-last-service" type="date" value={form.last_maintenance_date}
-                         onChange={(event) => set("last_maintenance_date", event.target.value)} />
-                </div>
-              </div>
-            )}
-          </section>
-
-          <div className="space-y-1.5 border-t pt-4">
-            <Label htmlFor="receive-vehicle-notes">Notes</Label>
-            <Textarea id="receive-vehicle-notes" rows={2} value={form.notes}
-                      onChange={(event) => set("notes", event.target.value)} />
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit"><CheckCircle2 className="h-4 w-4" /> Use these details</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

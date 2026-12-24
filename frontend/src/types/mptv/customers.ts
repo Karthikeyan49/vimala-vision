@@ -43,7 +43,7 @@ export interface Customer {
   /**
    * `draft` is a customer somebody started and could not finish — see
    * AdminCustomerController::DRAFT. Deliberately NOT part of ActiveStatus, for
-   * the same reason it is left out of the operator's: a draft is not one of the
+   * this reason: a draft is not one of the
    * two states a customer toggles between, and every picker asks for
    * `status=active`, so widening the shared alias would quietly let drafts into
    * all of them.

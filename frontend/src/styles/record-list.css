@@ -298,7 +298,7 @@
   font-size: 0.78rem;
   font-weight: 650;
 }
-.record-list [data-list-avatar="0"] { background: rgb(224 242 254); color: rgb(2 132 199); }
+.record-list [data-list-avatar="0"] { background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); }
 .record-list [data-list-avatar="1"] { background: rgb(237 233 254); color: rgb(109 40 217); }
 .record-list [data-list-avatar="2"] { background: rgb(209 250 229); color: rgb(5 150 105); }
 .record-list [data-list-avatar="3"] { background: rgb(255 228 230); color: rgb(225 29 72); }

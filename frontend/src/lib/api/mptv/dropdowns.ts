@@ -15,7 +15,7 @@ export const DROPDOWN_KEYS = {
   itemType:        "mptv_item_type",
   // The Asset and Stock pages keep separate type lists (migration 146). They
   // answer to different people and grow apart: headend and technician kit on
-  // one side, the two things an operator gets on the other. `itemType` above
+  // one side, the two things a customer gets on the other. `itemType` above
   // stays for rows created before the split.
   assetType:       "mptv_asset_type",
   stockType:       "mptv_stock_type",

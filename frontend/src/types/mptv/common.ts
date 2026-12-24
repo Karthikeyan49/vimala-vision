@@ -9,7 +9,7 @@ export type LineType        = "local_line" | "main_line" | "sub_line" | "interne
 export type ResolutionType  = "remote" | "in_person";
 export type TicketStatus    = "open" | "assigned" | "accepted" | "in_progress" | "resolved" | "closed";
 export type TicketPriority  = "low" | "medium" | "high" | "urgent";
-export type RaisedBy        = "field_technician" | "operator" | "admin";
+export type RaisedBy        = "field_technician" | "admin";
 /**
  * The §5.2/§5.3 roles (migration 129). L1/L2/L3 are stages of the ticket flow,
  * not seniority tiers — L1 raises and cannot diagnose, L2 diagnoses and
@@ -51,11 +51,6 @@ export type AttendanceStatus = "present" | "absent" | "half_day" | "leave";
 // ── v2 additions ─────────────────────────────────────────────────────────────
 export type MaintenanceFrequency = "monthly" | "quarterly" | "half_yearly";
 export type InventoryClass       = "asset" | "stock" | "spare";
-export type VehicleType          = "bike" | "car" | "van" | "truck";
-/** `on_order` = bought and not yet arrived (migration 142). */
-export type VehicleStatus        = "on_order" | "active" | "in_service" | "retired";
-export type PatrolStatus         = "planned" | "in_progress" | "completed" | "cancelled";
-export type PatrolCondition      = "ok" | "attention" | "critical";
 
 export const MAINTENANCE_FREQUENCY_LABELS: Record<MaintenanceFrequency, string> = {
   monthly:     "Monthly once",
@@ -121,7 +116,7 @@ export type SortDir = "asc" | "desc";
 export type BillingCycle = "monthly_date" | "rolling_30";
 
 /** Who a ticket is about — mirrors Mptv::TICKET_SUBJECTS. */
-export type TicketSubject = "customer" | "operator";
+export type TicketSubject = "customer";
 
 export const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {
   monthly_date: "Same date every month",

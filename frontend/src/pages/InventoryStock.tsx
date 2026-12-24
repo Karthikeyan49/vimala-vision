@@ -46,7 +46,7 @@ export default function InventoryStock() {
 
   const [products, setProducts] = useState<Product[]>([]);
   /**
-   * The serialised half of stock — the ONTs and set-top boxes an operator
+   * The serialised half of stock — the ONTs and set-top boxes a customer
    * receives. Loaded separately from the products table below because they are
    * a different question: a box is one numbered thing with a warranty, and
    * cable is metres. Merging them into one table would produce a "quantity"
@@ -62,8 +62,8 @@ export default function InventoryStock() {
   const [loading, setLoading] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   /**
-   * Old stock — boxes handed back (a Box Adjustment, or a serviced box set
-   * aside) and held off the sellable shelf. Read from its own endpoint because
+   * Old stock — boxes handed back, or set aside after service,
+   * and held off the sellable shelf. Read from its own endpoint because
    * it answers "where did this come from", which the unit list does not carry.
    */
   const [oldStock, setOldStock] = useState<OldStockUnit[]>([]);
@@ -209,7 +209,7 @@ export default function InventoryStock() {
     { key: "category", label: "Category",  value: (u) => u.category ?? "", offByDefault: true },
     { key: "class",    label: "Class",     value: (u) => u.inventory_class ?? "", offByDefault: true },
     { key: "item_code", label: "Item ID",  value: (u) => u.item_code ?? "", offByDefault: true },
-    { key: "hub",      label: "Hub",       value: (u) => u.hub_name ?? "", offByDefault: true },
+    { key: "hub",      label: "Area",       value: (u) => u.hub_name ?? "", offByDefault: true },
     { key: "customer", label: "With customer", value: (u) => u.customer_name ?? "", offByDefault: true },
     // `sold_to` is the whole sale record, not a name — the buyer is what a
     // spreadsheet wants, and the sale code is how it is traced back.
@@ -295,7 +295,7 @@ export default function InventoryStock() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Stock</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            What goes out to an operator — ONTs and set-top boxes, each with its own
+            What goes out to a customer — ONTs and set-top boxes, each with its own
             number — and the material that is measured rather than counted.
           </p>
         </div>
@@ -311,7 +311,7 @@ export default function InventoryStock() {
         open={exportOpen} onOpenChange={setExportOpen}
         reportKey="inventory-stock"
         title="Stock"
-        filename={`mptv-stock-${new Date().toISOString().slice(0, 10)}`}
+        filename={`stock-${new Date().toISOString().slice(0, 10)}`}
         columns={EXPORT_COLUMNS}
         rows={visibleUnits}
       />
@@ -324,7 +324,7 @@ export default function InventoryStock() {
                   subtitle="available to sell"
                   icon={PackageCheck} subtitleColor={availableUnits.length > 0 ? "primary" : "muted"} />
         <StatCard title="Sold" value={soldCount.toLocaleString("en-IN")}
-                  subtitle="issued to operators and customers"
+                  subtitle="issued to customers"
                   icon={ShoppingCart} subtitleColor={soldCount > 0 ? "primary" : "muted"} />
         {/* Old stock and service are counted apart from the shelf: a used box
             waiting to be dealt with is not something that can be sold. */}
@@ -348,9 +348,7 @@ export default function InventoryStock() {
       />
 
       {/* Old stock — always shown, so it is there to find before the first box
-          arrives. Every box an operator hands back on a Box Adjustment lands
-          here (a typed number becomes a unit of ours as it arrives), and so
-          does a serviced box set aside rather than restocked. */}
+          arrives. */}
       <div className="bg-card rounded-xl border border-amber-200 dark:border-amber-500/30 shadow-sm">
         <div className="p-4 border-b flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -358,7 +356,7 @@ export default function InventoryStock() {
               <PackageX className="h-4 w-4 text-amber-600" /> Old stock
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Boxes handed back — on a Box Adjustment, or set aside after service. Held off the sellable
+              Boxes handed back, or set aside after service. Held off the sellable
               shelf: send one to service, refurbish a good one back into stock, or scrap it.
             </p>
           </div>
@@ -392,7 +390,7 @@ export default function InventoryStock() {
               {!loading && oldStock.length === 0 && (
                 <EmptyTableRow
                   colSpan={7}
-                  message="No old stock. A box an operator hands back on a Box Adjustment lands here."
+                  message="No old stock. A box handed back or set aside after service lands here."
                 />
               )}
               {!loading && oldStock.map((u) => (

@@ -76,7 +76,7 @@ export function TechnicianTeamPicker({ value, onChange, options, names, id, disa
         onValueChange={(v) => { if (v && !value.includes(v)) onChange([...value, v]); }}
         options={remaining}
         placeholder={value.length === 0 ? "Leave unassigned, or choose a technician" : "Add another technician"}
-        searchPlaceholder="Technician name or hub…"
+        searchPlaceholder="Technician name or area…"
         emptyText={remaining.length === 0 ? "Every technician is already on this job" : "No technician matches that"}
         disabled={disabled}
       />

@@ -6,9 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FilePreviewDialog } from "@/components/FilePreviewDialog";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { documentApi } from "@/lib/api/mptv/documents";
-import { documentSize, prepareEntityDocument } from "@/lib/entityDocumentFile";
+import { prepareEntityDocument } from "@/lib/entityDocumentFile";
 import { cn } from "@/lib/utils";
-import type { AttachedDocument, OperatorDocuments } from "@/types/mptv/documents";
+import type { AttachedDocument, EmployeeDocuments } from "@/types/mptv/documents";
 
 export interface EntityDocumentSlot {
   key: string;
@@ -16,104 +16,13 @@ export interface EntityDocumentSlot {
 }
 
 /**
- * File slots shown before an entity has an id.
- *
- * Uploading before create is impossible because attachments need entity_id, so
- * this holds the chosen files in the parent form. The parent posts them as soon
- * as create returns the id, making "add vehicle + file its papers" one flow.
- */
-export function StagedEntityDocuments({ slots, staged, onChange }: {
-  slots: EntityDocumentSlot[];
-  staged: Record<string, File>;
-  onChange: (next: Record<string, File>) => void;
-}) {
-  const inputs = useRef<Record<string, HTMLInputElement | null>>({});
-
-  const choose = async (slot: EntityDocumentSlot, file?: File) => {
-    if (!file) return;
-    const prepared = await prepareEntityDocument(slot.key, file);
-    if ("error" in prepared) {
-      toast.error(`${slot.label}: ${prepared.error}`);
-      return;
-    }
-    onChange({ ...staged, [slot.key]: prepared.file });
-  };
-
-  return (
-    <div className="space-y-3">
-      {slots.map((slot) => {
-        const file = staged[slot.key];
-        return (
-          <div key={slot.key} className={cn(
-            "flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3",
-            file ? "bg-card" : "border-dashed bg-muted/30",
-          )}>
-            <div className="min-w-0 flex items-center gap-3">
-              <div className={cn("rounded-lg p-2", file ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-muted")}>
-                {file
-                  ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  : <FileText className="h-4 w-4 text-muted-foreground" />}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-card-foreground">{slot.label}</p>
-                <p className="max-w-sm truncate text-xs text-muted-foreground">
-                  {file ? `${file.name} · ${documentSize(file.size)} · uploads when saved` : "Choose a PDF or image · compressed on upload"}
-                </p>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <input
-                ref={(el) => { inputs.current[slot.key] = el; }}
-                type="file"
-                className="hidden"
-                accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp"
-                data-document-category={slot.key}
-                onChange={(event) => {
-                  void choose(slot, event.target.files?.[0]);
-                  event.target.value = "";
-                }}
-              />
-              <Button type="button" size="sm" variant="outline" onClick={() => inputs.current[slot.key]?.click()}>
-                <Upload className="h-4 w-4" /> {file ? "Replace" : "Choose file"}
-              </Button>
-              {file && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Remove ${slot.label}`}
-                  onClick={() => {
-                    const next = { ...staged };
-                    delete next[slot.key];
-                    onChange(next);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
  * The documents filed against a record — one slot per thing, filled or empty.
  *
- * Vehicles need this for the insurance certificate and the RC book, employees
- * for Aadhaar and PAN, and `OperatorDocuments` has done it for operators for
- * versions. The server side is already one shared helper; this is its other
- * half, so a slot behaves the same wherever it appears.
- *
- * `OperatorDocuments` is deliberately left alone. Its KYC-specific create
- * staging includes a photograph and operator-only rules. Vehicle create uses
- * the small generic staging control above; saved vehicle and employee records
- * continue to use this server-backed panel.
+ * Used for an employee's Aadhaar, PAN and other papers. The server side is one
+ * shared helper; this is its other half.
  */
 export function EntityDocumentsPanel({ entity, id, title, description, className, onDocsChange }: {
-  entity: "vehicles" | "employees";
+  entity: "employees";
   id: number;
   title?: string;
   description?: string;
@@ -123,9 +32,9 @@ export function EntityDocumentsPanel({ entity, id, title, description, className
    * page around the panel can react — a staff page shows the photograph in its
    * header and has to change it the moment a new one is filed here.
    */
-  onDocsChange?: (docs: OperatorDocuments | null) => void;
+  onDocsChange?: (docs: EmployeeDocuments | null) => void;
 }) {
-  const [docs, setDocs]       = useState<OperatorDocuments | null>(null);
+  const [docs, setDocs]       = useState<EmployeeDocuments | null>(null);
   // A ref, so a parent passing a fresh arrow each render cannot re-run the effect.
   const docsChanged = useRef(onDocsChange);
   docsChanged.current = onDocsChange;

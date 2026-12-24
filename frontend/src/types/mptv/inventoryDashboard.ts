@@ -36,20 +36,10 @@ export interface InventoryDashboard {
       employee_name: string | null; purpose: string; moved_at: string; hours_out: number;
     }>;
   };
-  vehicles: {
-    total: number; on_order: number; active: number; in_service: number;
-    awaiting_setup: number; out_count: number; stale_count: number;
-    available: number; longest_out: number;
-    out: Array<{
-      id: number; registration: string; make: string; model: string;
-      employee_name: string | null; purpose: string; destination: string;
-      taken_at: string; hours_out: number;
-    }>;
-  };
   maintenance: {
     overdue_count: number; due_count: number; approaching_count: number; expiring_count: number;
     items: Array<{
-      kind: "machine" | "vehicle"; id: number; code: string; label: string;
+      kind: "machine"; id: number; code: string; label: string;
       due_on: string; days_left: number; state: "overdue" | "due" | "approaching";
     }>;
     expiring: Array<{ id: number; code: string; label: string; expiry_date: string; days_left: number }>;

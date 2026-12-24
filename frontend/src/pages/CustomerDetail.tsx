@@ -208,12 +208,12 @@ export default function CustomerDetail() {
               <CustomerContactItem icon={MapPin} label="Location" value={customerLocation} href={`https://www.google.com/maps?q=${customer.latitude},${customer.longitude}`} external />
               <CustomerContactItem icon={CalendarDays} label="Connection date" value={formatDate(customer.connection_date)} />
             </div>
-            <p>{customer.code || customer.customer_code} <span>·</span> {dash(customer.area)} <span>·</span> Hub {dash(customer.hub_name)}</p>
+            <p>{customer.code || customer.customer_code} <span>·</span> {dash(customer.area)} <span>·</span> Area {dash(customer.hub_name)}</p>
           </div>
         </div>
 
         <div className="customer-header-actions">
-          {/* Solid, not outline — the same filled blue as Edit Operator. Both
+          {/* Solid, not outline — the same filled blue as Edit. Both
               pages already resolve --primary to the same deeper blue; the only
               thing making this one white was the outline variant. */}
           <Button size="sm" onClick={() => navigate(`/customers/${customer.id}/edit`)}>
@@ -349,7 +349,7 @@ const CUSTOMER_CARD_FIELDS: SectionField[] = [
     options: Object.entries(LINE_TYPE_LABELS).map(([value, label]) => ({ value, label })),
   },
   { key: "connection_date", label: "Connection date", type: "date" },
-  { key: "area", label: "Area" },
+  { key: "area", label: "Locality" },
   { key: "address", label: "Address", type: "textarea", rows: 2 },
 ];
 
@@ -397,8 +397,8 @@ function CustomerDetailsCard({ customer, onEdit, onMap, onCopy, onCall, onWhatsA
           title="Location"
           footer={<button type="button" className="customer-map-link" onClick={onMap}><MapPin className="h-3.5 w-3.5" />View on map</button>}
         >
-          <DetailItem label="Hub" value={dash(customer.hub_name)} />
-          <DetailItem label="Area" value={dash(customer.area)} />
+          <DetailItem label="Area" value={dash(customer.hub_name)} />
+          <DetailItem label="Locality" value={dash(customer.area)} />
           <DetailItem
             label="Coordinates"
             value={<span className="customer-coordinate">{coords(customer.latitude, customer.longitude, 5)} <button type="button" onClick={onCopy} aria-label="Copy coordinates"><Copy className="h-3.5 w-3.5" /></button></span>}
@@ -462,7 +462,7 @@ function RechargeSummaryCard({ customer, latest, billingText, onOpen, onViewAll 
 
 /**
  * Stock SOLD to this customer, reached through the sale (migration 174) — the
- * counterpart to the operator page's "boxes with this operator". Distinct from
+ * what this customer holds. Distinct from
  * Machines Installed above: that is equipment sitting on the connection, this is
  * what was sold across the counter, each row opening the unit it names.
  */
@@ -542,8 +542,8 @@ function RechargeRow({ recharge }: { recharge: CustomerDetailType["recharges"][n
 function CustomerDocumentsPanel() {
   return (
     <section className="customer-panel">
-      <PanelHeading icon={FileText} title="Documents" description="Customer documents are not currently required or stored by MP TV." />
-      <EmptyState icon={FileText} title="No customer document slots" detail="Operator, employee and vehicle documents are managed in their respective records." />
+      <PanelHeading icon={FileText} title="Documents" description="Customer documents are not currently required or stored." />
+      <EmptyState icon={FileText} title="No customer document slots" detail="Employee documents are managed on the employee record." />
     </section>
   );
 }

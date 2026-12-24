@@ -29,7 +29,7 @@ export interface Product {
   /**
    * For a serialised item only — its units live in `machines`, not `stock_qty`,
    * so the detail page reads these instead (AdminProductsController::show). A
-   * Box/ONT only leaves the shelf by being SOLD to an operator or customer (it
+   * Box/ONT only leaves the shelf by being SOLD to a customer (it
    * is never issued to a technician), so the buckets are on-the-shelf, sold, and
    * everything received. Absent for a plain-stock item.
    */
@@ -40,7 +40,7 @@ export interface Product {
    * The sellable subset of `serialised_in_stock` — the units nobody has put on
    * an order yet. A unit sitting on a draft sales order is still physically on
    * the shelf, so it counts in `serialised_in_stock`, but offering it on a
-   * second order is how one serial reaches two operators. Sent by the LIST
+   * second order is how one serial reaches two customers. Sent by the LIST
    * endpoint, which is where the pickers read from.
    */
   serialised_free?: number;
