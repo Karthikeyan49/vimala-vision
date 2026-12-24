@@ -13,7 +13,7 @@
  * contradicting each other about what red means.
  */
 
-export type Accent = "sky" | "violet" | "amber" | "emerald" | "rose" | "teal" | "indigo" | "slate" | "orange";
+export type Accent = "brand" | "sky" | "violet" | "amber" | "emerald" | "rose" | "teal" | "indigo" | "slate" | "orange";
 
 export interface AccentClasses {
   /** Tinted surface, for an icon chip or a tile background. */
@@ -25,6 +25,8 @@ export interface AccentClasses {
 }
 
 export const ACCENTS: Record<Accent, AccentClasses> = {
+  /** The brand navy: the same colour as the main buttons and the selected menu item. */
+  brand: { tile: "bg-primary/10", icon: "text-primary", border: "border-primary/25" },
   sky: {
     tile: "bg-sky-50 dark:bg-sky-500/10",
     icon: "text-sky-600 dark:text-sky-400",

@@ -11,12 +11,13 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { canOpenPath, isWritePath, moduleForPath } from "@/lib/navigation";
+import { canOpenPath, isWritePath, moduleForPath, sections } from "@/lib/navigation";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { TechLayout } from "@/components/TechLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { VersionWatcher } from "@/components/VersionWatcher";
 import NotFound from "./pages/NotFound";
+import { NotBuilt } from "@/components/NotBuilt";
 
 // Core
 const Dashboard    = lazy(() => import("./pages/Dashboard"));
@@ -260,12 +261,12 @@ function ProtectedRoutes() {
           {/* /new before /:id — otherwise "new" is captured as a ticket id. */}
           <Route path="/tickets/new"          element={<TicketFormPage />} />
           <Route path="/tickets/:id"          element={<TicketDetail />} />
-          <Route path="/hubs"                 element={<Hubs />} />
+          <Route path="/areas"                 element={<Hubs />} />
           {/* §6.1 — a hub is a record, so creating and editing one is a
               route with an address, not a popup over the list. */}
-          <Route path="/hubs/new"             element={<HubForm />} />
-          <Route path="/hubs/:id/edit"        element={<HubForm />} />
-          <Route path="/hubs/:id"             element={<HubDetail />} />
+          <Route path="/areas/new"             element={<HubForm />} />
+          <Route path="/areas/:id/edit"        element={<HubForm />} />
+          <Route path="/areas/:id"             element={<HubDetail />} />
           {/* Inventory — §6 / §7 */}
           {/* Kept as a redirect rather than deleted: the dashboard, the tab
               strip and anybody's bookmarks still point here, and a 404 is a
@@ -382,6 +383,10 @@ function ProtectedRoutes() {
           <Route path="/user-management"      element={<UserManagement />} />
           <Route path="/settings"             element={<SettingsPage />} />
           <Route path="/contact"              element={<Contact />} />
+          {/* On the menu, not built yet. */}
+          {sections.flatMap((s) => s.items).filter((i) => i.notBuilt).map((i) => (
+            <Route key={i.url} path={i.url} element={<NotBuilt title={i.title} />} />
+          ))}
           {/* Your own account. Outside the module map on purpose — everybody
               signed in has exactly one, including somebody granted nothing. */}
           <Route path="/profile"              element={<MyProfile />} />

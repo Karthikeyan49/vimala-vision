@@ -1,25 +1,12 @@
-import { useState } from "react";
 import { BRAND } from "@/brand";
 import { cn } from "@/lib/utils";
 
-type BrandLogoProps = {
-  className?: string;
-  fallbackClassName?: string;
-};
-
-export function BrandLogo({ className, fallbackClassName }: BrandLogoProps) {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return <span className={cn("font-bold tracking-tight text-foreground", fallbackClassName)}>{BRAND.name}</span>;
-  }
-
-  return (
-    <img
-      src="/vimala-logo.png"
-      alt={BRAND.name}
-      className={cn("h-10 w-auto object-contain", className)}
-      onError={() => setFailed(true)}
-    />
-  );
+/**
+ * The company name as text. The client has not sent a logo yet, and none is to be invented;
+ * when it arrives, this is the one place to put the image.
+ */
+export function BrandLogo({ className }: { className?: string }) {
+  return <span className={cn("block whitespace-nowrap font-extrabold tracking-tight text-primary", className)}>{BRAND.name}</span>;
 }
+
+export default BrandLogo;

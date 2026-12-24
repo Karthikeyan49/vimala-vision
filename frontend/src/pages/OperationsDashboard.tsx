@@ -560,7 +560,7 @@ export default function OperationsDashboard() {
           <Panel
             icon={MapPin} accent="emerald" title="Open by hub" subtitle="Where the open work actually is."
             action={(
-              <Button variant="outline" size="sm" onClick={() => navigate("/hubs")}>
+              <Button variant="outline" size="sm" onClick={() => navigate("/areas")}>
                 View all
               </Button>
             )}
@@ -602,7 +602,7 @@ export default function OperationsDashboard() {
               {!loading && hubs.length > HUB_LIMIT && (
                 <button
                   type="button"
-                  onClick={() => navigate("/hubs")}
+                  onClick={() => navigate("/areas")}
                   className="w-full p-3 text-center text-xs text-primary transition-colors hover:bg-muted/30"
                 >
                   {hubs.length - HUB_LIMIT} more hubs

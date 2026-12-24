@@ -188,7 +188,7 @@ export default function InventoryItemDetail() {
       const key  = u.hub_id > 0 ? `h${u.hub_id}` : "none";
       const row  = by.get(key) ?? {
         key,
-        href:   u.hub_id > 0 ? `/hubs/${u.hub_id}` : "",
+        href:   u.hub_id > 0 ? `/areas/${u.hub_id}` : "",
         name:   u.hub_id > 0 ? (u.hub_name ?? `Hub ${u.hub_id}`) : "Not at a hub",
         detail: u.hub_id > 0 ? "" : "on the shelf or unplaced",
         count:  0,

@@ -528,7 +528,7 @@ export default function EmployeeDetail() {
               <button
                 key={hub.id}
                 type="button"
-                onClick={() => navigate(`/hubs/${hub.id}`)}
+                onClick={() => navigate(`/areas/${hub.id}`)}
                 className="flex items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted/40"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

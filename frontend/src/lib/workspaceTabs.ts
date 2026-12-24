@@ -8,8 +8,12 @@
  */
 
 export interface WorkspaceTab {
-  /** Route path. Also the identity of the tab: one tab per path. */
+  /** Route pathname. Also the identity of the tab: one tab per pathname. */
   url: string;
+  /** Last query string visited on this tab (e.g. "?tab=backup"). */
+  search?: string;
+  /** Last URL hash visited on this tab (e.g. "#section"). */
+  hash?: string;
   title: string;
   /** Pinned tabs are exempt from the cap and cannot be closed by eviction. */
   pinned?: boolean;
@@ -21,6 +25,11 @@ export interface WorkspaceTab {
    * change nothing else.
    */
   visitedAt?: number;
+}
+
+/** Full address to navigate to when returning to a tab (pathname + remembered query/hash). */
+export function tabHref(tab: Pick<WorkspaceTab, "url" | "search" | "hash">): string {
+  return `${tab.url}${tab.search ?? ""}${tab.hash ?? ""}`;
 }
 
 /**
@@ -87,17 +96,22 @@ export function openTab(
   tabs: WorkspaceTab[],
   tab: WorkspaceTab,
   now: number = Date.now(),
+  preserveTitle: boolean = false,
 ): WorkspaceTab[] {
+  const search = tab.search ?? "";
+  const hash = tab.hash ?? "";
   if (tabs.some((t) => t.url === tab.url)) {
     return tabs.map((t) =>
-      // Keep the position and the pin, but let a renamed page (a receipt id
-      // resolving late) correct its own label.
-      t.url === tab.url ? { ...t, title: tab.title, visitedAt: now } : t,
+      // Keep the position and the pin, update remembered query/hash, and keep
+      // a record page's custom title when only its query/hash changed.
+      t.url === tab.url
+        ? { ...t, search, hash, title: preserveTitle ? t.title : tab.title, visitedAt: now }
+        : t,
     );
   }
 
   const [pinned, unpinned] = partition(tabs);
-  const next = [...pinned, ...unpinned, { ...tab, visitedAt: now }];
+  const next = [...pinned, ...unpinned, { ...tab, search, hash, visitedAt: now }];
   return evict(next, tab.url);
 }
 
@@ -116,10 +130,6 @@ export function togglePin(tabs: WorkspaceTab[], url: string): WorkspaceTab[] {
   const flipped = tabs.map((t) => (t.url === url ? { ...t, pinned: !t.pinned } : t));
   const [pinned, unpinned] = partition(flipped);
   return [...pinned, ...unpinned];
-}
-
-export function isPinned(tabs: WorkspaceTab[], url: string): boolean {
-  return !!tabs.find((t) => t.url === url)?.pinned;
 }
 
 /**
@@ -145,21 +155,9 @@ export function neighbourOf(tabs: WorkspaceTab[], url: string): string | null {
   const i = tabs.findIndex((t) => t.url === url);
   if (i === -1) return null;
   const right = tabs[i + 1];
-  if (right) return right.url;
+  if (right) return tabHref(right);
   const left = tabs[i - 1];
-  return left ? left.url : null;
-}
-
-/**
- * Should the strip be on screen at all?
- *
- * One tab that is the page you are on would only repeat the heading. But
- * hiding the strip when the last unpinned tab closed beside a pinned one
- * looked exactly like the pin had been closed too — so anything pinned keeps
- * the strip visible on its own.
- */
-export function shouldShowStrip(tabs: WorkspaceTab[]): boolean {
-  return tabs.length > 1 || tabs.some((t) => t.pinned);
+  return left ? tabHref(left) : null;
 }
 
 /**
@@ -185,6 +183,8 @@ export function readStoredTabs(raw: string | null): WorkspaceTab[] {
       )
       .map((t) => ({
         url: t.url,
+        search: typeof t.search === "string" && (t.search === "" || t.search.startsWith("?")) ? t.search : "",
+        hash: typeof t.hash === "string" && (t.hash === "" || t.hash.startsWith("#")) ? t.hash : "",
         title: t.title,
         pinned: t.pinned === true,
         visitedAt: typeof t.visitedAt === "number" ? t.visitedAt : 0,
@@ -197,4 +197,11 @@ export function readStoredTabs(raw: string | null): WorkspaceTab[] {
   } catch {
     return [];
   }
+}
+
+/** The event a record page sends to put its document number on its tab ("PO-00001" rather than "1"). */
+export const TAB_TITLE_EVENT = "workspace-tab-title";
+
+export function setTabTitle(url: string, title: string): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(TAB_TITLE_EVENT, { detail: { url, title } }));
 }

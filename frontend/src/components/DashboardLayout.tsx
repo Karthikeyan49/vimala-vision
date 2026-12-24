@@ -1,6 +1,8 @@
 import React, { useState, createContext } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { KeyboardProvider } from "@/lib/keyboard/KeyboardProvider";
+import { RelatedTabs } from "@/components/RelatedTabs";
 import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard";
 import { TopNavbar } from "@/components/TopNavbar";
 import { ModulesDialog } from "@/components/ModulesDialog";
@@ -60,7 +62,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <AppSidebar />
             <div className="flex-1 flex flex-col min-w-0">
               <TopNavbar />
-              <main className="flex-1 overflow-auto p-4 md:p-6">{children}</main>
+              <main className="flex-1 overflow-auto p-4 md:p-6">
+                <RelatedTabs />
+                {children}
+              </main>
             </div>
           </div>
           <ModulesDialog open={modulesDialogOpen} onOpenChange={setModulesDialogOpen} />
@@ -69,6 +74,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               with useUnsavedChanges() and call useDiscardConfirm() at their
               exits; with nothing dirty this renders nothing and costs nothing. */}
           <UnsavedChangesGuard />
+          <KeyboardProvider />
         </DashboardLayoutContext.Provider>
       </SidebarProvider>
   );

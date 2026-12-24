@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Pin, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { routeIcon, routeTitle } from "@/lib/navigation";
+import { useDiscardConfirm } from "@/components/UnsavedChangesGuard";
 import {
   clearOthers,
   closeTab as closeTabIn,
   neighbourOf,
   openTab,
   readStoredTabs,
-  shouldShowStrip,
+  TAB_TITLE_EVENT,
+  tabHref,
   TABS_STORAGE_KEY,
   togglePin,
   type WorkspaceTab,
@@ -29,6 +31,8 @@ import {
 export function WorkspaceTabs() {
   const location = useLocation();
   const navigate = useNavigate();
+  const confirmDiscard = useDiscardConfirm();
+  const homePath = "/";
   const [tabs, setTabs] = useState<WorkspaceTab[]>(() =>
     readStoredTabs(typeof window === "undefined" ? null : sessionStorage.getItem(TABS_STORAGE_KEY)),
   );
@@ -38,12 +42,35 @@ export function WorkspaceTabs() {
   const [overflowing, setOverflowing] = useState(false);
 
   const path = location.pathname;
+  const search = location.search;
+  const hash = location.hash;
+  const navType = useNavigationType();
+  const prevPath = useRef(path);
 
   // Record the visit. Runs after navigation, so the tab for the page you are
   // on always exists — including on a cold load straight into a deep link.
+  // Also remembers the last query/hash per pathname so returning via the tab
+  // strip restores the selected sub-tab or filters (GA4C-20).
   useEffect(() => {
-    setTabs((prev) => openTab(prev, { url: path, title: routeTitle(path) }));
-  }, [path]);
+    const from = prevPath.current;
+    const samePath = from === path;
+    prevPath.current = path;
+    setTabs((prev) => {
+      const replaced = navType === "REPLACE" && !samePath && !prev.find((t) => t.url === from)?.pinned ? closeTabIn(prev, from) : prev;
+      return openTab(replaced, { url: path, search, hash, title: routeTitle(path) }, Date.now(), samePath);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, search, hash]);
+
+  // A record page names its own tab once it knows its document number.
+  useEffect(() => {
+    const rename = (e: Event) => {
+      const { url, title } = (e as CustomEvent<{ url: string; title: string }>).detail ?? {};
+      if (url && title) setTabs((prev) => prev.map((t) => (t.url === url ? { ...t, title } : t)));
+    };
+    window.addEventListener(TAB_TITLE_EVENT, rename);
+    return () => window.removeEventListener(TAB_TITLE_EVENT, rename);
+  }, []);
 
   useEffect(() => {
     try {
@@ -92,8 +119,14 @@ export function WorkspaceTabs() {
     // Work out where to go *before* dropping it, while the neighbours are
     // still in the list.
     const goTo = url === path ? neighbourOf(tabs, url) : null;
-    setTabs((prev) => closeTabIn(prev, url));
-    if (url === path) navigate(goTo ?? "/");
+    const remove = () => {
+      setTabs((prev) => closeTabIn(prev, url));
+      if (url === path) navigate(goTo ?? homePath);
+    };
+    // Keep the tab until discard is accepted. An inactive tab holds no mounted
+    // draft; closing it does not leave the active form.
+    if (url === path) confirmDiscard(remove);
+    else remove();
   };
 
   /**
@@ -107,12 +140,7 @@ export function WorkspaceTabs() {
     setTabs((prev) => togglePin(prev, url));
   };
 
-  // One tab, and it is the page you are on: the strip would only be telling
-  // you what the heading already says. Anything pinned keeps it visible on its
-  // own — hiding the strip as the last unpinned tab closed looked exactly like
-  // the pin had been closed too.
-  if (!shouldShowStrip(tabs)) return null;
-
+  // Always shown, even with one tab: a strip that appeared on the first move to another page pushed the page down.
   return (
     <div className="flex h-11 items-stretch border-t border-border bg-muted/40">
       {overflowing && (
@@ -121,7 +149,7 @@ export function WorkspaceTabs() {
           onClick={() => jump(-1)}
           aria-label="Scroll tabs left"
           title="Earlier tabs"
-          className="flex shrink-0 items-center border-r border-border/70 px-1.5 text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+          className="flex shrink-0 cursor-pointer items-center border-r border-border/70 px-1.5 text-foreground/75 transition-colors hover:bg-card hover:text-foreground"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -159,8 +187,8 @@ export function WorkspaceTabs() {
               )}
               <button
                 type="button"
-                onClick={() => navigate(tab.url)}
-                className="flex items-center gap-1.5 py-2.5 pl-3 pr-1.5"
+                onClick={() => navigate(tabHref(tab))}
+                className="flex cursor-pointer items-center gap-1.5 py-2.5 pl-3 pr-1.5"
                 title={tab.title}
               >
                 {/* The same glyph the sidebar gives this page, so a tab is
@@ -168,7 +196,7 @@ export function WorkspaceTabs() {
                     what makes a long strip scannable rather than a wall of
                     similar-length words. */}
                 <Icon className={cn("h-3.5 w-3.5 shrink-0", active && "text-primary")} />
-                <span className="block max-w-[10rem] truncate">{tab.title}</span>
+                <span className="block max-w-[16rem] truncate">{tab.title}</span>
               </button>
               {/* A pinned tab has no close button: you asked for it to stay, so
                   it should not sit one stray click from gone. The pin itself is
@@ -189,7 +217,7 @@ export function WorkspaceTabs() {
                   aria-label={`Close ${tab.title}`}
                   title={`Close ${tab.title}`}
                   className={cn(
-                    "mr-2 rounded p-0.5 transition-colors hover:bg-destructive/10 hover:text-destructive",
+                    "mr-2 cursor-pointer rounded p-0.5 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100",
                     // Kept out of the way until the tab is pointed at, so a row
                     // of tabs reads as labels rather than close buttons.
                     active ? "opacity-70" : "opacity-0 group-hover:opacity-70",
@@ -209,7 +237,7 @@ export function WorkspaceTabs() {
           onClick={() => jump(1)}
           aria-label="Scroll tabs right"
           title="Later tabs"
-          className="flex shrink-0 items-center border-l border-border/70 px-1.5 text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+          className="flex shrink-0 cursor-pointer items-center border-l border-border/70 px-1.5 text-foreground/75 transition-colors hover:bg-card hover:text-foreground"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -223,7 +251,7 @@ export function WorkspaceTabs() {
           type="button"
           onClick={() => setTabs((prev) => clearOthers(prev, path))}
           title="Close every tab except the page you are on and anything pinned"
-          className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
         >
           Clear all
         </button>

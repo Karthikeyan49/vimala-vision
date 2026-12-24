@@ -200,7 +200,7 @@ export default function Hubs() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={() => navigate("/hubs/new")}><Plus className="h-4 w-4" /> Add Hub</Button>
+          <Button onClick={() => navigate("/areas/new")}><Plus className="h-4 w-4" /> Add Hub</Button>
           <ExportMenu onExport={() => setExportOpen(true)} ariaLabel="More hub actions" />
         </div>
       </header>
@@ -272,7 +272,7 @@ export default function Hubs() {
                     {loading && Array.from({ length: 7 }).map((_, row) => <tr key={row}>{Array.from({ length: 12 }).map((__, cell) => <td key={cell}><Skeleton className="h-4 w-16" /></td>)}</tr>)}
                     {!loading && paging.rows.length === 0 && <EmptyTableRow colSpan={12} message="No hubs match these filters" />}
                     {!loading && paging.rows.map((hub) => (
-                      <tr key={hub.id} className={ROW_OPEN_CLASS} {...rowOpenProps(() => navigate(`/hubs/${hub.id}`))}>
+                      <tr key={hub.id} className={ROW_OPEN_CLASS} {...rowOpenProps(() => navigate(`/areas/${hub.id}`))}>
                         <td><strong className="hubs-code">{hub.hub_code}</strong></td>
                         <td><span className="hubs-name"><MapPin className="h-3.5 w-3.5" />{hub.name}</span></td>
                         <td className="hubs-muted">{dash(hub.area)}</td><td className="hubs-muted">{dash(hub.taluk)}</td>
@@ -280,7 +280,7 @@ export default function Hubs() {
                         <td>{hub.radius_km} km</td><td><Coordinate value={coords(hub.latitude, hub.longitude)} /></td>
                         <td>{hub.operator_count.toLocaleString("en-IN")}</td><td>{hub.customer_count.toLocaleString("en-IN")}</td><td>{hub.open_ticket_count.toLocaleString("en-IN")}</td>
                         <td><span className={cn("hubs-status", `hubs-status--${hub.status}`)}><i />{hub.status === "active" ? "Active" : "Inactive"}</span></td>
-                        <td className="hubs-actions-cell" {...stopRowOpen<HTMLTableCellElement>()}><HubActions hub={hub} onView={() => navigate(`/hubs/${hub.id}`)} onEdit={() => navigate(`/hubs/${hub.id}/edit`)} onDelete={() => setDeleting(hub)} /></td>
+                        <td className="hubs-actions-cell" {...stopRowOpen<HTMLTableCellElement>()}><HubActions hub={hub} onView={() => navigate(`/areas/${hub.id}`)} onEdit={() => navigate(`/areas/${hub.id}/edit`)} onDelete={() => setDeleting(hub)} /></td>
                       </tr>
                     ))}
                   </tbody>

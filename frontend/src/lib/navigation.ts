@@ -1,174 +1,115 @@
 import {
-  Wrench,
-  LayoutDashboard,
-  Users,
-  Building2,
-  Cable,
-  Radio,
-  Boxes,
-  Ticket,
-  Stethoscope,
-  MapPin,
-  HardDrive,
-  ArrowLeftRight,
-  ClipboardList,
-  IndianRupee,
-  BarChart3,
-  UserCog,
-  CalendarClock,
-  CalendarDays,
-  MapPinned,
-  BadgeIndianRupee,
-  Wallet,
-  Settings,
-  FileText,
-  Headset,
-  Car,
-  Package,
-  PackageMinus,
-  PackageCheck,
-  FilePlus2,
-  CalendarCheck,
-  Factory,
-  UserRound,
+  AlertTriangle, ArrowLeftRight, BadgeIndianRupee, BarChart3, BookOpen, Boxes, Building2, CalendarClock, Camera,
+  ClipboardList, FilePlus2, FileSpreadsheet, FileText, Gauge, Headset, IndianRupee, LayoutDashboard, List,
+  MapPin, MapPinned, MessageSquare, Package, PackageCheck, PackagePlus, PackageSearch, Radio, ReceiptText, Send,
+  Settings, Stethoscope, Ticket, Truck, Undo2, Upload, UserCog, UserPlus, UserRound, Users, UserX, Wallet, Wrench,
 } from "lucide-react";
 
-export type MenuItem = { title: string; url: string; icon: typeof LayoutDashboard };
+/** A page that lives under a menu entry and is reached from the links on top of it. */
+export type RelatedPage = { title: string; url: string };
+export type MenuItem = {
+  title: string;
+  url: string;
+  icon: typeof LayoutDashboard;
+  /** Listed in the plan but not built: the page says so and shows no data. */
+  notBuilt?: boolean;
+  related?: RelatedPage[];
+};
 export type MenuSection = { label: string; items: MenuItem[] };
 
-/**
- * MP TV navigation.
- * Sections follow how the business is actually run (req.md):
- *   CRM        §1  — Operators and Customers, the two masters
- *   Operations §2  — tickets and the hub network that serves them
- *   Inventory  §6  — machines, movements and purchase requests
- *   Billing    §8  — recharge only (there is no Finance module)
- *   Field Team §3  — technicians and their GPS attendance
- *   Reports    §10
- */
+/** The modules and pages of docs/VIMALA-VISION-PLAN.md, section 5. */
 export const sections: MenuSection[] = [
   {
-    label: "Overview",
+    label: "Dashboard",
     items: [{ title: "Dashboard", url: "/", icon: LayoutDashboard }],
   },
   {
-    label: "CRM",
+    label: "Customers",
     items: [
-      { title: "Operators", url: "/operators", icon: Building2 },
-      { title: "Customers", url: "/customers", icon: Users },
-      // The backbone between hubs. It sits under CRM beside the other two
-      // "who/what a ticket is about" masters, because that is what it is —
-      // a fault is raised against a trunk exactly as it is against an operator.
-      { title: "Trunk Links", url: "/trunk-links", icon: Cable },
+      { title: "Customers",          url: "/customers",          icon: Users },
+      { title: "New connections",    url: "/new-connections",    icon: UserPlus, notBuilt: true },
+      { title: "Shifting",           url: "/shifting",           icon: ArrowLeftRight, notBuilt: true },
+      { title: "Daily upload",       url: "/daily-upload",       icon: Upload, notBuilt: true },
+      { title: "Inactive customers", url: "/inactive-customers", icon: UserX, notBuilt: true },
     ],
   },
   {
-    label: "Operations",
+    label: "Tickets",
     items: [
-      // First, because the desk lives in this module all day and every other
-      // entry here is a list you have to already know how to filter.
-      { title: "Overview", url: "/operations", icon: LayoutDashboard },
-      { title: "Tickets", url: "/tickets", icon: Ticket },
-      // §6 — the lifecycle is done by two different people, so it gets two
-      // entries. Both resolve to the Tickets module; which of them a role can
-      // usefully open is decided by the ticket verbs, not by the menu.
-      { title: "Work Board", url: "/tickets/workspace", icon: Stethoscope },
-      { title: "Hubs",    url: "/hubs",    icon: MapPin },
-      // v2 §9.5 — sits with Hubs because a patrol is a walk around them.
-      { title: "Patrol Days", url: "/patrols", icon: CalendarCheck },
+      { title: "All tickets", url: "/tickets", icon: Ticket, related: [{ title: "Overview", url: "/operations" }] },
+      { title: "Work board",  url: "/tickets/workspace", icon: Stethoscope },
+      { title: "Recovery",    url: "/recovery", icon: Undo2, notBuilt: true },
+      { title: "Areas",       url: "/areas", icon: MapPin },
     ],
   },
   {
-    // Buying runs before the stock pages it feeds: you buy, then you hold.
-    // Vendors sits with Purchase Order — the only place it is used — rather
-    // than being stranded between Purchases and the stock pages. Items no
-    // longer lives here; the catalogue moved to Inventory, which is what it
-    // describes.
-    label: "Purchase",
+    label: "Recharge",
     items: [
-      { title: "Vendors",           url: "/vendors",             icon: Factory },
-      // Migration 207 — two stages, two grants: somebody asks for goods, and
-      // somebody else confirms that as an order and sends it to the vendor.
-      { title: "Purchase Requests", url: "/purchase-requests",   icon: FilePlus2 },
-      { title: "Purchase Orders",   url: "/inventory/purchases", icon: ClipboardList },
+      { title: "Due and expired", url: "/due", icon: AlertTriangle, notBuilt: true },
+      { title: "Collections",     url: "/recharges", icon: IndianRupee, related: [{ title: "Wallet", url: "/wallet" }] },
+      { title: "Cash handover",   url: "/cash-handover", icon: Wallet, notBuilt: true },
+      { title: "Plans",           url: "/plans", icon: List, notBuilt: true },
     ],
   },
   {
-    // What we hold. Items — the catalogue every stock row, asset and vehicle
-    // names — leads, because the page that defines an item belongs ahead of the
-    // pages that consume it. Then the three holdings pages (Stock, Assets,
-    // Vehicles), which answer the same question about different things, and the
-    // movement log.
-    label: "Inventory",
+    label: "Store",
     items: [
-      // The whole lifecycle on one page, and the only place that answers
-      // "which ones, held by whom, since when".
-      { title: "Overview",          url: "/inventory/dashboard", icon: LayoutDashboard },
-      { title: "Items",             url: "/inventory/items",     icon: Package },
-      // Stock, Assets and Vehicles are three pages, not one. They answer to
-      // different people: Stock is what goes out to an operator, Assets is what
-      // MP TV owns and keeps, Vehicles is what it drives.
-      { title: "Stock",             url: "/inventory/stock",     icon: Boxes },
-      { title: "Assets",            url: "/inventory/assets",    icon: HardDrive },
-      // A sold unit back with a problem: received, sent to a service centre,
-      // back, and where it ends up — with the serial checked at every turn.
-      { title: "Returns & Service", url: "/inventory/service",   icon: Wrench },
-      // What technicians recorded on their jobs, waiting for whoever looks
-      // after the stock to approve it out of inventory (migration 208).
-      { title: "Material approvals", url: "/inventory/material-approvals", icon: PackageCheck },
-      { title: "Vehicles",          url: "/vehicles",            icon: Car },
+      { title: "Items", url: "/inventory/items", icon: Package },
+      {
+        title: "Stock", url: "/inventory/stock", icon: Boxes,
+        related: [
+          { title: "Assets", url: "/inventory/assets" },
+          { title: "Material approvals", url: "/inventory/material-approvals" },
+          { title: "Sales", url: "/sales" },
+          { title: "Overview", url: "/inventory/dashboard" },
+        ],
+      },
+      { title: "Indents",         url: "/indents", icon: PackagePlus, notBuilt: true },
+      { title: "Returns",         url: "/inventory/service", icon: Wrench },
+      { title: "Purchase orders", url: "/inventory/purchases", icon: ClipboardList, related: [{ title: "Purchase requests", url: "/purchase-requests" }] },
+      { title: "Goods receipt",   url: "/goods-receipt", icon: PackageCheck, notBuilt: true },
+      { title: "Suppliers",       url: "/vendors", icon: Truck },
     ],
   },
   {
-    // Selling to an operator is its own module. The order runs Sales Order →
-    // Confirm → Invoice → Close; what is still owed lands on Operator Dues, and
-    // the swap register sits alongside.
-    label: "Sales",
+    label: "Accounts",
     items: [
-      { title: "Sales Order",   url: "/sales",      icon: IndianRupee },
-      // Operators AND direct customers — the page carries a tab for each,
-      // so naming it after one of them was half the truth.
-      { title: "Dues", url: "/sales/dues", icon: Wallet },
-      // The swap register. It sits under Sales rather than Inventory because
-      // the money half — cash paid when there was no box to give — lands on the
-      // operator's ledger, and that ledger is on the page above this one.
-      { title: "Box Adjustments", url: "/sales/replacements", icon: ArrowLeftRight },
+      { title: "Cash and bank",     url: "/cash-bank", icon: BookOpen, notBuilt: true },
+      { title: "Expenses",          url: "/expenses", icon: ReceiptText, notBuilt: true },
+      { title: "Other income",      url: "/other-income", icon: FilePlus2, notBuilt: true },
+      { title: "Provider share",    url: "/provider-share", icon: Building2, notBuilt: true },
+      { title: "Supplier payments", url: "/supplier-payments", icon: BadgeIndianRupee, notBuilt: true },
+      { title: "GST",               url: "/gst", icon: FileSpreadsheet, notBuilt: true },
+      { title: "Profit & Loss",     url: "/profit-loss", icon: BarChart3, notBuilt: true },
     ],
   },
   {
-    label: "Billing",
+    label: "Staff",
     items: [
-      { title: "Recharge", url: "/recharges", icon: IndianRupee },
-      { title: "Wallet", url: "/wallet", icon: Wallet },
+      { title: "Employees",   url: "/employees", icon: UserCog },
+      { title: "Attendance",  url: "/hr/attendance", icon: CalendarClock, related: [{ title: "Leave", url: "/hr/leave" }] },
+      { title: "Live map",    url: "/live-map", icon: MapPinned, notBuilt: true },
+      { title: "Performance", url: "/performance", icon: Gauge, notBuilt: true },
     ],
   },
   {
-    label: "Human Resources",
+    label: "Messages",
     items: [
-      // Payroll and Advances were removed with migration 149, along with the
-      // tables behind them.
-      { title: "Employees",  url: "/employees",     icon: UserCog },
-      { title: "Attendance", url: "/hr/attendance", icon: CalendarClock },
-      // The register the leave endpoints have been filling for a while with
-      // nothing to read it. Under HR beside Attendance, because a day off and a
-      // day worked are two answers to one question and get asked together.
-      { title: "Leave Register", url: "/hr/leave", icon: CalendarDays },
+      { title: "Send to area",  url: "/send-message", icon: Send, notBuilt: true },
+      { title: "Sent messages", url: "/sent-messages", icon: MessageSquare, notBuilt: true },
     ],
   },
   {
-    label: "Intelligence",
-    items: [
-      { title: "Reports", url: "/reports", icon: BarChart3 },
-    ],
+    label: "Reports",
+    items: [{ title: "Reports", url: "/reports", icon: BarChart3 }],
   },
   {
-    label: "System",
+    label: "Settings",
     items: [
-      // One screen for logins and access, not two. User Management creates the
-      // login and sets what that person may open; there is no second page to
-      // visit and no second place for the answer to live.
-      { title: "User Management", url: "/user-management", icon: Radio },
-      { title: "Settings",        url: "/settings",        icon: Settings },
+      { title: "Business",        url: "/settings", icon: Settings },
+      { title: "Users and roles", url: "/user-management", icon: Radio },
+      { title: "Lists",           url: "/lists", icon: PackageSearch, notBuilt: true },
+      { title: "Photo clean-up",  url: "/photo-cleanup", icon: Camera, notBuilt: true },
     ],
   },
 ];
@@ -204,133 +145,84 @@ export const STAFF_ROLE_TITLES: Record<StaffRole, string> = {
  * in the browser to drift out of step with the server's.
  */
 export const MODULE_BY_PATH: Record<string, string> = {
-  "/":                  "dashboard",
-  "/operators":         "operators",
-  "/customers":         "customers",
-  "/tickets":           "tickets",
-  // The Operations overview and the Work Board are two more ways of reading
-  // the ticket queue, and each is its own menu entry — so each is its own
-  // grant, shown and hidden per page like everything else in the picker.
-  //
-  // Neither has an API of its own: both call /admin/tickets, which answers to
-  // the Tickets module. So these two keys decide whether the page is SHOWN,
-  // and the server caps them at whatever Tickets is (StaffAccess::PAGE_OF) —
-  // there is no arrangement of them that opens a ticket to somebody Tickets
-  // refuses. What L1 and L2 may each DO once inside is a separate verb rule
-  // (StaffAccess::TICKET_ACTIONS), enforced on every call.
-  "/operations":        "operations_overview",
+  "/": "dashboard",
+  "/customers": "customers",
+  "/new-connections": "customers",
+  "/shifting": "customers",
+  "/daily-upload": "customers",
+  "/inactive-customers": "customers",
+  "/tickets": "tickets",
+  // Two more ways of reading the ticket queue, each with its own grant. The
+  // server caps them at whatever Tickets is (StaffAccess::PAGE_OF).
+  "/operations": "operations_overview",
   "/tickets/workspace": "tickets_workspace",
-  "/hubs":              "hubs",
-  // The links BETWEEN hubs. Its own grant since migration 190 — the fibre
-  // backbone is read by people who have no business in the hub register, and
-  // the reverse. Mapped here because canOpenPath() runs before the route: an
-  // unmapped path is denied outright.
-  "/trunk-links":       "trunk_links",
-  "/products":          "products",
-  "/purchase-requests": "purchase_requests",
-  // Job material waiting to be approved out of stock — the inventory
-  // manager's own grant, not Tickets (migration 208).
+  "/recovery": "tickets",
+  "/areas": "hubs",
+  "/due": "recharges",
+  "/recharges": "recharges",
+  "/cash-handover": "recharges",
+  "/plans": "recharges",
+  "/wallet": "wallet",
+  "/inventory/items": "products",
+  "/products": "products",
+  "/inventory/stock": "stock",
+  "/inventory/assets": "machines",
+  // The old Machines list is a redirect to Assets. It stays mapped because
+  // canOpenPath() runs before the route does.
+  "/machines": "machines",
   "/inventory/material-approvals": "material_approvals",
-  // The supplier master. It had no grant of its own and opened with
-  // Purchases; it has one now, because who may see a vendor's terms and
-  // credit limit is not the same question as who may raise a request.
-  "/vendors":           "vendors",
-  // Purchase ORDERS (migration 207): confirming a request, sending it to the
-  // vendor, receiving and paying. Its own grant, separate from raising one.
-  "/inventory/purchases": "purchase_orders",
-  // The catalogue, counted. Same records and same API as Items, so this grant
-  // decides whether the Stock page is shown and is capped at Products; the
-  // issues it writes (/admin/stock-issues) follow it down.
-  "/inventory/stock":     "stock",
-  // Returns & Service is its own grant (migration 204 seeds it from Stock).
-  "/inventory/service":   "service_returns",
-  // The catalogue front door. Governed by Products because that is what it
-  // mostly maintains and what /products and /inventory/stock already answer to.
-  // It can also create an asset or a vehicle, and the SERVER gates each of
-  // those writes on its own module — opening this page grants a form, never
-  // the right to save through it.
-  "/inventory/items":     "products",
-  // Governed by the Machines module, which is the grant every inventory role
-  // already holds — the page is the same units under a different name.
-  "/inventory/assets":    "machines",
-  "/sales":               "sales",
-  // Both had to be granted by opening Sales, which meant showing somebody
-  // every order to let them chase a balance. Their own grants now.
-  "/sales/dues":          "operator_dues",
-  "/sales/replacements":  "box_replacements",
-  // The Machines list page is gone, but the path still resolves — to a redirect
-  // to Assets. It has to stay mapped: canOpenPath() runs before the route does,
-  // so an unmapped path is denied and the redirect never happens.
-  "/machines":            "machines",
-  // Reads across machines, vehicles, stock and purchases through one endpoint
-  // of its own, so hiding this page closes its data too rather than only
-  // taking it out of the menu. Still capped at Machines, the grant it used to
-  // ride on and the thing it mostly summarises.
   "/inventory/dashboard": "inventory_overview",
-  "/recharges":         "recharges",
-  "/wallet":            "wallet",
-  "/vehicles":          "vehicles",
-  "/patrols":           "patrols",
-  "/employees":         "employees",
-  "/hr/attendance":     "hr_attendance",
-  // Its own grant. The two are the same people and the same month, but a
-  // leave register carries reasons a person gave for being away, and that is
-  // not something everybody who checks a punch clock should read.
-  "/hr/leave":          "hr_leave",
-  "/reports":           "reports",
-  "/user-management":   "user_management",
-  "/settings":          "settings",
+  "/inventory/service": "service_returns",
+  "/indents": "stock",
+  "/goods-receipt": "purchase_orders",
+  "/inventory/purchases": "purchase_orders",
+  "/purchase-requests": "purchase_requests",
+  "/vendors": "vendors",
+  "/sales": "sales",
+  // Money pages that are not built yet: shown to whoever holds the wallet.
+  "/cash-bank": "wallet",
+  "/expenses": "wallet",
+  "/other-income": "wallet",
+  "/provider-share": "wallet",
+  "/supplier-payments": "wallet",
+  "/gst": "wallet",
+  "/profit-loss": "wallet",
+  "/employees": "employees",
+  "/hr/attendance": "hr_attendance",
+  "/hr/leave": "hr_leave",
+  "/live-map": "hr_attendance",
+  "/performance": "hr_attendance",
+  "/send-message": "settings",
+  "/sent-messages": "settings",
+  "/reports": "reports",
+  "/user-management": "user_management",
+  "/settings": "settings",
+  "/lists": "settings",
+  "/photo-cleanup": "settings",
 };
 
 /**
- * The fallback answer to "what may this role open" — req.md §5.1.
- *
- * Only used before /admin/me has answered, or if it fails. Once the server has
- * reported this login's granted modules those win, because the owner may have
- * changed them in Access Control since this file was written.
- *
- * The server is what actually enforces any of it; a link hidden here is still a
- * URL anybody can type.
+ * The fallback answer to "what may this role open", used only before
+ * /admin/me has answered, or if it fails. The server enforces the real rules.
  */
+const TICKET_PAGES = ["/", "/customers", "/operations", "/tickets", "/recovery", "/areas"];
+const STORE_PAGES = ["/products", "/inventory/items", "/machines", "/inventory/assets"];
+
 const ROLE_ROUTES: Record<Exclude<StaffRole, "admin">, string[]> = {
-  // §5.2 — L1 raises and keeps the masters current. "Inventory in and out
-  // marking" is Movements and Stock Issues.
-  l1_helpdesk: [
-    "/", "/operators", "/customers", "/operations", "/tickets", "/hubs", "/trunk-links", "/patrols",
-    "/products", "/inventory/items", "/machines", "/inventory/assets",
-  ],
-  // Everything L1 reaches plus the field work. The ticket difference is a verb
-  // rule enforced server-side, not a missing menu entry — L2 opens the same
-  // Tickets page and finds the Raise button absent.
-  l2_technical: [
-    "/", "/operators", "/customers", "/operations", "/tickets", "/tickets/workspace", "/hubs", "/trunk-links", "/patrols",
-    "/products", "/inventory/items", "/machines", "/inventory/assets",
-    "/purchase-requests", "/vehicles",
-  ],
+  l1_helpdesk: [...TICKET_PAGES, ...STORE_PAGES],
+  l2_technical: [...TICKET_PAGES, "/tickets/workspace", ...STORE_PAGES, "/purchase-requests"],
   l3_lead: [
-    "/", "/operators", "/customers", "/operations", "/tickets", "/tickets/workspace",
-    "/hubs", "/trunk-links", "/patrols",
-    "/products", "/inventory/items", "/machines", "/inventory/assets",
-    "/inventory/dashboard", "/inventory/purchases", "/inventory/stock", "/inventory/service",
-    "/purchase-requests", "/vehicles",
-    "/recharges", "/employees", "/hr/attendance", "/hr/leave", "/reports",
+    ...TICKET_PAGES, "/tickets/workspace", ...STORE_PAGES, "/inventory/dashboard", "/inventory/purchases",
+    "/inventory/stock", "/inventory/service", "/purchase-requests", "/recharges", "/employees",
+    "/hr/attendance", "/hr/leave", "/reports",
   ],
-  // The back office. No tickets, no CRM — money and the things money buys.
   account_manager: [
-    "/", "/products", "/inventory/items", "/sales", "/sales/dues", "/sales/replacements",
-    "/purchase-requests", "/machines", "/inventory/assets",
-    "/inventory/dashboard", "/inventory/purchases", "/inventory/stock", "/inventory/service",
-    "/recharges", "/employees",
-    "/reports", "/settings", "/vehicles",
+    "/", ...STORE_PAGES, "/sales", "/purchase-requests", "/inventory/dashboard", "/inventory/purchases",
+    "/inventory/stock", "/inventory/service", "/recharges", "/employees", "/reports", "/settings",
   ],
-  // A Field Technician no longer reaches this shell at all — App.tsx sends the
-  // role to the /tech portal before DashboardLayout renders. Kept because it is
-  // the honest answer to "what may this role open", and because deleting it
-  // would silently grant everything the day somebody routes them back here.
+  // Technicians get the phone app (/tech), not this shell.
   field_technician: [
-    "/", "/customers", "/tickets", "/hubs", "/trunk-links", "/machines", "/inventory/assets",
-    "/purchase-requests", "/hr/attendance",
-    "/vehicles",
+    "/", "/customers", "/tickets", "/areas", "/machines", "/inventory/assets", "/purchase-requests", "/hr/attendance",
   ],
 };
 
@@ -358,8 +250,50 @@ export function sectionsForRole(role: StaffRole | null, modules: string[] | null
   if (!modules && (!role || role === "admin")) return sections;
   const allowed = allowedPaths(role, modules);
   return sections
-    .map((s) => ({ ...s, items: s.items.filter((i) => allowed.has(i.url)) }))
+    .map((s) => ({
+      ...s,
+      items: s.items.flatMap((item) => {
+        const related = item.related?.filter((r) => allowed.has(r.url));
+        if (allowed.has(item.url)) return [{ ...item, related }];
+        // Somebody granted only a page under this entry still needs a way to it.
+        const first = related?.[0];
+        return first ? [{ ...item, title: first.title, url: first.url, related }] : [];
+      }),
+    }))
     .filter((s) => s.items.length > 0);
+}
+
+/** How long a match the menu entry is for this path: 0 is no match. */
+function matchLength(item: MenuItem, path: string): number {
+  const urls = [item.url, ...(item.related ?? []).map((r) => r.url)];
+  return Math.max(0, ...urls.map((url) => (path === url || (url !== "/" && path.startsWith(url + "/")) ? url.length : 0)));
+}
+
+/** The menu entry a path belongs to. Longest match wins. */
+export function activeItemUrl(pathname: string, items: MenuItem[]): string | null {
+  const path = normalise(pathname);
+  let best: MenuItem | null = null;
+  for (const item of items) {
+    if (matchLength(item, path) > (best ? matchLength(best, path) : 0)) best = item;
+  }
+  return best?.url ?? null;
+}
+
+/** The links shown on top of a list page that has pages under it. Empty elsewhere. */
+export function relatedPages(
+  pathname: string,
+  role: StaffRole | null = null,
+  modules: string[] | null = null,
+): RelatedPage[] {
+  const path = normalise(pathname);
+  for (const section of sectionsForRole(role, modules)) {
+    for (const item of section.items) {
+      if (!item.related?.length) continue;
+      const pages = [{ title: item.title, url: item.url }, ...item.related.filter((r) => r.url !== item.url)];
+      if (pages.length > 1 && pages.some((p) => p.url === path)) return pages;
+    }
+  }
+  return [];
 }
 
 /**
@@ -426,15 +360,13 @@ export function isWritePath(pathname: string): boolean {
  * clicking a row, so these need names too or a detail tab reads as a bare slug.
  */
 const EXTRA_ROUTE_TITLES: Record<string, string> = {
-  "/contact":         "Contact",
-  "/profile":         "My Profile",
-  "/user-management": "User Management",
+  "/contact": "Contact",
+  "/profile": "My profile",
 };
 
 const EXTRA_ROUTE_ICONS: Record<string, typeof LayoutDashboard> = {
-  "/contact":         Headset,
-  "/profile":         UserRound,
-  "/user-management": Radio,
+  "/contact": Headset,
+  "/profile": UserRound,
 };
 
 /** Trailing slashes are the same page; "/" itself is not a trailing slash. */
@@ -464,24 +396,21 @@ export function routeTitle(pathname: string): string {
   for (const section of sections) {
     for (const item of section.items) {
       if (item.url === path) return item.title;
+      const related = item.related?.find((r) => r.url === path);
+      if (related) return related.title;
     }
   }
   if (EXTRA_ROUTE_TITLES[path]) return EXTRA_ROUTE_TITLES[path];
 
-  // Detail pages are named by their record, so two open at once are told apart
-  // — "Operator" twice in the strip would be no help at all. The id is all the
-  // strip has synchronously; the page corrects the label once it has loaded.
-  const detail = path.match(/^\/(operators|customers|tickets|vendors)\/(.+)$/);
+  // Detail pages are named by their record, so two open at once are told apart.
+  const detail = path.match(/^\/(customers|tickets|vendors|areas)\/(.+)$/);
   if (detail) {
-    const singular = {
-      operators: "Operator", customers: "Customer", tickets: "Ticket", vendors: "Vendor",
-    }[detail[1]]!;
+    const singular = { customers: "Customer", tickets: "Ticket", vendors: "Supplier", areas: "Area" }[detail[1]]!;
     return `${singular} ${decodeURIComponent(detail[2])}`;
   }
 
-  // A Returns & Service case (migration 204). The page shows its SRV code.
   const serviceCase = path.match(/^\/inventory\/service\/(\d+)$/);
-  if (serviceCase) return `Service case ${serviceCase[1]}`;
+  if (serviceCase) return `Return ${serviceCase[1]}`;
 
   const last = path.split("/").filter(Boolean).pop();
   return last ? titleCaseSlug(last) : "Dashboard";
@@ -506,10 +435,11 @@ export function routeIcon(pathname: string): MenuItem["icon"] {
   }
   if (EXTRA_ROUTE_ICONS[path]) return EXTRA_ROUTE_ICONS[path];
 
-  if (/^\/vendors\//.test(path))   return Factory;
-  if (/^\/operators\//.test(path)) return Building2;
-  if (/^\/customers\//.test(path)) return Users;
-  if (/^\/tickets\//.test(path))   return Ticket;
+  for (const section of sections) {
+    const url = activeItemUrl(path, section.items);
+    const item = section.items.find((i) => i.url === url);
+    if (item && url !== "/") return item.icon;
+  }
 
   return FileText;
 }
@@ -523,12 +453,16 @@ export function findSectionByPath(
   role: StaffRole | null = null,
   modules: string[] | null = null,
 ): MenuSection | null {
+  const path = normalise(pathname);
+  let best: MenuSection | null = null;
+  let length = 0;
   for (const section of sectionsForRole(role, modules)) {
     for (const item of section.items) {
-      if (item.url === pathname) return section;
+      const n = matchLength(item, path);
+      if (n > length) { best = section; length = n; }
     }
   }
-  return null;
+  return best;
 }
 
 /**
@@ -553,8 +487,8 @@ export function getDefaultSection(
   modules: string[] | null = null,
 ): MenuSection {
   const visible = sectionsForRole(role, modules);
-  // CRM for anyone who has it; otherwise whatever their first real section is.
-  return visible.find((s) => s.label === "CRM") ?? visible[1] ?? visible[0] ?? EMPTY_SECTION;
+  // Customers for anyone who has it; otherwise their first real section.
+  return visible.find((s) => s.label === "Customers") ?? visible.find((s) => s.label !== "Dashboard") ?? visible[0] ?? EMPTY_SECTION;
 }
 
 /**
@@ -566,30 +500,16 @@ export function getDefaultSection(
  * explains itself, not on a blank frame.
  */
 export const EMPTY_SECTION: MenuSection = {
-  label: "Overview",
+  label: "Dashboard",
   items: [{ title: "Dashboard", url: "/", icon: LayoutDashboard }],
 };
 
 export const ACTIVE_MODULE_STORAGE_KEY = "erp_active_module_section";
-
-/**
- * Sections renamed during the MP TV build. Anyone whose browser still has an old
- * label in localStorage lands on the right section instead of an empty sidebar.
- */
-const LEGACY_SECTION_LABELS: Record<string, string> = {
-  Delivery:  "Operations",
-  Knowledge: "Operations",
-  Finance:   "Billing",
-  Growth:    "Intelligence",
-  Team:      "Field Team",
-  Catalog:   "Inventory",
-};
 
 export function resolveStoredSection(
   stored: string,
   role: StaffRole | null = null,
   modules: string[] | null = null,
 ): MenuSection | undefined {
-  const label = LEGACY_SECTION_LABELS[stored] ?? stored;
-  return sectionsForRole(role, modules).find((s) => s.label === label);
+  return sectionsForRole(role, modules).find((s) => s.label === stored);
 }

@@ -580,12 +580,12 @@ export default function HubFormPage() {
       .then((res) => setItem(res.data))
       .catch((err) => {
         toast.error(err instanceof Error ? err.message : "Could not load that hub");
-        navigate("/hubs", { replace: true });
+        navigate("/areas", { replace: true });
       })
       .finally(() => setLoading(false));
   }, [id, navigate]);
 
-  const back = () => navigate(isEdit && id ? `/hubs/${id}` : "/hubs", { replace: true });
+  const back = () => navigate(isEdit && id ? `/areas/${id}` : "/areas", { replace: true });
 
   const form = loading ? (
     <div className="hub-form-loading" aria-label="Loading hub form">
@@ -603,7 +603,7 @@ export default function HubFormPage() {
       <nav className="hub-form-breadcrumb" aria-label="Breadcrumb">
         <button type="button" onClick={() => confirmDiscard(() => navigate("/", { replace: true }))} aria-label="Dashboard"><Home /></button>
         <ChevronRight aria-hidden="true" />
-        <button type="button" onClick={() => confirmDiscard(() => navigate("/hubs", { replace: true }))}>Hubs</button>
+        <button type="button" onClick={() => confirmDiscard(() => navigate("/areas", { replace: true }))}>Hubs</button>
         <ChevronRight aria-hidden="true" />
         <span>{isEdit ? "Edit Hub" : "New Hub"}</span>
       </nav>
@@ -619,7 +619,7 @@ export default function HubFormPage() {
             </p>
           </div>
         </div>
-        <Button type="button" variant="outline" onClick={() => confirmDiscard(() => navigate("/hubs", { replace: true }))}>
+        <Button type="button" variant="outline" onClick={() => confirmDiscard(() => navigate("/areas", { replace: true }))}>
           <ArrowLeft /> Back to Hubs
         </Button>
       </header>

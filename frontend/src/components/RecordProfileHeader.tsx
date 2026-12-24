@@ -42,7 +42,7 @@ export interface ProfileFact {
 }
 
 export interface RecordProfileHeaderProps {
-  /** Where the breadcrumb goes back to, e.g. "/hubs". */
+  /** Where the breadcrumb goes back to, e.g. "/areas". */
   backTo: string;
   /** What that place is called, e.g. "Hubs". */
   backLabel: string;

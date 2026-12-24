@@ -279,7 +279,7 @@ class AdminGlobalSearchController
                 $r['radius_km'] . ' km radius',
             ])),
             'meta'     => (int)$r['customer_count'] . ' customers',
-            'url'      => self::listUrl('/hubs', $q),
+            'url'      => self::listUrl('/areas', $q),
         ], $rows);
     }
 }

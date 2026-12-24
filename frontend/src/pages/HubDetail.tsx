@@ -61,7 +61,7 @@ export default function HubDetail() {
       .then((res) => setHub(res.data))
       .catch((err) => {
         toast.error(err instanceof Error ? err.message : "Hub not found");
-        navigate("/hubs");
+        navigate("/areas");
       })
       .finally(() => setLoading(false));
   }, [id, navigate]);
@@ -161,7 +161,7 @@ export default function HubDetail() {
           to scale on it — rather than on two coordinate numbers nobody can
           read. The people and money facts sit a card below, as reference. */}
       <RecordProfileHeader
-        backTo="/hubs"
+        backTo="/areas"
         backLabel="Hubs"
         crumb={hub.hub_code || `Hub ${hub.id}`}
         icon={Building2}
@@ -192,7 +192,7 @@ export default function HubDetail() {
           />
         }
         actions={
-          <Button size="sm" onClick={() => navigate(`/hubs/${hub.id}/edit`)}>
+          <Button size="sm" onClick={() => navigate(`/areas/${hub.id}/edit`)}>
             <Pencil className="h-4 w-4" /> Edit Hub
           </Button>
         }
@@ -465,7 +465,7 @@ export default function HubDetail() {
         <SectionCard
           title="Notes"
           className="hub-notes-panel"
-          headerAction={<Button variant="ghost" size="sm" onClick={() => navigate(`/hubs/${hub.id}/edit`)}><Pencil className="h-3.5 w-3.5" /> Edit</Button>}
+          headerAction={<Button variant="ghost" size="sm" onClick={() => navigate(`/areas/${hub.id}/edit`)}><Pencil className="h-3.5 w-3.5" /> Edit</Button>}
         >
           {hub.notes ? (
             <p className="text-sm text-card-foreground whitespace-pre-line">{hub.notes}</p>
