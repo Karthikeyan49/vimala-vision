@@ -87,7 +87,7 @@ export function VendorFormDialog({ open, onOpenChange, vendor, initialName, onSa
       title={vendor ? `Edit ${vendor.name}` : "Add a vendor"}
       saving={saving}
       onSubmit={submit}
-      submitLabel={vendor ? "Save Changes" : "Add vendor"}
+      submitLabel={vendor ? "Save Changes" : "Add supplier"}
       contentClassName={pageMode ? "h-[100dvh] max-h-none max-w-none overflow-y-auto rounded-none border-0" : "max-w-2xl"}
     >
       <VendorFields form={form} set={set} />

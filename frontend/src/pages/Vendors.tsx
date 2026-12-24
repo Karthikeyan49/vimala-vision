@@ -123,7 +123,7 @@ export default function Vendors() {
         </div>
         <div className="flex items-center gap-2">
           <Button onClick={() => navigate("/vendors/new")}>
-            <Plus className="h-4 w-4" /> Add Vendor
+            <Plus className="h-4 w-4" /> New supplier
           </Button>
           <ExportMenu onExport={() => setExportOpen(true)} ariaLabel="More supplier actions" />
         </div>
@@ -246,7 +246,7 @@ export default function Vendors() {
                   <td className="py-3 px-4">
                     <RowActionsMenu ariaLabel={`Actions for ${v.name}`}>
                       <DropdownMenuItem onClick={() => navigate(`/vendors/${v.id}/edit`)}>
-                        <Pencil className="h-4 w-4" /> Edit vendor
+                        <Pencil className="h-4 w-4" /> Edit supplier
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem

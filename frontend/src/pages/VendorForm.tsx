@@ -108,13 +108,13 @@ export default function VendorForm() {
 
   return (
     <FormPage
-      title={isEdit ? `Edit ${name || "Vendor"}` : "New Vendor"}
+      title={isEdit ? `Edit ${name || "Supplier"}` : "New supplier"}
       description={
         isEdit
           ? "Changes apply everywhere this supplier appears, including purchases already raised."
           : "Add a supplier so purchase lines can be raised against them."
       }
-      backLabel={isEdit ? "Vendor" : "Vendors"}
+      backLabel={isEdit ? "Supplier" : "Suppliers"}
       onBack={() => confirmDiscard(leave)}
       headerIcon={
         <span
@@ -150,7 +150,7 @@ export default function VendorForm() {
             <Button type="submit" disabled={saving}>
               {saving
                 ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Saving…</>
-                : <><Save className="h-4 w-4" /> {isEdit ? "Save Changes" : "Save Vendor"}</>}
+                : <><Save className="h-4 w-4" /> {isEdit ? "Save Changes" : "Save supplier"}</>}
             </Button>
           </div>
         </form>
