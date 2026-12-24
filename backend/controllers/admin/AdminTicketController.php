@@ -2,16 +2,9 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Admin Ticket Controller (req.md §2)
+ * Admin Ticket Controller (req.md §2)
  *
- * Ticket origin depends on customer type (§2.1):
- *   Direct Customer   → the customer calls the Field Technician, who raises it
- *   Operator Customer → the customer calls their Operator, who phones it through
- *                       to MP TV; staff raise it here. The Operator's own portal
- *                       was removed, so both branches of §2.1 land in this
- *                       controller. `operator_id` is still copied from the
- *                       customer, so the ticket records which Operator it came
- *                       from either way.
+ * A ticket is about a customer: the customer calls, staff raise it here.
  *
  * Resolution type (§2.4):
  *   remote     → resolved by sending a code; marked solved by Executive Manager
@@ -35,7 +28,7 @@ declare(strict_types=1);
  * chose; there is deliberately no mail or SMS leg.
  *
  * GET    /admin/tickets                  — list (lifecycle, status, priority,
- *                                          customer_id, operator_id, hub_id,
+ *                                          customer_id, hub_id,
  *                                          employee_id, resolution_type,
  *                                          belongs_to, search)
  * GET    /admin/tickets/pending-followup — today's pending follow-ups (§4.2/§4.3)
@@ -71,26 +64,9 @@ class AdminTicketController
         return $has;
     }
 
-    /** Whether migration 166 has run — trunk links exist and tickets can name one. */
-    private static function hasTrunkLinks(): bool
-    {
-        static $has = null;
-        if ($has === null) {
-            try {
-                $has = (int)(Database::fetch(
-                    "SELECT COUNT(*) AS c FROM information_schema.tables
-                      WHERE table_schema = DATABASE() AND table_name = 'mptv_trunk_links'"
-                )['c'] ?? 0) > 0;
-            } catch (\Throwable $e) {
-                $has = false;
-            }
-        }
-        return $has;
-    }
-
     /**
      * Split in two so the list endpoint can hand ListQuery a FROM clause with
-     * no select list attached — the row count must not drag these five joins'
+     * no select list attached — the row count must not drag these joins'
      * columns along just to discard them. SELECT_BASE stays glued together for
      * every single-row read, which is most of this controller.
      */
@@ -98,9 +74,6 @@ class AdminTicketController
                c.name AS customer_name, c.customer_code, c.code AS customer_manual_code, c.phone AS customer_phone,
                c.address AS customer_address, c.area AS customer_area,
                c.latitude AS customer_lat, c.longitude AS customer_lng,
-               o.name AS operator_name, o.operator_code, o.code AS operator_tccl, o.phone AS operator_phone,
-               o.address AS operator_address, o.area AS operator_area,
-               o.latitude AS operator_lat, o.longitude AS operator_lng,
                h.name AS hub_name,
                fh.name AS from_hub_name, th.name AS to_hub_name,
                e.name AS employee_name,
@@ -108,7 +81,6 @@ class AdminTicketController
 
     private const FROM_BASE = "FROM tickets t
           LEFT JOIN customers c ON c.id = t.customer_id AND c.tenant_id = t.tenant_id
-          LEFT JOIN operators o ON o.id = t.operator_id AND o.tenant_id = t.tenant_id
           LEFT JOIN hubs      h ON h.id = t.hub_id      AND h.tenant_id = t.tenant_id
           LEFT JOIN hubs      fh ON fh.id = t.from_hub_id AND fh.tenant_id = t.tenant_id
           LEFT JOIN hubs      th ON th.id = t.to_hub_id   AND th.tenant_id = t.tenant_id
@@ -142,7 +114,7 @@ class AdminTicketController
         'created'   => 't.created_at',
         'number'    => 't.ticket_number',
         'title'     => 't.title',
-        'customer'  => 'COALESCE(c.name, o.name)',
+        'customer'  => 'c.name',
         'hub'       => 'h.name',
         'technician'=> 'e.name',
         'priority'  => "FIELD(t.priority, 'low', 'medium', 'high', 'urgent')",
@@ -226,28 +198,16 @@ class AdminTicketController
 
         if ($st = $request->query('subject_type')) {
             if (!in_array($st, Mptv::TICKET_SUBJECTS, true)) {
-                Response::error('Subject must be "customer" or "operator"', 422);
+                Response::error('Subject must be "customer"', 422);
             }
             $sql .= ' AND t.subject_type = ?';
             $params[] = (string)$st;
         }
-        if ($op = $request->query('operator_id')) { $sql .= ' AND t.operator_id = ?'; $params[] = (int)$op; }
 
         if ($q = $request->query('search')) {
-            // Operator name and code included: an operator ticket has no
-            // customer, so searching only customers made those tickets
-            // unfindable by anything but their number.
-            //
-            // `o.code` is the TCCL ID and is listed separately from
-            // `o.operator_code`. They are two different identifiers: the
-            // operator_code is ours (OPR-0557), the TCCL ID is the one on the
-            // client's own sheet and the one the desk actually quotes. Only
-            // ours was searched, so typing the number an operator gives you
-            // over the phone found nothing.
-            $sql .= ' AND (t.ticket_number LIKE ? OR t.title LIKE ? OR c.name LIKE ?'
-                  . ' OR o.name LIKE ? OR o.operator_code LIKE ? OR o.code LIKE ?)';
+            $sql .= ' AND (t.ticket_number LIKE ? OR t.title LIKE ? OR c.name LIKE ?)';
             $like = '%' . $q . '%';
-            for ($i = 0; $i < 6; $i++) $params[] = $like;
+            for ($i = 0; $i < 3; $i++) $params[] = $like;
         }
 
         [$rows, $pagination] = ListQuery::run(
@@ -481,20 +441,6 @@ class AdminTicketController
             Response::error('Ticket not found', 404);
         }
 
-        // Which named trunk this fault is on. Fetched separately rather than
-        // joined into SELECT_COLUMNS: that constant is shared by every read in
-        // this controller, and a join to a table a database has not created yet
-        // would break all of them instead of quietly omitting one name.
-        $row['trunk_link_name'] = null;
-        if (!empty($row['trunk_link_id']) && self::hasTrunkLinks()) {
-            $link = Database::fetch(
-                'SELECT name, link_code FROM mptv_trunk_links WHERE id = ? AND tenant_id = ? LIMIT 1',
-                [(int)$row['trunk_link_id'], $tenantId]
-            );
-            $row['trunk_link_name'] = $link['name'] ?? null;
-            $row['trunk_link_code'] = $link['link_code'] ?? null;
-        }
-
         $data = $this->withTeams([$this->format($row)], $tenantId)[0];
         $data['notes'] = Database::fetchAll(
             'SELECT * FROM ticket_notes WHERE ticket_id = ? AND tenant_id = ? ORDER BY created_at ASC',
@@ -603,33 +549,24 @@ class AdminTicketController
         $title = trim((string)($body['title'] ?? ''));
 
         // A technician's own job can be a standalone field finding — it does
-        // not need a customer or operator selected before the fault is safely
+        // not need a customer selected before the fault is safely
         // recorded. The job is anchored to the technician's hub instead.
         $selfAssigned = !empty($body['self_assigned']) ? 1 : 0;
 
         /*
          * Who the ticket is about — migration 131.
          *
-         * The Help Desk takes calls from operators as well as customers, and
-         * until now the only place to put an operator's complaint was some
-         * customer record. `subject_type` says which of the two ids is real;
-         * the other stays NULL.
-         *
-         * Both branches resolve to the same three facts — a hub, and a
-         * latitude/longitude for the technician suggestion — so everything
-         * downstream is unchanged. Defaults to 'customer' so an older client
-         * that sends only customer_id keeps working.
+         * `subject_type` is always 'customer'. It resolves to an area and a
+         * latitude/longitude for the technician suggestion.
          */
         $subjectType = (string)($body['subject_type'] ?? 'customer');
         if (!in_array($subjectType, Mptv::TICKET_SUBJECTS, true)) {
-            Response::error('Subject must be "customer" or "operator"', 422);
+            Response::error('Subject must be "customer"', 422);
         }
 
         $customerId = 0;
-        $operatorId = 0;
         $standaloneSelfAssigned = $isFieldTechnician
             && $selfAssigned
-            && $subjectType === 'customer'
             && (int)($body['customer_id'] ?? 0) <= 0;
 
         if ($standaloneSelfAssigned) {
@@ -638,26 +575,13 @@ class AdminTicketController
                 [$ownEmployeeId, $tenantId]
             );
             if (!$employeeSubject) Response::error('Your technician profile could not be found.', 403);
-            // `subject_type` retains its existing customer/operator schema
-            // value, while a NULL subject id explicitly means standalone.
+            // `subject_type` keeps its schema value, while a NULL subject id
+            // explicitly means standalone.
             $subject = [
                 'hub_id'    => $employeeSubject['hub_id'],
                 'latitude'  => null,
                 'longitude' => null,
             ];
-        } elseif ($subjectType === 'operator') {
-            $operatorId = (int)($body['operator_id'] ?? 0);
-            if ($operatorId <= 0) Response::error('Operator is required', 422);
-
-            $subject = Database::fetch(
-                'SELECT id, name, code, hub_id, latitude, longitude, status
-                   FROM operators WHERE id = ? AND tenant_id = ? LIMIT 1',
-                [$operatorId, $tenantId]
-            );
-            if (!$subject) Response::error('Operator not found', 404);
-            if ($subject['status'] !== 'active') {
-                Response::error('Cannot raise a ticket for an inactive operator', 409);
-            }
         } else {
             $customerId = (int)($body['customer_id'] ?? 0);
             if ($customerId <= 0) Response::error('Customer is required', 422);
@@ -681,99 +605,49 @@ class AdminTicketController
         }
 
         /*
-         * The MP TV backbone operator is a special subject.
-         *
-         * A fault reported against MP TV's own operator (matched by its stable
-         * code, with the historical row id as a fallback) is main-line work. The
-         * desk chooses its routing hub and may optionally choose a named trunk;
-         * it does not enter separate From and To hubs for this operator.
-         */
-        $isMptvOperator = $subjectType === 'operator' && Mptv::isBackboneOperator($subject);
-
-        /*
-         * From and To remain optional metadata. Ordinary subjects can enter
-         * them directly. MEN POWER tickets use the chosen routing hub and may
-         * inherit both endpoints from a named trunk link; the desk no longer
-         * enters separate From and To fields there.
+         * From and To are optional metadata.
          */
         $fromHubId = (int)($body['from_hub_id'] ?? 0);
         $toHubId   = (int)($body['to_hub_id'] ?? 0);
         $fromHub   = null;
         $toHub     = null;
 
-        /*
-         * A named trunk link (migration 166) IS the pair of hubs, so it supplies
-         * them rather than sitting alongside them. The two ids are still written
-         * on the row: every existing query, report and escalation rule reads
-         * from_hub_id / to_hub_id, and they keep working without knowing links
-         * exist — the same approach migration 150 took with hub_id.
-         *
-         * The link WINS over anything the client also sent. Letting a posted hub
-         * override it would produce a ticket that names one trunk and points at
-         * another stretch of line.
-         */
-        $trunkLinkId = (int)($body['trunk_link_id'] ?? 0);
-        if ($trunkLinkId > 0) {
-            $link = self::hasTrunkLinks()
-                ? Database::fetch(
-                    'SELECT id, name, from_hub_id, to_hub_id, status FROM mptv_trunk_links
-                      WHERE id = ? AND tenant_id = ? LIMIT 1',
-                    [$trunkLinkId, $tenantId]
-                )
-                : null;
-            if (!$link) Response::error('Trunk link not found', 404);
-            $fromHubId = (int)$link['from_hub_id'];
-            $toHubId   = (int)$link['to_hub_id'];
-        }
-
         if ($fromHubId > 0 && $toHubId > 0 && $fromHubId === $toHubId) {
-            Response::error('From and To hubs must be different', 422);
+            Response::error('From and To areas must be different', 422);
         }
         if ($fromHubId > 0) {
             $fromHub = Database::fetch('SELECT id, name FROM hubs WHERE id = ? AND tenant_id = ? LIMIT 1', [$fromHubId, $tenantId]);
-            if (!$fromHub) Response::error('From hub not found', 404);
+            if (!$fromHub) Response::error('From area not found', 404);
         }
         if ($toHubId > 0) {
             $toHub = Database::fetch('SELECT id, name FROM hubs WHERE id = ? AND tenant_id = ? LIMIT 1', [$toHubId, $tenantId]);
-            if (!$toHub) Response::error('To hub not found', 404);
+            if (!$toHub) Response::error('To area not found', 404);
         }
 
         /*
-         * CASCADE C2 — for a normal ticket the hub is copied from the SUBJECT,
-         * never taken from the request; both a customer and an operator carry
-         * one.
-         *
-         * The line operator is the exception: line work is not tied to the hub
-         * its operator record happens to sit in, so the desk picks any routing
-         * hub by hand. A named trunk can still supply endpoint metadata.
+         * CASCADE C2 — the area is copied from the customer, never taken from
+         * the request.
          */
-        if ($isMptvOperator) {
-            $hubId = (int)($body['hub_id'] ?? 0);
-            if ($hubId <= 0) Response::error('Hub is required', 422);
-            $chosenHub = Database::fetch('SELECT id FROM hubs WHERE id = ? AND tenant_id = ? LIMIT 1', [$hubId, $tenantId]);
-            if (!$chosenHub) Response::error('Hub not found', 404);
-        } else {
-            $hubId = (int)$subject['hub_id'];
-            /*
-             * A customer may have no hub on record (migration 176 made it
-             * optional; 615 live customers have none), but a ticket's hub is a
-             * foreign key that 0 cannot satisfy — so raising a ticket for one
-             * of them died on the constraint as a 500. A hub the desk chose on
-             * the form is honoured; otherwise the desk is told what to fix.
-             */
-            if ($hubId <= 0) {
-                $given = (int)($body['hub_id'] ?? 0);
-                if ($given > 0 && Database::fetch('SELECT id FROM hubs WHERE id = ? AND tenant_id = ? LIMIT 1', [$given, $tenantId])) {
-                    $hubId = $given;
-                }
+        $hubId = (int)$subject['hub_id'];
+        /*
+         * A customer may have no area on record (migration 176 made it
+         * optional), but a ticket's area is a foreign key that 0 cannot satisfy
+         * — so raising a ticket for one of them died on the constraint as a 500.
+         * An area the desk chose on the form is honoured; otherwise the desk is
+         * told what to fix.
+         */
+        if ($hubId <= 0) {
+            $given = (int)($body['hub_id'] ?? 0);
+            if ($given > 0 && Database::fetch('SELECT id FROM hubs WHERE id = ? AND tenant_id = ? LIMIT 1', [$given, $tenantId])) {
+                $hubId = $given;
             }
-            if ($hubId <= 0) {
-                Response::error(
-                    ($subject['name'] ?? 'This customer') . ' has no hub on record. Set their hub on the customer, '
-                        . 'then raise the ticket again.',
-                    422
-                );
-            }
+        }
+        if ($hubId <= 0) {
+            Response::error(
+                ($subject['name'] ?? 'This customer') . ' has no area on record. Set their area on the customer, '
+                    . 'then raise the ticket again.',
+                422
+            );
         }
 
         $machineId = isset($body['machine_id']) ? (int)$body['machine_id'] : 0;
@@ -800,16 +674,9 @@ class AdminTicketController
         // v2 §2.7 — which line the fault is on. Drives who gets assigned, so it
         // is recorded on the ticket rather than inferred from the customer: a
         // customer on a Local Line can still report a Main Line fault.
-        if ($isMptvOperator) {
-            // A backbone fault is always on the main line — the form offers no
-            // other choice, and the server holds the same line so a crafted
-            // request cannot file one as sub/local.
-            $lineCategory = 'main_line';
-        } else {
-            $lineCategory = (string)($body['line_category'] ?? '');
-            if ($lineCategory !== '' && !in_array($lineCategory, Mptv::LINE_CATEGORIES, true)) {
-                Response::error('Line category must be one of: ' . implode(', ', Mptv::LINE_CATEGORIES), 422);
-            }
+        $lineCategory = (string)($body['line_category'] ?? '');
+        if ($lineCategory !== '' && !in_array($lineCategory, Mptv::LINE_CATEGORIES, true)) {
+            Response::error('Line category must be one of: ' . implode(', ', Mptv::LINE_CATEGORIES), 422);
         }
 
         $ticketType = trim((string)($body['ticket_type'] ?? ''));
@@ -912,13 +779,6 @@ class AdminTicketController
             if (!$parent) Response::error('The ticket this was found on does not exist', 404);
         }
 
-        // A machine belongs to a customer, so it can only be attached to a
-        // customer ticket. Silently ignoring it on an operator ticket would
-        // leave a machine id pointing at somebody else's box.
-        if ($subjectType === 'operator' && $machineId > 0) {
-            Response::error('An asset belongs to a customer — it cannot be attached to an operator ticket', 422);
-        }
-
         // Always true from here — store() refuses the request at the top when
         // it is not (see the note there). Kept as a real read rather than a
         // hardcoded 1 so that relaxing the rule later needs no change here, and
@@ -929,7 +789,6 @@ class AdminTicketController
             'tenant_id'         => $tenantId,
             'subject_type'      => $subjectType,
             'customer_id'       => $customerId > 0 ? $customerId : null,
-            'operator_id'       => $operatorId > 0 ? $operatorId : null,
             'hub_id'            => $hubId,
             'from_hub_id'       => $fromHubId > 0 ? $fromHubId : null,
             'to_hub_id'         => $toHubId > 0 ? $toHubId : null,
@@ -957,12 +816,6 @@ class AdminTicketController
             'parent_ticket_id'  => $parentId > 0 ? $parentId : null,
         ];
 
-        // Which named trunk this fault is on, when it is on one. Added only when
-        // the column exists: passing a key for a column a database has not got
-        // yet would make every ticket insert fail, not just a trunk one.
-        if ($trunkLinkId > 0 && self::hasTrunkLinks()) {
-            $ticketRow['trunk_link_id'] = $trunkLinkId;
-        }
         if (self::hasIntakeFields()) {
             $ticketRow['ticket_type'] = $ticketType !== '' ? $ticketType : null;
             $ticketRow['work_type'] = $workType !== '' ? $workType : null;
@@ -1347,7 +1200,7 @@ class AdminTicketController
      *
      * DELETE /admin/tickets/{id}
      *
-     * ONLY UNTIL IT IS ACCEPTED. A wrong operator, a duplicate, a test entry —
+     * ONLY UNTIL IT IS ACCEPTED. A wrong customer, a duplicate, a test entry —
      * caught in the minute after logging it, the honest fix is for it to not
      * exist, because a queue full of cancelled rows is a queue nobody trusts.
      * The moment a technician accepts, somebody has agreed to do work and the
@@ -1369,7 +1222,7 @@ class AdminTicketController
         $tenantId = Database::tenantId();
 
         $ticket = Database::fetch(
-            'SELECT id, ticket_number, title, status, accepted_at, operator_id, customer_id
+            'SELECT id, ticket_number, title, status, accepted_at, customer_id
                FROM tickets WHERE id = ? AND tenant_id = ? LIMIT 1',
             [$id, $tenantId]
         );
@@ -2127,58 +1980,33 @@ class AdminTicketController
             'customer_name'        => $row['customer_name']  ?? null,
             'customer_code'        => $row['customer_code']  ?? null,
             'customer_phone'       => $row['customer_phone'] ?? null,
-            'operator_id'          => isset($row['operator_id']) && $row['operator_id'] !== null ? (int)$row['operator_id'] : null,
-            'operator_name'        => $row['operator_name']  ?? null,
-            'operator_code'        => $row['operator_code']  ?? null,
-            // TCCL ID — the operator's public number, shown wherever a code is
-            // displayed; operator_code (OPR-xxxx) stays for internal reference.
-            'operator_tccl'        => ($row['operator_tccl'] ?? '') !== '' ? $row['operator_tccl'] : ($row['operator_code'] ?? null),
-            'operator_phone'       => $row['operator_phone'] ?? null,
             /*
              * The subject, already resolved.
              *
              * Every consumer — the board, the detail page, the technician
              * portal, the CSV export — wants "who is this ticket about" and
              * none of them should have to branch on subject_type to find out.
-             * Resolving it once here means adding a third kind of subject later
-             * touches this method and nothing else.
              */
-            'subject_name'         => ($row['subject_type'] ?? 'customer') === 'operator'
-                                        ? ($row['operator_name'] ?? null)
-                                        : ($row['customer_name'] ?? null),
-            'subject_code'         => ($row['subject_type'] ?? 'customer') === 'operator'
-                                        ? ((($row['operator_tccl'] ?? '') !== '') ? $row['operator_tccl'] : ($row['operator_code'] ?? null))
-                                        : ((($row['customer_manual_code'] ?? '') !== '') ? $row['customer_manual_code'] : ($row['customer_code'] ?? null)),
-            'subject_phone'        => ($row['subject_type'] ?? 'customer') === 'operator'
-                                        ? ($row['operator_phone'] ?? null)
-                                        : ($row['customer_phone'] ?? null),
+            'subject_name'         => $row['customer_name'] ?? null,
+            'subject_code'         => (($row['customer_manual_code'] ?? '') !== '') ? $row['customer_manual_code'] : ($row['customer_code'] ?? null),
+            'subject_phone'        => $row['customer_phone'] ?? null,
             // Where the job actually is. The columns were joined but never
             // returned, which was survivable on a desktop board and useless in
             // the technician portal — "go and fix it" needs an address to go to
-            // and coordinates to hand to a maps app. Falls back to the operator
-            // for an operator ticket, which has no customer at all.
-            'customer_address'     => $row['customer_address'] ?? $row['operator_address'] ?? null,
-            'customer_area'        => $row['customer_area']    ?? $row['operator_area']    ?? null,
-            'customer_lat'         => self::floatOrNull($row['customer_lat'] ?? null) ?? self::floatOrNull($row['operator_lat'] ?? null),
-            'customer_lng'         => self::floatOrNull($row['customer_lng'] ?? null) ?? self::floatOrNull($row['operator_lng'] ?? null),
+            // and coordinates to hand to a maps app.
+            'customer_address'     => $row['customer_address'] ?? null,
+            'customer_area'        => $row['customer_area']    ?? null,
+            'customer_lat'         => self::floatOrNull($row['customer_lat'] ?? null),
+            'customer_lng'         => self::floatOrNull($row['customer_lng'] ?? null),
             'hub_id'               => (int)$row['hub_id'],
             'hub_name'             => $row['hub_name'] ?? null,
             /*
-             * The stretch of line a backbone fault sits on.
-             *
-             * SELECT_COLUMNS has joined these two names since migration 150, but
-             * format() never passed them on — so the detail page's "Line" field,
-             * which is written to render only when from_hub_name is present,
-             * has never once rendered. Adding them here is what makes it appear.
+             * The stretch of line a fault sits on.
              */
             'from_hub_id'          => isset($row['from_hub_id']) && $row['from_hub_id'] !== null ? (int)$row['from_hub_id'] : null,
             'to_hub_id'            => isset($row['to_hub_id']) && $row['to_hub_id'] !== null ? (int)$row['to_hub_id'] : null,
             'from_hub_name'        => $row['from_hub_name'] ?? null,
             'to_hub_name'          => $row['to_hub_name'] ?? null,
-            // The named trunk, when the fault was raised against one (166).
-            'trunk_link_id'        => isset($row['trunk_link_id']) && $row['trunk_link_id'] !== null ? (int)$row['trunk_link_id'] : null,
-            'trunk_link_name'      => $row['trunk_link_name'] ?? null,
-            'trunk_link_code'      => $row['trunk_link_code'] ?? null,
             'machine_id'           => $row['machine_id'] !== null ? (int)$row['machine_id'] : null,
             'machine_code'         => $row['machine_code']  ?? null,
             'machine_model'        => $row['machine_model'] ?? null,

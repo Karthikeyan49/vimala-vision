@@ -4,20 +4,9 @@ declare(strict_types=1);
 /**
  * Shrinks a scanned PDF before it is stored.
  *
- * ## Why this exists, and why the previous note here was wrong
- *
- * `FileStore`'s `operator_document` comment used to say PDF compression "needs
- * Ghostscript, which shared hosting does not have", and settled for a 5 MB cap
- * instead. That was never checked against the server. Ghostscript 9.54 is
- * installed at /usr/bin/gs, and while `exec`/`shell_exec`/`system`/`popen` are
- * all in `disable_functions`, **`proc_open` is not** — so gs is reachable. The
- * cap was doing a job compression should have been doing.
- *
- * A 300 dpi colour scan of an Aadhaar card is 3-6 MB. At /ebook (150 dpi, the
+ * A 300 dpi colour scan of an ID card is 3-6 MB. At /ebook (150 dpi, the
  * setting used here) the same page lands around 200-400 KB and stays legible at
- * full-screen zoom, which is what a verifier actually does with it. Across ~800
- * operators x 3 documents that is the difference between roughly 12 GB and
- * under 1 GB of hosting.
+ * full-screen zoom. Ghostscript is reached through `proc_open`.
  *
  * ## Contract
  *

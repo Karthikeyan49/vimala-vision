@@ -2,14 +2,14 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Dashboard Controller (req.md §4)
+ * Dashboard Controller (req.md §4)
  *
  * One endpoint returns everything the common dashboard needs, so the page makes
  * a single round trip instead of eight (shared hosting, slow DB).
  *
  *   §4.2 pending follow-ups for today, flashed in danger style
  *   §4.3 those alerts appear in EVERY login
- *   §4.4 month-wise view: 1..N months, per month, filterable Direct / Operator
+ *   §4.4 month-wise view: 1..N months, per month, (customers only)
  *
  * GET /admin/mptv/dashboard          — stats + alerts + recent activity
  * GET /admin/mptv/dashboard/monthly  — §4.4 month-wise operations
@@ -30,7 +30,6 @@ class AdminMptvDashboardController
         $counts = Database::fetch(
             "SELECT
                (SELECT COUNT(*) FROM customers WHERE tenant_id = ? AND status = 'active') AS direct_customers,
-               (SELECT COUNT(*) FROM operators WHERE tenant_id = ? AND status = 'active')                             AS operators,
                (SELECT COUNT(*) FROM hubs      WHERE tenant_id = ? AND status = 'active')                             AS hubs,
                (SELECT COUNT(*) FROM tickets   WHERE tenant_id = ? AND status NOT IN ('resolved','closed')
                                                  AND (? = 0 OR assigned_employee_id = ?))                             AS open_tickets,
@@ -44,9 +43,8 @@ class AdminMptvDashboardController
                (SELECT COUNT(*) FROM machines  WHERE tenant_id = ? AND status = 'in_stock')                           AS machines_in_stock,
                (SELECT COUNT(*) FROM machines  WHERE tenant_id = ? AND status = 'issued')                             AS machines_issued",
             [
-                // customers, operators, hubs — one bind each. There were four
-                // here while customers were counted twice (direct + operator).
-                $tenantId, $tenantId, $tenantId,
+                // customers, hubs — one bind each.
+                $tenantId, $tenantId,
                 $tenantId, (int)$ownId, (int)$ownId,   // open_tickets
                 $tenantId, (int)$ownId, (int)$ownId,   // tickets_today
                 $tenantId, (int)$ownId, (int)$ownId,   // resolved_today
@@ -59,8 +57,6 @@ class AdminMptvDashboardController
             "SELECT COUNT(*) AS cnt FROM customers WHERE tenant_id = ? AND status = 'active'",
             [$tenantId]
         );
-        // Operators used to be counted here as a second class of payer.
-        // Migration 128 stopped billing them, so a customer is the only payer.
         $recharge = Database::fetch(
             "SELECT
                SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS direct_done,
@@ -75,25 +71,12 @@ class AdminMptvDashboardController
         // ── §4.2 / §4.3 pending follow-ups — the flashing danger row ─────────
         $timer2 = Mptv::settingInt('escalation_timer_2_minutes', 60, 30, 60);
         $pendingFollowups = Database::fetchAll(
-            /*
-             * The operator is joined as well as the customer.
-             *
-             * A ticket is raised about ONE of the two — `subject_type` says
-             * which, and the other id is NULL (migration 131). The dashboard
-             * listed only the customer, so every ticket the Help Desk took from
-             * an operator showed a dash in the one column that says who it is
-             * about: half this table, unattributed, on the page that opens
-             * first. Operators are not reachable through the customer either —
-             * migration 116 severed that link, so there is no customers.operator_id
-             * to follow. The ticket's own operator_id is the whole relationship.
-             */
             "SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.resolution_type,
                     t.escalation_level, t.created_at, t.subject_type,
-                    c.name AS customer_name, o.name AS operator_name, e.name AS employee_name,
+                    c.name AS customer_name, e.name AS employee_name,
                     TIMESTAMPDIFF(MINUTE, t.created_at, NOW()) AS age_minutes
                FROM tickets t
                LEFT JOIN customers c ON c.id = t.customer_id AND c.tenant_id = t.tenant_id
-               LEFT JOIN operators o ON o.id = t.operator_id AND o.tenant_id = t.tenant_id
                LEFT JOIN employees e ON e.id = t.assigned_employee_id AND e.tenant_id = t.tenant_id
               WHERE t.tenant_id = ?
                 AND t.status NOT IN ('resolved','closed')
@@ -122,12 +105,10 @@ class AdminMptvDashboardController
 
         // ── Recent activity ──────────────────────────────────────────────────
         $recentTickets = Database::fetchAll(
-            // Same join, same reason as the follow-up query above.
             "SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.resolution_type, t.created_at,
-                    t.subject_type, c.name AS customer_name, o.name AS operator_name, e.name AS employee_name
+                    t.subject_type, c.name AS customer_name, e.name AS employee_name
                FROM tickets t
                LEFT JOIN customers c ON c.id = t.customer_id AND c.tenant_id = t.tenant_id
-               LEFT JOIN operators o ON o.id = t.operator_id AND o.tenant_id = t.tenant_id
                LEFT JOIN employees e ON e.id = t.assigned_employee_id AND e.tenant_id = t.tenant_id
               WHERE t.tenant_id = ?
                 AND (? = 0 OR t.assigned_employee_id = ?)
@@ -161,7 +142,6 @@ class AdminMptvDashboardController
             'open_session' => $openSession ?: null,
             'stats'  => [
                 'direct_customers'   => (int)($counts['direct_customers'] ?? 0),
-                'operators'          => (int)($counts['operators']          ?? 0),
                 'hubs'               => (int)($counts['hubs']               ?? 0),
                 'open_tickets'       => (int)($counts['open_tickets']       ?? 0),
                 'tickets_today'      => (int)($counts['tickets_today']      ?? 0),
@@ -214,7 +194,6 @@ class AdminMptvDashboardController
                 'kind'                => 'helpdesk',
                 'raised_today'        => $one("SELECT COUNT(*) AS cnt FROM tickets WHERE tenant_id = ? AND DATE(created_at) = CURDATE()", [$tenantId]),
                 'awaiting_pickup'     => $one("SELECT COUNT(*) AS cnt FROM tickets WHERE tenant_id = ? AND status = 'open' AND assigned_employee_id IS NULL", [$tenantId]),
-                'operators_added'     => $one("SELECT COUNT(*) AS cnt FROM operators WHERE tenant_id = ? AND DATE(created_at) = CURDATE()", [$tenantId]),
                 'customers_added'     => $one("SELECT COUNT(*) AS cnt FROM customers WHERE tenant_id = ? AND DATE(created_at) = CURDATE()", [$tenantId]),
                 'stock_out'           => $one("SELECT COUNT(*) AS cnt FROM stock_issues WHERE tenant_id = ? AND closed_at IS NULL", [$tenantId]),
                 // A unit is out when its LATEST movement is an 'out'. There is no
@@ -301,8 +280,6 @@ class AdminMptvDashboardController
         $tenantId = Database::tenantId();
         $months   = max(1, min(24, (int)$request->query('months', 6)));
 
-        // §4.4 used to let this be scoped to Direct or to one Operator. Tickets
-        // no longer carry an operator, so the whole board is one scope now.
         $ticketWhere  = ['t.tenant_id = ?'];
         $ticketParams = [$tenantId, $months - 1];
 
@@ -323,8 +300,7 @@ class AdminMptvDashboardController
             $ticketParams
         );
 
-        // Recharge scope — §8.1: customers and operators both pay MP TV, and
-        // both still do. This half is unchanged by the severing.
+        // Recharge figures for the same months.
         $rechargeWhere  = ['r.tenant_id = ?'];
         $rechargeParams = [$tenantId, $months - 1];
 

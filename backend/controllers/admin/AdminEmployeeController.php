@@ -2,9 +2,9 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Admin Employee Controller (req.md §2 roles, §9.2 hub mapping)
+ * Admin Employee Controller (req.md §2 roles, §9.2 hub mapping)
  *
- * MP TV staff: Field Technicians (raise + resolve in-person tickets, GPS
+ * Staff: Field Technicians (raise + resolve in-person tickets, GPS
  * attendance), Executive Managers (view tickets, resolve remote ones),
  * Report Managers (receive escalations, own the reports).
  *
@@ -199,7 +199,6 @@ class AdminEmployeeController
             'materials_30d'     => ['lines' => 0, 'value' => 0.0],
             'avg_fix_hours'     => null,
             'visits_30d'        => 0,
-            'operators_served'  => [],
         ];
 
         // What is still on their van. `stock_issues` open rows, with the
@@ -265,26 +264,6 @@ class AdminEmployeeController
         $out['avg_fix_hours'] = $fix['hours'] !== null ? (float)$fix['hours'] : null;
         $out['visits_30d']    = (int)($fix['recent'] ?? 0);
 
-        // Operators are the technician's real service portfolio. Keep this a
-        // ticket-derived view rather than a second assignment table: a name
-        // appears here only after the technician has actually worked for it.
-        $out['operators_served'] = array_map(static fn (array $row): array => [
-            'id'             => (int)$row['id'],
-            'name'           => (string)$row['name'],
-            'operator_code'  => (string)$row['operator_code'],
-            'tickets'        => (int)$row['tickets'],
-            'last_ticket_at' => $row['last_ticket_at'] ?? null,
-        ], Database::fetchAll(
-            'SELECT o.id, o.name, o.operator_code, COUNT(*) AS tickets, MAX(t.created_at) AS last_ticket_at
-               FROM tickets t
-               JOIN operators o ON o.id = t.operator_id AND o.tenant_id = t.tenant_id
-              WHERE t.tenant_id = ? AND ' . Mptv::onTicketSql('t') . '
-              GROUP BY o.id, o.name, o.operator_code
-              ORDER BY last_ticket_at DESC, o.name ASC
-              LIMIT 20',
-            array_merge([$tenantId], Mptv::onTicketParams($id))
-        ));
-
         return $out;
     }
 
@@ -312,8 +291,8 @@ class AdminEmployeeController
      *
      * Both required: an employee file without them is one that cannot be
      * verified. They ride the shared EntityDocuments helper — the same code
-     * that files an operator's Aadhaar and a van's RC book — so there is one
-     * upload rule, one compressor and one streaming path rather than three.
+     * that files any record's papers — so there is one upload rule, one
+     * compressor and one streaming path.
      */
     public const REQUIRED_DOCS = [
         'aadhar_card' => 'Aadhaar Card',
@@ -424,13 +403,13 @@ class AdminEmployeeController
                 // Named, so a refusal is diagnosable. "Hub not found" on its own
                 // sent somebody hunting through a picker for a hub that was
                 // not drawn in it; the id at least says which one to look for.
-                foreach ($hubIds as $h) Mptv::requireHub($h, $tenantId, 'Hub #' . $h);
+                foreach ($hubIds as $h) Mptv::requireHub($h, $tenantId, 'Area #' . $h);
                 $hubId = $hubIds[0];
             } else {
-                Mptv::requireHub($hubId, $tenantId, 'Hub');
+                Mptv::requireHub($hubId, $tenantId, 'Area');
             }
         } elseif ($hubId > 0) {
-            Mptv::requireHub($hubId, $tenantId, 'Hub');
+            Mptv::requireHub($hubId, $tenantId, 'Area');
         }
         // The final hub set to record: the multi-select if given, else the single hub.
         $finalHubs = ($hubIds !== null && count($hubIds) > 0)
@@ -552,11 +531,11 @@ class AdminEmployeeController
         $hubId  = array_key_exists('hub_id', $body) ? (int)$body['hub_id'] : (int)$emp['hub_id'];
         if ($hubIds !== null && count($hubIds) > 0) {
             // Named — same reason as the store() path above.
-            foreach ($hubIds as $h) Mptv::requireHub($h, $tenantId, 'Hub #' . $h);
+            foreach ($hubIds as $h) Mptv::requireHub($h, $tenantId, 'Area #' . $h);
             $hubId = $hubIds[0];
             $updates['hub_id'] = $hubId;
         } elseif (array_key_exists('hub_id', $body)) {
-            if ($hubId > 0) Mptv::requireHub($hubId, $tenantId, 'Hub');
+            if ($hubId > 0) Mptv::requireHub($hubId, $tenantId, 'Area');
             // Same reasoning as the INSERT: clearing a hub means NULL, not 0.
             $updates['hub_id'] = $hubId > 0 ? $hubId : null;
         } elseif ($hubIds !== null && count($hubIds) === 0) {
@@ -573,7 +552,7 @@ class AdminEmployeeController
         }
         // §9.2 holds however the role/hub pair was reached.
         if ($staffRole === 'field_technician' && $hubId <= 0) {
-            Response::error('A Field Technician must be mapped to a Hub', 422);
+            Response::error('A Field Technician must be mapped to an Area', 422);
         }
 
         $updates += $this->kycFields($body, false);
@@ -926,7 +905,7 @@ class AdminEmployeeController
     /**
      * The KYC and bank details of migration 145.
      *
-     * Same `$requireAll` contract as the operator and hub controllers: on
+     * Same `$requireAll` contract as the hub controller: on
      * update, a key the caller did not send is left alone rather than blanked.
      * These columns are sparse — a PAN arrives weeks after the phone number —
      * and a PUT changing a designation must not wipe an Aadhaar.

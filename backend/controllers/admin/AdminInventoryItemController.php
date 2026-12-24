@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Atomic item-level lifecycle actions for the unified Items page. */
 final class AdminInventoryItemController
 {
-    private const KINDS = ['stock', 'asset', 'vehicle'];
+    private const KINDS = ['stock', 'asset'];
 
     /** PUT /admin/inventory/items/status — activate/inactivate the whole item. */
     public function setActive(Request $request): void
@@ -25,21 +25,6 @@ final class AdminInventoryItemController
             }
         }
 
-        if ($kind === 'vehicle' && !$active) {
-            foreach ($rows as $row) {
-                if (($row['status'] ?? '') === 'on_order') {
-                    Response::error('This vehicle is still on a purchase request. Receive or cancel it before making the item inactive.', 409);
-                }
-            }
-            $marks = implode(',', array_fill(0, count($ids), '?'));
-            $open = Database::count(
-                'SELECT COUNT(*) AS cnt FROM vehicle_movements
-                  WHERE tenant_id = ? AND returned_at IS NULL AND vehicle_id IN (' . $marks . ')',
-                [$tenantId, ...$ids]
-            );
-            if ($open > 0) Response::error('Return every vehicle in this item before making it inactive.', 409);
-        }
-
         $marks = implode(',', array_fill(0, count($ids), '?'));
         Database::beginTransaction();
         try {
@@ -48,15 +33,10 @@ final class AdminInventoryItemController
                     'UPDATE products SET is_active = ? WHERE tenant_id = ? AND id IN (' . $marks . ')',
                     [$active ? 1 : 0, $tenantId, ...$ids]
                 );
-            } elseif ($kind === 'asset') {
+            } else {
                 Database::execute(
                     'UPDATE machines SET status = ? WHERE tenant_id = ? AND inventory_class = ? AND id IN (' . $marks . ')',
                     [$active ? 'in_stock' : 'scrapped', $tenantId, 'asset', ...$ids]
-                );
-            } else {
-                Database::execute(
-                    'UPDATE vehicles SET status = ? WHERE tenant_id = ? AND id IN (' . $marks . ')',
-                    [$active ? 'active' : 'retired', $tenantId, ...$ids]
                 );
             }
             Database::commit();
@@ -81,14 +61,13 @@ final class AdminInventoryItemController
         try {
             foreach ($ids as $id) {
                 if ($kind === 'stock') InventoryDeletionGuard::assertProductUnused($id, $tenantId);
-                elseif ($kind === 'asset') InventoryDeletionGuard::assertMachineUnused($id, $tenantId);
-                else InventoryDeletionGuard::assertVehicleUnused($id, $tenantId);
+                else InventoryDeletionGuard::assertMachineUnused($id, $tenantId);
             }
         } catch (AppException $e) {
             Response::error($e->getMessage(), $e->getCode());
         }
 
-        $table = $kind === 'stock' ? 'products' : ($kind === 'asset' ? 'machines' : 'vehicles');
+        $table = $kind === 'stock' ? 'products' : 'machines';
         $marks = implode(',', array_fill(0, count($ids), '?'));
         Database::beginTransaction();
         try {
@@ -112,7 +91,7 @@ final class AdminInventoryItemController
     {
         $body = $request->body();
         $kind = strtolower(trim((string)($body['kind'] ?? '')));
-        if (!in_array($kind, self::KINDS, true)) Response::error('Item type must be stock, asset or vehicle', 422);
+        if (!in_array($kind, self::KINDS, true)) Response::error('Item type must be stock or asset', 422);
 
         $raw = $body['ids'] ?? [];
         if (!is_array($raw)) Response::error('Item ids must be a list', 422);
@@ -138,14 +117,9 @@ final class AdminInventoryItemController
                 'SELECT id, is_active FROM products WHERE tenant_id = ? AND id IN (' . $marks . ')',
                 [$tenantId, ...$ids]
             );
-        } elseif ($kind === 'asset') {
-            $rows = Database::fetchAll(
-                "SELECT id, status FROM machines WHERE tenant_id = ? AND inventory_class = 'asset' AND id IN (" . $marks . ')',
-                [$tenantId, ...$ids]
-            );
         } else {
             $rows = Database::fetchAll(
-                'SELECT id, status FROM vehicles WHERE tenant_id = ? AND id IN (' . $marks . ')',
+                "SELECT id, status FROM machines WHERE tenant_id = ? AND inventory_class = 'asset' AND id IN (" . $marks . ')',
                 [$tenantId, ...$ids]
             );
         }

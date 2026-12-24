@@ -75,7 +75,7 @@ final class InventoryDeletionGuard
             self::blocked('inventory unit', 'purchase or receipt history');
         }
         if (!empty($machine['customer_id'])) self::blocked('inventory unit', 'a customer assignment');
-        if (!empty($machine['hub_id'])) self::blocked('inventory unit', 'a hub assignment');
+        if (!empty($machine['hub_id'])) self::blocked('inventory unit', 'an area assignment');
 
         $references = [
             ['machine_movements',       'machine_id', 'movement history'],
@@ -83,8 +83,6 @@ final class InventoryDeletionGuard
             ['tickets',                 'machine_id', 'ticket history'],
             ['purchase_request_items',  'machine_id', 'purchase request history'],
             ['mptv_sale_items',         'unit_id',    'sales history'],
-            ['mptv_box_replacements',   'old_unit_id','box replacement history'],
-            ['mptv_box_replacements',   'new_unit_id','box replacement history'],
             ['mptv_service_cases',      'unit_id',    'returns & service history'],
             ['mptv_service_cases',      'replacement_unit_id', 'returns & service history'],
             ['mptv_service_case_events','unit_id',    'returns & service history'],
@@ -103,38 +101,6 @@ final class InventoryDeletionGuard
                 [$tenantId, $id]
             );
             if ($used > 0) self::blocked('inventory unit', 'ticket consumption history');
-        }
-    }
-
-    public static function assertVehicleUnused(int $id, int $tenantId): void
-    {
-        $vehicle = Database::fetch(
-            'SELECT * FROM vehicles WHERE id = ? AND tenant_id = ? LIMIT 1',
-            [$id, $tenantId]
-        );
-        if (!$vehicle) throw new AppException('Vehicle not found', 404);
-
-        if (!empty($vehicle['purchase_request_id'])) self::blocked('vehicle', 'purchase history');
-        if (!empty($vehicle['hub_id'])) self::blocked('vehicle', 'a hub assignment');
-
-        $references = [
-            ['vehicle_movements',        'vehicle_id', 'trip history'],
-            ['mptv_vehicle_maintenance', 'vehicle_id', 'service history'],
-            ['purchase_request_items',   'vehicle_id', 'purchase request history'],
-        ];
-        foreach ($references as [$table, $column, $label]) {
-            if (self::hasReference($table, $column, $id, $tenantId)) self::blocked('vehicle', $label);
-        }
-
-        if (self::hasColumn('attachments', 'entity_id') && self::hasColumn('attachments', 'entity_type')) {
-            $tenantScoped = self::hasColumn('attachments', 'tenant_id');
-            $documents = Database::count(
-                "SELECT COUNT(*) AS cnt FROM attachments
-                  WHERE entity_type = 'vehicle' AND entity_id = ?"
-                    . ($tenantScoped ? ' AND tenant_id = ?' : ''),
-                $tenantScoped ? [$id, $tenantId] : [$id]
-            );
-            if ($documents > 0) self::blocked('vehicle', 'uploaded documents');
         }
     }
 

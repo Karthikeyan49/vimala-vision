@@ -58,21 +58,14 @@ class StaffAccess
         // is not granted, and the request lands in the register all the same.
         'dashboard_leave'      => ['label' => 'Apply for Leave',    'section' => 'Overview'],
 
-        'operators'            => ['label' => 'Operators',          'section' => 'CRM'],
         'customers'            => ['label' => 'Customers',          'section' => 'CRM'],
-        // The backbone between hubs. Its own grant since migration 190 — the
-        // fibre backbone is read by people who have no business in the hub
-        // register, and the reverse.
-        'trunk_links'          => ['label' => 'Trunk Links',        'section' => 'CRM'],
-
         // The three Operations pages read one body of records — the ticket
         // queue — so `tickets` is the permission and the other two decide
         // which of its pages this person is shown. See PAGE_OF.
         'operations_overview'  => ['label' => 'Overview',           'section' => 'Operations'],
         'tickets'              => ['label' => 'Tickets',            'section' => 'Operations'],
         'tickets_workspace'    => ['label' => 'Work Board',         'section' => 'Operations'],
-        'hubs'                 => ['label' => 'Hubs',               'section' => 'Operations'],
-        'patrols'              => ['label' => 'Patrol Days',        'section' => 'Operations'],
+        'hubs'                 => ['label' => 'Areas',              'section' => 'Operations'],
 
         'vendors'              => ['label' => 'Vendors',            'section' => 'Purchase'],
         // Migration 207 split the one purchase page in two. Raising a request
@@ -89,7 +82,6 @@ class StaffAccess
         // permission — so this decides whether the page is shown. See PAGE_OF.
         'stock'                => ['label' => 'Stock',              'section' => 'Inventory'],
         'machines'             => ['label' => 'Assets',             'section' => 'Inventory'],
-        'vehicles'             => ['label' => 'Vehicles',           'section' => 'Inventory'],
         // A sold unit back with a problem, its trip to a service centre and back,
         // and where it ends up (migration 204). Seeded from the Stock grant.
         'service_returns'      => ['label' => 'Returns & Service',  'section' => 'Inventory'],
@@ -99,13 +91,11 @@ class StaffAccess
         // handing it to everybody who works tickets. Admins always have it.
         'material_approvals'   => ['label' => 'Material Approvals', 'section' => 'Inventory'],
 
-        // Selling an ONT or a box to an operator, and what they owe for it.
+        // Selling an ONT or a box to a customer, and what they owe for it.
         'sales'                => ['label' => 'Sales Order',        'section' => 'Sales'],
-        // Dues and the swap register had to be granted by opening Sales, which
-        // meant showing somebody every order to let them chase a balance.
-        // Their own grants since migration 190.
+        // Its own grant, so chasing a balance does not mean opening every order.
+        // The key keeps its old name.
         'operator_dues'        => ['label' => 'Dues',               'section' => 'Sales'],
-        'box_replacements'     => ['label' => 'Box Adjustments',    'section' => 'Sales'],
 
         'recharges'            => ['label' => 'Recharge',           'section' => 'Billing'],
         // The single company wallet that funds recharges. Its own grant — the
@@ -214,7 +204,7 @@ class StaffAccess
         'account_manager' => [],
         // No 'raise'. A technician used to be able to open a self-assigned job
         // from their portal; that option is gone. Work is raised at the desk,
-        // where it can be checked against the customer, the operator and the hub
+        // where it can be checked against the customer and the area
         // before anyone is sent out, and a fault found in the field is phoned in
         // and logged there. This also puts the table back in step with the
         // frontend mirror in src/lib/mptv.ts, which never granted it.
@@ -267,10 +257,9 @@ class StaffAccess
         // leaving one out closes the page to everybody but the owner.
         '/admin/mptv-sales'            => 'sales',
         '/admin/operator-dues'         => 'operator_dues',
-        '/admin/box-replacements'      => 'box_replacements',
         // Returns & Service. MUST be mapped — an unmapped path is default-deny.
         '/admin/service-cases'         => 'service_returns',
-        // MP TV's vendor master. It was
+        // The vendor master. It was
         // missing, so every role granted Vendors — and every purchase form's
         // vendor picker, a vendor being compulsory on a purchase — was refused.
         '/admin/mptv-vendors'          => 'vendors',
@@ -284,7 +273,7 @@ class StaffAccess
         // The register, the calendar, the types and the balances — one prefix,
         // one grant, separate from the attendance it used to answer to.
         '/admin/leave'                 => 'hr_leave',
-        // The inventory overview reads across machines, vehicles, stock and
+        // The inventory overview reads across machines, stock and
         // purchases. It has its own endpoint, so — unlike the other three
         // page-level grants — hiding this page also closes its data rather
         // than only removing the menu entry. Capped by Machines all the same
@@ -307,9 +296,6 @@ class StaffAccess
         // v2 — longer prefixes first, same first-match-wins rule as below.
         '/admin/stock-issues'          => 'stock_issues',
         '/admin/asset-purchases'       => 'asset_purchases',
-        '/admin/vehicles'              => 'vehicles',
-        '/admin/patrols'               => 'patrols',
-        '/admin/operators'             => 'operators',
         // The help desk's queue of material lines waiting for approval, across
         // every job. The same desk approves them per ticket under /admin/tickets,
         // so it answers to the same grant. It was unmapped, which is default-deny:
@@ -320,8 +306,6 @@ class StaffAccess
         '/admin/customers'             => 'customers',
         '/admin/tickets'               => 'tickets',
         '/admin/hubs'                  => 'hubs',
-        // The links BETWEEN hubs — same people, same grant.
-        '/admin/mptv-trunk-links'      => 'trunk_links',
         '/admin/products'              => 'products',
         // Plans are part of recharge setup — managed by whoever manages recharge.
         '/admin/recharge-plans'        => 'recharges',
@@ -339,8 +323,8 @@ class StaffAccess
         '/admin/staff-roles'           => 'employees',
         '/admin/reports'               => 'reports',
         '/admin/settings'              => 'settings',
-        // Global search reads customers, operators and tickets, so it is gated on
-        // the customer module — the most sensitive of the three. Leaving it
+        // Global search reads customers and tickets, so it is gated on the
+        // customer module — the more sensitive of the two. Leaving it
         // ungated would return the very rows a revoked Customers box was meant
         // to withhold.
         '/admin/search'                => 'customers',

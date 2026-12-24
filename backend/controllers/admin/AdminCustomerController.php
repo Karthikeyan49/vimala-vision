@@ -2,11 +2,9 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Admin Customer Controller (req.md §1)
+ * Admin Customer Controller (req.md §1)
  *
- * A Customer is an end subscriber, served and billed by MP TV directly.
- * Operators were severed from customers by migration 116, so `belongs_to` and
- * `operator_id` are gone and there is no longer a second kind of customer.
+ * A Customer is an end subscriber, served and billed directly.
  *
  * GET    /admin/customers          — list (filters: hub_id, customer_type,
  *                                     status, search)
@@ -23,9 +21,7 @@ class AdminCustomerController
      *
      * A third STATE, not a third kind of customer: a draft that gets its missing
      * fields is switched to active and is thereafter indistinguishable from one
-     * that was complete on the first save. Deliberately identical to the
-     * operator's draft (AdminOperatorController::DRAFT) — the two forms sit side
-     * by side and one of them behaving differently is the bug, not the feature.
+     * that was complete on the first save.
      *
      * Every picker that offers a customer already asks for `status=active`, so
      * none of them can offer a draft, and a draft has no recharges or tickets to
@@ -194,9 +190,8 @@ class AdminCustomerController
         );
 
         // Stock SOLD to this customer, reached through the sale (migration 174) —
-        // `machines` carries no sale link, the sale does — the same trail the
-        // operator page walks. Guarded, so a schema without customer sales just
-        // returns none.
+        // `machines` carries no sale link, the sale does. Guarded, so a schema
+        // without customer sales just returns none.
         $data['sales_units'] = $this->soldToCustomer($id, $tenantId);
         $data['tickets'] = Database::fetchAll(
             'SELECT id, ticket_number, title, priority, status, resolution_type, created_at
@@ -255,14 +250,12 @@ class AdminCustomerController
         } else {
             $phone = Phone::required($phone);
             if ($code  === '') Response::error('Code is required', 422);
-            if ($area  === '') Response::error('Area is required', 422);
+            if ($area  === '') Response::error('Locality is required', 422);
             if ($type  === '') Response::error('Customer Type is required', 422);
 
             Mptv::requireHub($hubId, $tenantId);
             [$lat, $lng] = Mptv::requireLatLng($body);
         }
-
-        // req.md §1.6 — direct XOR operator. Ends the request with 422 on breach.
 
         $email = strtolower(trim((string)($body['email'] ?? '')));
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -409,10 +402,10 @@ class AdminCustomerController
                 $merged = array_merge($customer, $updates);
                 $missing = [];
                 if (trim((string)($merged['code']          ?? '')) === '') $missing[] = 'Code';
-                if (trim((string)($merged['area']          ?? '')) === '') $missing[] = 'Area';
+                if (trim((string)($merged['area']          ?? '')) === '') $missing[] = 'Locality';
                 if (trim((string)($merged['phone']         ?? '')) === '') $missing[] = 'Phone';
                 if (trim((string)($merged['customer_type'] ?? '')) === '') $missing[] = 'Customer Type';
-                if ((int)($merged['hub_id'] ?? 0) <= 0)                    $missing[] = 'Hub';
+                if ((int)($merged['hub_id'] ?? 0) <= 0)                    $missing[] = 'Area';
                 if ((float)($merged['latitude'] ?? 0) === 0.0 && (float)($merged['longitude'] ?? 0) === 0.0) {
                     $missing[] = 'Latitude and Longitude';
                 }
@@ -428,11 +421,6 @@ class AdminCustomerController
         }
 
         $updates += $this->billingFields($body, $customer);
-
-        // The §1.6 belongs_to/operator_id pair was resolved here, along with a
-        // guard that refused to move a customer holding recharges onto an
-        // operator (§8.1). Migration 116 removed the relationship, so there is
-        // nothing left to resolve and nothing to guard against.
 
         if (!empty($updates)) {
             Database::update('customers', $updates, ['id' => $id, 'tenant_id' => $tenantId]);
@@ -508,10 +496,9 @@ class AdminCustomerController
     }
 
     /**
-     * The numbered units sold to this customer, reached through the sale — the
-     * mirror of the operator page's "units held", keyed on the customer party
-     * (migration 174) instead of the operator. A unit sold, returned and sold on
-     * to somebody else shows only against whoever bought it last.
+     * The numbered units sold to this customer, reached through the sale. A unit
+     * sold, returned and sold on to somebody else shows only against whoever
+     * bought it last.
      *
      * Guarded on the `mptv_sales.customer_id` column, so before migration 174 —
      * or on a build ahead of its schema — this simply returns nothing rather

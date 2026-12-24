@@ -123,35 +123,7 @@ class FileStore
             ],
         ],
         /**
-         * An operator's Aadhaar, PAN and MIB licence — req.md §1.8.
-         *
-         * PDF only, deliberately. The client scans these to PDF and nothing
-         * else, and a category that also accepts images would need to say what
-         * it does with a 4 MB phone photo.
-         *
-         * These ARE re-compressed on the way in. An earlier note here claimed
-         * PDF compression "needs Ghostscript, which shared hosting does not
-         * have" and settled for a cap instead — that was never checked. gs 9.54
-         * is at /usr/bin/gs, and `proc_open` is absent from `disable_functions`
-         * even though exec/shell_exec/system/popen are all in it. See
-         * PdfCompressor, which AdminOperatorController runs before calling put().
-         *
-         * 5 MB, not the 8 MB default, and it is measured AFTER compression. A
-         * 300 dpi scan arrives at 3-6 MB and lands under 400 KB, so this cap now
-         * only catches something genuinely wrong rather than a scanner left on a
-         * high setting. Across 800 operators x 3 documents that is roughly 1 GB
-         * instead of 12 GB.
-         */
-        // Aadhaar, PAN and MIB licence: a scanned PDF, or a photo of the card
-        // (JPG / PNG, already shrunk in the browser).
-        'operator_document' => [
-            'module' => 'mptv',
-            'max_bytes' => 5 * 1024 * 1024,
-            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
-            'mimes' => ['application/pdf', 'application/x-pdf', 'application/octet-stream', 'image/jpeg', 'image/png'],
-        ],
-        /**
-         * Vehicle and employee papers may arrive as a scanner PDF or a phone
+         * Employee papers may arrive as a scanner PDF or a phone
          * photo. EntityDocuments compresses either before this final stored-file
          * validation, so both formats share one strict, explicit category.
          */
@@ -166,14 +138,11 @@ class FileStore
             ],
         ],
         /**
-         * The operator's own photograph — a portrait, not a scan.
-         *
-         * Separate from `operator_document` because that one is PDF-only: the
-         * three §1.8 documents are scans and a photo is not one of them. The
+         * A photograph filed in an image slot — a portrait, not a scan. The
          * browser shrinks it before it is sent (src/lib/image.ts), so the cap
          * here is about catching a wrong file rather than about storage.
          */
-        'operator_photo' => [
+        'entity_photo' => [
             'module' => 'mptv',
             'max_bytes' => 8 * 1024 * 1024,
             'extensions' => ['jpg', 'jpeg', 'png', 'webp'],

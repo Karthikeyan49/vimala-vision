@@ -261,13 +261,11 @@ require_once ROOT_PATH . '/helpers/StaffAccess.php';
 require_once ROOT_PATH . '/helpers/Wallet.php';
 require_once ROOT_PATH . '/helpers/OperatorLedger.php';
 require_once ROOT_PATH . '/helpers/VendorLedger.php';
-// Filing documents against a record — the same four operations for operators,
-// vehicles and employees. Required before the controllers that construct it.
+// Filing documents against a record. Required before the controllers that
+// construct it.
 require_once ROOT_PATH . '/helpers/EntityDocuments.php';
 require_once ROOT_PATH . '/controllers/admin/AdminAttendanceBoundaryController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminHubController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminTrunkLinkController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminOperatorController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminGeoController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMachineMovementController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminRechargeController.php';
@@ -291,8 +289,6 @@ require_once ROOT_PATH . '/controllers/admin/AdminStaffAccessController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminStaffRoleController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminHrAttendanceController.php';
 // ─── MP TV v2 ────────────────────────────────────────────────────────────────
-require_once ROOT_PATH . '/controllers/admin/AdminVehicleController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminPatrolController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminStockIssueController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminAssetPurchaseController.php';
 
@@ -327,7 +323,7 @@ $router->post('/admin/machines/manual-stock',      [AdminMachineController::clas
 $router->post('/admin/machines/serials/check',     [AdminMachineController::class, 'checkSerials'], 'admin:executive_manager');
 // MP TV §6.1/§6.4 — static path MUST come before /admin/machines/{id}
 $router->get('/admin/machines/alerts',             [AdminMachineController::class, 'alerts'],  'admin:executive_manager,report_manager');
-// Old stock — boxes handed back (box adjustments, service) held off the shelf.
+// Old stock — boxes handed back (service) held off the shelf.
 $router->get('/admin/machines/old-stock',          [AdminMachineController::class, 'oldStock'], 'admin:executive_manager');
 $router->post('/admin/machines/{id}/hub',          [AdminMachineController::class, 'assignHub'], 'admin:executive_manager');
 $router->get('/admin/machines/{id}/maintenance',   [AdminMachineController::class, 'maintenanceHistory'], 'admin:executive_manager,report_manager,field_technician');
@@ -430,28 +426,9 @@ $router->get('/admin/hubs/{id}',                   [AdminHubController::class, '
 $router->put('/admin/hubs/{id}',                   [AdminHubController::class, 'update'],   'admin');
 $router->delete('/admin/hubs/{id}',                [AdminHubController::class, 'destroy'],  'admin');
 
-// Trunk links — the named fibre runs between hubs (migration 166). Read is open
-// to the roles that raise faults, since the picker on a ticket reads this list;
-// maintaining the master follows the same rule as hubs.
-$router->get('/admin/mptv-trunk-links',            [AdminTrunkLinkController::class, 'index'],   'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/mptv-trunk-links',           [AdminTrunkLinkController::class, 'store'],   'admin');
-// Above /{id} deliberately: the router is first-match-wins, and registered
-// below it "facets" would be read as an id and 404.
-$router->get('/admin/mptv-trunk-links/facets',     [AdminTrunkLinkController::class, 'facets'],  'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/mptv-trunk-links/{id}',       [AdminTrunkLinkController::class, 'show'],    'admin:executive_manager,report_manager,field_technician');
-$router->put('/admin/mptv-trunk-links/{id}',       [AdminTrunkLinkController::class, 'update'],  'admin');
-$router->delete('/admin/mptv-trunk-links/{id}',    [AdminTrunkLinkController::class, 'destroy'], 'admin');
-
-// ─── MP TV — Operators (req.md §1) ───────────────────────────────────────────
 // Resolving a shortened Maps link. Any signed-in admin may: it only
 // follows a Google redirect and hands back where it lands.
 $router->get('/admin/geo/resolve',                 [AdminGeoController::class, 'resolve'],        'admin:executive_manager,report_manager');
-$router->get('/admin/operators',                   [AdminOperatorController::class, 'index'],     'admin:executive_manager,report_manager');
-$router->post('/admin/operators',                  [AdminOperatorController::class, 'store'],     'admin');
-$router->get('/admin/operators/facets',            [AdminOperatorController::class, 'facets'],    'admin:executive_manager,report_manager');
-$router->get('/admin/operators/{id}',              [AdminOperatorController::class, 'show'],      'admin:executive_manager,report_manager');
-$router->put('/admin/operators/{id}',              [AdminOperatorController::class, 'update'],    'admin');
-$router->delete('/admin/operators/{id}',           [AdminOperatorController::class, 'destroy'],   'admin');
 
 // ─── MP TV — Machine movements (req.md §6.5) ─────────────────────────────────
 $router->get('/admin/machine-movements',             [AdminMachineMovementController::class, 'index'],       'admin:executive_manager,field_technician');
@@ -529,7 +506,7 @@ $router->get('/admin/mptv-goods-receipts',            [AdminMptvGoodsReceiptCont
 $router->post('/admin/mptv-goods-receipts',           [AdminMptvGoodsReceiptController::class, 'store'], 'admin:executive_manager');
 $router->get('/admin/mptv-goods-receipts/{id}',       [AdminMptvGoodsReceiptController::class, 'show'],  'admin:executive_manager,field_technician');
 
-// ── Sales (migration 147) — an ONT or a box going to an operator ────────────
+// ── Sales (migration 147) — an ONT or a box going to a customer ────────────
 // The literal /void path is declared BEFORE /{id}, because this router is
 // first-match-wins and {id} would otherwise swallow it.
 $router->post('/admin/mptv-sales/{id}/void',    [AdminMptvSaleController::class, 'void'],    'admin');
@@ -548,12 +525,11 @@ $router->post('/admin/mptv-sales',           [AdminMptvSaleController::class, 's
 $router->put('/admin/mptv-sales/{id}',       [AdminMptvSaleController::class, 'update'], 'admin:executive_manager');
 $router->get('/admin/mptv-sales/{id}',       [AdminMptvSaleController::class, 'show'],  'admin:executive_manager');
 
-// ── What operators owe, and the box swaps behind it (migration 148) ─────────
+// ── What customers owe on their sales (migration 148) ───────────────────────
+// The URL keeps its old name so the screens that call it go on working.
 $router->post('/admin/operator-dues/{id}/entries', [AdminOperatorDuesController::class, 'storeEntry'], 'admin');
 $router->get('/admin/operator-dues',               [AdminOperatorDuesController::class, 'index'],      'admin:executive_manager');
 $router->get('/admin/operator-dues/{id}',          [AdminOperatorDuesController::class, 'show'],       'admin:executive_manager');
-$router->get('/admin/box-replacements',            [AdminOperatorDuesController::class, 'replacements'],     'admin:executive_manager');
-$router->post('/admin/box-replacements',           [AdminOperatorDuesController::class, 'storeReplacement'], 'admin:executive_manager');
 
 // ─── Returns & Service (migration 204) — a sold unit back, to service and home ─
 // Static paths before /{id}. Governed by the service_returns module.
@@ -573,7 +549,6 @@ $router->get('/admin/inventory/dashboard', [AdminInventoryDashboardController::c
 
 // ─── MP TV — Reports (req.md §10) ────────────────────────────────────────────
 $router->get('/admin/reports/technicians',         [AdminMptvReportsController::class, 'technicians'],     'admin:executive_manager,report_manager');
-$router->get('/admin/reports/operators',           [AdminMptvReportsController::class, 'operators'],       'admin:executive_manager,report_manager');
 $router->get('/admin/reports/direct-customers',    [AdminMptvReportsController::class, 'directCustomers'], 'admin:executive_manager,report_manager');
 $router->get('/admin/reports/hubs',                [AdminMptvReportsController::class, 'hubs'],            'admin:executive_manager,report_manager');
 
@@ -677,37 +652,6 @@ $router->post('/admin/staff-roles',                [AdminStaffRoleController::cl
 $router->delete('/admin/staff-roles/{key}',        [AdminStaffRoleController::class, 'destroy'],     'admin');
 
 
-// ─── MP TV v2 §3.5 — company vehicles and their movements ────────────────────
-// Static paths before /{id}, as everywhere else in this file.
-$router->get('/admin/vehicles/movements/open',        [AdminVehicleController::class, 'movements'],  'admin:executive_manager,field_technician');
-$router->post('/admin/vehicles/movements/{id}/return',[AdminVehicleController::class, 'bringBack'],  'admin:executive_manager,field_technician');
-$router->get('/admin/vehicles/movements',             [AdminVehicleController::class, 'movements'],  'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/vehicles/movements',            [AdminVehicleController::class, 'takeOut'],    'admin:executive_manager,field_technician');
-$router->get('/admin/vehicles',                       [AdminVehicleController::class, 'index'],      'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/vehicles',                      [AdminVehicleController::class, 'store'],      'admin');
-// Above the {id} routes: a literal segment has to be matched before the
-// wildcard that would otherwise swallow it.
-$router->get('/admin/vehicles/{id}/documents',                     [AdminVehicleController::class, 'documents'],      'admin:executive_manager,report_manager');
-$router->post('/admin/vehicles/{id}/documents',                    [AdminVehicleController::class, 'uploadDocument'], 'admin:executive_manager');
-$router->get('/admin/vehicles/{id}/documents/{attachment_id}/file', [AdminVehicleController::class, 'documentFile'],  'admin:executive_manager,report_manager');
-$router->delete('/admin/vehicles/{id}/documents/{attachment_id}',  [AdminVehicleController::class, 'deleteDocument'], 'admin');
-$router->get('/admin/vehicles/{id}/maintenance',                   [AdminVehicleController::class, 'maintenance'],    'admin:executive_manager,report_manager');
-$router->post('/admin/vehicles/{id}/maintenance',                  [AdminVehicleController::class, 'storeMaintenance'], 'admin:executive_manager');
-$router->post('/admin/vehicles/{id}/insurance',                    [AdminVehicleController::class, 'storeInsurance'], 'admin:executive_manager');
-$router->post('/admin/vehicles/{id}/fitness',                      [AdminVehicleController::class, 'storeFitness'],   'admin:executive_manager');
-$router->get('/admin/vehicles/{id}',                  [AdminVehicleController::class, 'show'],       'admin:executive_manager,report_manager,field_technician');
-$router->put('/admin/vehicles/{id}',                  [AdminVehicleController::class, 'update'],     'admin');
-$router->delete('/admin/vehicles/{id}',               [AdminVehicleController::class, 'destroy'],    'admin');
-
-// ─── MP TV v2 §9.5 — Patrol Day ─────────────────────────────────────────────
-$router->get('/admin/patrols',                        [AdminPatrolController::class, 'index'],       'admin:executive_manager,report_manager');
-$router->post('/admin/patrols',                       [AdminPatrolController::class, 'store'],       'admin:executive_manager');
-$router->put('/admin/patrols/{id}/visits/{visit_id}', [AdminPatrolController::class, 'updateVisit'], 'admin:executive_manager,report_manager');
-$router->put('/admin/patrols/{id}/trunk-visits/{trunk_link_id}', [AdminPatrolController::class, 'updateTrunkVisit'], 'admin:executive_manager,report_manager');
-$router->get('/admin/patrols/{id}',                   [AdminPatrolController::class, 'show'],        'admin:executive_manager,report_manager');
-$router->put('/admin/patrols/{id}',                   [AdminPatrolController::class, 'update'],      'admin:executive_manager');
-$router->delete('/admin/patrols/{id}',                [AdminPatrolController::class, 'destroy'],     'admin');
-
 // ─── MP TV v2 §7.3 — stock issued to a technician, and returned ─────────────
 $router->get('/admin/stock-issues/outstanding',       [AdminStockIssueController::class, 'outstanding'], 'admin:executive_manager,report_manager,field_technician');
 $router->post('/admin/stock-issues/{id}/return',      [AdminStockIssueController::class, 'returnStock'], 'admin:executive_manager,field_technician');
@@ -726,12 +670,6 @@ $router->get('/admin/asset-purchases/{id}',           [AdminAssetPurchaseControl
 $router->post('/admin/asset-purchases',               [AdminAssetPurchaseController::class, 'store'],   'admin:executive_manager');
 $router->put('/admin/asset-purchases/{id}',           [AdminAssetPurchaseController::class, 'update'],  'admin:executive_manager');
 $router->delete('/admin/asset-purchases/{id}',        [AdminAssetPurchaseController::class, 'destroy'], 'admin');
-
-// ─── MP TV v2 §1.8 — operator documents (TCL Licence, PAN, Aadhar) ──────────
-$router->get('/admin/operators/{id}/documents',                    [AdminOperatorController::class, 'documents'],      'admin:executive_manager,report_manager');
-$router->post('/admin/operators/{id}/documents',                   [AdminOperatorController::class, 'uploadDocument'], 'admin:executive_manager');
-$router->get('/admin/operators/{id}/documents/{attachment_id}/file', [AdminOperatorController::class, 'documentFile'], 'admin:executive_manager,report_manager');
-$router->delete('/admin/operators/{id}/documents/{attachment_id}', [AdminOperatorController::class, 'deleteDocument'], 'admin');
 
 // ─── MP TV v2 §6.9 — purchase order / quote uploads on a PR ────────────────
 // Phase-wise payment plan for a purchase (migration 165). The plan lives on its

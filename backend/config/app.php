@@ -3,7 +3,7 @@
 date_default_timezone_set('Asia/Kolkata');
 
 // ─── Environment ──────────────────────────────────────────────────────────────
-define('APP_NAME', 'Kynetropo API');
+define('APP_NAME', 'Vimala Vision API');
 define('APP_VERSION', '1.0.0');
 define('APP_ENV', 'production'); // set to 'development' locally for error details
 

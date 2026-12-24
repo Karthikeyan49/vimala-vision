@@ -48,7 +48,7 @@ class AdminDropdownOptionsController
             'inventory_unit'        => ['pcs', 'kg', 'g', 'L', 'mL', 'box', 'pair', 'set', 'roll', 'sheet',
                                         'mt', 'ft', 'cm', 'dozen', 'bag', 'carton'],
             'invoice_payment_status' => ['paid', 'unpaid', 'partial', 'overdue', 'refunded'],
-            // ── MP TV (req.md §1.10, §1.11, §1.12, §7.1, §6.7) ──────────────
+            // ── Cable business lists (req.md §1.10, §1.11, §1.12, §7.1, §6.7) ──────────────
             // Namespaced with mptv_ so they never collide with the invoice
             // module's own `customer_type` (b2b/b2c) above. Anything the user
             // adds through "Custom Add" is appended to the settings row for the
@@ -57,8 +57,7 @@ class AdminDropdownOptionsController
             'mptv_customer_type'     => ['Cable', 'Internet', 'Others'],
             // Sub type is asked only of an Internet customer — Cable has no sub
             // type and the form hides the field for it — so this is the list of
-            // internet lines MP TV carries, and it is the same three as
-            // mptv_line_provider below. It used to carry five more: "Internet",
+            // internet lines on offer. It used to carry five more: "Internet",
             // which restated the customer type; "Failover", "Other 1" and
             // "Other 2", which named no line; and "Cable Thick", which is a
             // cable, on a field a cable customer is never shown. They are gone
@@ -68,7 +67,7 @@ class AdminDropdownOptionsController
             // them, "Rail Wire", is the RailWire below under a second spelling;
             // migration 177 settles the four records on one of them.
             'mptv_customer_sub_type' => ['TICK', 'BSNL', 'RailWire'],
-            'mptv_sales_item'        => ['MP TV Set-top Box', 'Modem', 'Cable'],
+            'mptv_sales_item'        => ['Set-top Box', 'Modem', 'Cable'],
             'mptv_machine_category'  => ['Set-top Box', 'Modem', 'Amplifier', 'Node',
                                          'Optical Receiver', 'Router', 'Switch', 'Other'],
             'mptv_machine_make'      => ['Sunrise', 'Skyworth', 'Catvision', 'DEN',
@@ -80,22 +79,9 @@ class AdminDropdownOptionsController
             'mptv_ticket_work'       => ['Cable repair', 'Splicing', 'Replacement', 'Configuration'],
             'mptv_item_type'         => ['Machine', 'ONT', 'EDL', 'Battery', 'Transformer',
                                          'Set-top Box', 'Modem', 'Cable', 'Connector', 'Other'],
-            // Which internet line an operator carries. The four *_id columns on
-            // `operators` hold their ID *on* each network; this is which one
-            // they actually sell. Creatable, because the client signs up with
-            // new providers and will not wait for a migration.
-            // TCOA was seeded here and is not a line MP TV carries. It could
-            // not be removed from the desk either — a built-in has no × — so it
-            // is dropped from the defaults. Any provider they do sign up with is
-            // typed into the box once and saved for everyone from then on.
-            // TICK, not TIC — the network's name, corrected here and in the
-            // `settings` copy of this list by migration 175. Correcting only
-            // the map would have left the stale saved value merging back in and
-            // the dropdown offering both spellings.
-            'mptv_line_provider'     => ['TICK', 'RailWire', 'BSNL'],
             // The Asset page and the Stock page keep separate type lists: they
             // answer to different people and grow apart. Headend and technician
-            // kit on one side, the two things an operator gets on the other.
+            // kit on one side, the two things a customer gets on the other.
             'mptv_asset_type'        => ['OLT', 'Switch', 'EDFA', 'Transmitter', 'Splitter',
                                          'Battery', 'UPS', 'QAM', 'Splicing Machine', 'OTDR',
                                          'Power Meter', 'Fibre Cleaver', 'Other'],

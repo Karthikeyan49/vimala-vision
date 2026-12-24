@@ -2,22 +2,19 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Reports Controller (req.md §10)
+ * Reports Controller (req.md §10)
  *
  *   §10.1 Technician-wise
- *   §10.2 Operator-wise — customer count, tickets raised, tickets solved,
- *                          recharge done vs not done
  *   §10.3 Direct Customer
- *   §10.4 Hub-wise
+ *   §10.4 Area-wise (hubs)
  *
  * Every figure here is computed live. Nothing is cached on the entity rows —
  * see DB-NORMALIZATION-REPORT Rule B for why.
  *
- * All four accept ?from=YYYY-MM-DD&to=YYYY-MM-DD for the ticket window and
+ * All of them accept ?from=YYYY-MM-DD&to=YYYY-MM-DD for the ticket window and
  * ?period=YYYY-MM for the recharge month.
  *
  * GET /admin/reports/technicians
- * GET /admin/reports/operators
  * GET /admin/reports/direct-customers
  * GET /admin/reports/hubs
  */
@@ -91,79 +88,7 @@ class AdminMptvReportsController
         ]);
     }
 
-    /**
-     * §10.2 — per operator: where they are and how big their network is.
-     *
-     * This report has been hollowed out twice. §10.2 asked for customer count,
-     * tickets raised and tickets solved per operator alongside recharge;
-     * migration 116 severed operators from customers and tickets, leaving only
-     * recharge, and migration 128 stopped billing operators, taking that too.
-     *
-     * What an operator still has is the profile imported from the client's own
-     * sheet — where they are, who services them, and the size of their network.
-     * Recharge reporting lives in §10.3, against the customers who actually pay.
-     */
-    public function operators(Request $request): void
-    {
-        $tenantId = Database::tenantId();
-        [$from, $to] = $this->window($request);
-        $period = $this->period($request);
-
-        $rows = Database::fetchAll(
-            "SELECT o.id, o.operator_code, o.code, o.name, o.phone, o.area, o.status,
-                    o.taluk, o.district, o.stb_count, o.internet_count, o.pon_amount,
-                    h.name AS hub_name,
-                    e.name AS service_incharge_name
-               FROM operators o
-               LEFT JOIN hubs h      ON h.id = o.hub_id              AND h.tenant_id = o.tenant_id
-               LEFT JOIN employees e ON e.id = o.service_incharge_id AND e.tenant_id = o.tenant_id
-              WHERE o.tenant_id = ?
-              ORDER BY o.name ASC",
-            [$tenantId]
-        );
-
-        $stb = 0; $internet = 0; $pon = 0.0; $active = 0;
-        $mapped = array_map(static function (array $r) use (&$stb, &$internet, &$pon, &$active): array {
-            $stb      += (int)$r['stb_count'];
-            $internet += (int)$r['internet_count'];
-            $pon      += (float)$r['pon_amount'];
-            if ($r['status'] === 'active') $active++;
-            return [
-                'operator_id'           => (int)$r['id'],
-                'operator_code'         => $r['operator_code'],
-                'code'                  => $r['code'],
-                'name'                  => $r['name'],
-                'phone'                 => $r['phone'],
-                'area'                  => $r['area'],
-                'taluk'                 => $r['taluk'],
-                'district'              => $r['district'],
-                'hub_name'              => $r['hub_name'],
-                'service_incharge_name' => $r['service_incharge_name'],
-                'status'                => $r['status'],
-                'stb_count'             => (int)$r['stb_count'],
-                'internet_count'        => (int)$r['internet_count'],
-                'pon_amount'            => (float)$r['pon_amount'],
-            ];
-        }, $rows);
-
-        $total = count($mapped);
-        Response::success([
-            'from'   => $from,
-            'to'     => $to,
-            'period' => $period,
-            'totals' => [
-                'operators'       => $total,
-                'active'          => $active,
-                'inactive'        => $total - $active,
-                'stb_count'       => $stb,
-                'internet_count'  => $internet,
-                'pon_amount'      => round($pon, 2),
-            ],
-            'rows' => $mapped,
-        ]);
-    }
-
-    /** §10.3 — MP TV's own customers: tickets and recharge for the period. */
+    /** §10.3 — customers: tickets and recharge for the period. */
     public function directCustomers(Request $request): void
     {
         $tenantId = Database::tenantId();
@@ -249,8 +174,6 @@ class AdminMptvReportsController
         $rows = Database::fetchAll(
             "SELECT h.id, h.hub_code, h.name, h.area, h.radius_km, h.status,
                     h.latitude, h.longitude,
-                    (SELECT COUNT(*) FROM operators o
-                      WHERE o.hub_id = h.id AND o.tenant_id = h.tenant_id) AS operator_count,
                     (SELECT COUNT(*) FROM customers c
                       WHERE c.hub_id = h.id AND c.tenant_id = h.tenant_id) AS customer_count,
                     (SELECT COUNT(*) FROM employees e
@@ -289,7 +212,6 @@ class AdminMptvReportsController
                     'latitude'              => (float)$r['latitude'],
                     'longitude'             => (float)$r['longitude'],
                     'status'                => $r['status'],
-                    'operator_count'        => (int)$r['operator_count'],
                     'customer_count'        => (int)$r['customer_count'],
                     'technician_count'      => $technicians,
                     'machine_count'         => (int)$r['machine_count'],

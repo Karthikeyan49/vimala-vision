@@ -70,7 +70,7 @@ define('SMTP_PORT',      (int)($_env['SMTP_PORT'] ?? 587));
 define('SMTP_USER',      $_env['SMTP_USER'] ?? '');
 define('SMTP_PASS',      $_env['SMTP_PASS'] ?? '');
 define('SMTP_FROM',      $_env['SMTP_FROM'] ?? ($_env['SMTP_USER'] ?? ''));
-define('SMTP_FROM_NAME', $_env['SMTP_FROM_NAME'] ?? 'Kynetropo');
+define('SMTP_FROM_NAME', $_env['SMTP_FROM_NAME'] ?? 'Vimala Vision');
 define('MAIL_ENABLED',   SMTP_HOST !== '');
 // Public base URL used in email links (e.g. https://app.kynetropo.com).
 define('APP_PUBLIC_URL', rtrim($_env['APP_PUBLIC_URL'] ?? '', '/'));

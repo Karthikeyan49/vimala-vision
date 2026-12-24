@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Admin Machine Controller (req.md §6 Inventory)
+ * Admin Machine Controller (req.md §6 Inventory)
  *
  * The table contains tracked assets and individually tracked stock. Asset-only
  * physical identity and lifecycle fields must not be imposed on stock.
@@ -67,9 +67,9 @@ class AdminMachineController
 
         /*
          * Who bought each unit, for the callers that are asking about buyers
-         * rather than about units — the item page's "with operators" and
-         * "direct customers" cards, which need the buyer of every unit of one
-         * item and would otherwise read the detail endpoint once per row.
+         * rather than about units — the item page's customer cards, which need
+         * the buyer of every unit of one item and would otherwise read the
+         * detail endpoint once per row.
          *
          * The join hangs off the newest surviving sale line for the unit, the
          * same rule saleForUnit() applies one unit at a time, so the list and
@@ -96,12 +96,10 @@ class AdminMachineController
                             GROUP BY li.unit_id
                        ) sli ON sli.unit_id = m.id
                        LEFT JOIN mptv_sales sale ON sale.id = sli.sale_id AND sale.tenant_id = m.tenant_id
-                       LEFT JOIN operators  sop  ON sop.id = sale.operator_id AND sop.tenant_id = m.tenant_id
                        LEFT JOIN customers  scu  ON scu.id = sale.customer_id AND scu.tenant_id = m.tenant_id";
             $select .= ', sale.id AS sale_id, sale.sale_code AS sale_code, sale.sold_on AS sale_sold_on,
                           sale.payment_mode AS sale_payment_mode,
-                          sale.operator_id AS sale_operator_id, sale.customer_id AS sale_customer_id,
-                          sop.name AS sale_operator_name, scu.name AS sale_customer_name';
+                          sale.customer_id AS sale_customer_id, scu.name AS sale_customer_name';
         }
 
         $sql = $from . ' WHERE m.tenant_id = ?';
@@ -133,45 +131,6 @@ class AdminMachineController
          * the unit again, because the row that claimed it is gone or its sale
          * reads 'void'.
          */
-        /*
-         * What a given operator is currently holding — the boxes whose NEWEST
-         * non-void sale is to them and that have not come back. This is what the
-         * box-replacement dialog offers as "the old box", so a swap can name one
-         * of ours by picking it rather than typing a serial.
-         *
-         * Newest-sale-wins matters: a unit sold to A, returned, and sold to B is
-         * B's now, and must not appear under A. `status IN (issued, active)`
-         * drops anything already back on the shelf.
-         */
-        if (($heldBy = (int)$request->query('held_by_operator')) > 0 && self::hasSaleTables()) {
-            // A released line (the unit came back, migration 204) holds nothing.
-            $active1 = Mptv::activeSaleLine('hli');
-            $active2 = Mptv::activeSaleLine('hli2');
-            $sql .= " AND m.status IN ('issued', 'active')
-                      AND (EXISTS (
-                          SELECT 1 FROM mptv_sale_items hli
-                            JOIN mptv_sales hs ON hs.id = hli.sale_id AND hs.tenant_id = m.tenant_id
-                           WHERE hli.unit_id = m.id AND hs.status <> 'void'{$active1}
-                             AND hs.operator_id = ?
-                             AND hs.id = (SELECT MAX(hs2.id)
-                                            FROM mptv_sale_items hli2
-                                            JOIN mptv_sales hs2 ON hs2.id = hli2.sale_id AND hs2.tenant_id = m.tenant_id
-                                           WHERE hli2.unit_id = m.id AND hs2.status <> 'void'{$active2}))
-                      OR (NOT EXISTS (
-                              SELECT 1 FROM mptv_sale_items hli3
-                                JOIN mptv_sales hs3 ON hs3.id = hli3.sale_id AND hs3.tenant_id = m.tenant_id
-                               WHERE hli3.unit_id = m.id AND hs3.status <> 'void'" . Mptv::activeSaleLine('hli3') . ")
-                          AND EXISTS (
-                              SELECT 1 FROM mptv_box_replacements hr
-                               WHERE hr.new_unit_id = m.id AND hr.tenant_id = m.tenant_id
-                                 AND hr.mode = 'swap' AND hr.operator_id = ?
-                                 AND hr.id = (SELECT MAX(hr2.id) FROM mptv_box_replacements hr2
-                                               WHERE hr2.new_unit_id = m.id AND hr2.tenant_id = m.tenant_id))))";
-            // The second branch: a box that reached them as a swap replacement
-            // (no sale behind it) is theirs too, so it can be named when it fails.
-            $params[] = $heldBy;
-            $params[] = $heldBy;
-        }
         if ($request->query('sellable') === '1' && self::hasSaleTables()) {
             // A released line — the unit came back and is ours again — claims
             // nothing, so a returned box can be sold again (migration 204).
@@ -317,12 +276,12 @@ class AdminMachineController
     }
 
     /**
-     * Old stock — boxes handed back to MP TV and held off the sellable shelf.
+     * Old stock — boxes handed back and held off the sellable shelf.
      *
-     * A box an operator returns on a Box Adjustment, or a serviced box kept
-     * aside rather than restocked, is used and may still be faulty, so it does
-     * not go back on the shelf. It waits here, with where it came from, until it
-     * is sent to service, refurbished onto the shelf or scrapped.
+     * A box that came back from a customer, or a serviced box kept aside rather
+     * than restocked, is used and may still be faulty, so it does not go back
+     * on the shelf. It waits here, with where it came from, until it is sent to
+     * service, refurbished onto the shelf or scrapped.
      */
     public function oldStock(Request $request): void
     {
@@ -340,54 +299,25 @@ class AdminMachineController
         $ids   = array_map(static fn (array $r): int => (int)$r['id'], $rows);
         $marks = implode(',', array_fill(0, count($ids), '?'));
 
-        // Where each one came from: the newest box adjustment that took it back,
-        // or the newest service case that set it aside — whichever is later.
+        // Where each one came from: the newest service case that set it aside.
         $from = [];
-        try {
-            foreach (Database::fetchAll(
-                "SELECT r.old_unit_id AS unit_id, r.replaced_on, r.created_at, r.mode, r.operator_id,
-                        o.name AS operator_name, COALESCE(NULLIF(o.code, ''), o.operator_code) AS operator_tccl
-                   FROM mptv_box_replacements r
-              LEFT JOIN operators o ON o.id = r.operator_id AND o.tenant_id = r.tenant_id
-                  WHERE r.tenant_id = ? AND r.old_unit_id IN ($marks)
-                  ORDER BY r.id ASC",
-                array_merge([$tenantId], $ids)
-            ) as $r) {
-                $from[(int)$r['unit_id']] = [
-                    'at'               => (string)$r['created_at'],
-                    'returned_on'      => $r['replaced_on'],
-                    'returned_by_type' => 'operator',
-                    'returned_by_id'   => (int)$r['operator_id'],
-                    'returned_by'      => $r['operator_name'] ?? null,
-                    'returned_by_code' => $r['operator_tccl'] ?? null,
-                    'source'           => 'box_adjustment',
-                    'reference'        => (string)$r['mode'] === 'swap' ? 'Box adjustment · swapped' : 'Box adjustment · cash instead',
-                    'case_id'          => null,
-                ];
-            }
-        } catch (\Throwable $e) {
-            error_log('[Asset] oldStock replacements failed: ' . $e->getMessage());
-        }
         if (Mptv::hasServiceCases()) {
             foreach (Database::fetchAll(
                 "SELECT sc.id, sc.unit_id, sc.case_code, sc.closed_on, sc.updated_at, sc.party_type,
-                        sc.customer_id, sc.operator_id, c.name AS customer_name, o.name AS operator_name
+                        sc.customer_id, c.name AS customer_name
                    FROM mptv_service_cases sc
               LEFT JOIN customers c ON c.id = sc.customer_id AND c.tenant_id = sc.tenant_id
-              LEFT JOIN operators o ON o.id = sc.operator_id AND o.tenant_id = sc.tenant_id
                   WHERE sc.tenant_id = ? AND sc.outcome = 'old_stock' AND sc.unit_id IN ($marks)
                   ORDER BY sc.id ASC",
                 array_merge([$tenantId], $ids)
             ) as $c) {
                 $unitId = (int)$c['unit_id'];
-                if (isset($from[$unitId]) && strcmp($from[$unitId]['at'], (string)$c['updated_at']) > 0) continue;
-                $isCustomer = $c['party_type'] === 'customer';
                 $from[$unitId] = [
                     'at'               => (string)$c['updated_at'],
                     'returned_on'      => $c['closed_on'],
                     'returned_by_type' => $c['party_type'],
-                    'returned_by_id'   => $isCustomer ? (int)$c['customer_id'] : ($c['operator_id'] !== null ? (int)$c['operator_id'] : null),
-                    'returned_by'      => $isCustomer ? ($c['customer_name'] ?? null) : ($c['operator_name'] ?? null),
+                    'returned_by_id'   => $c['customer_id'] !== null ? (int)$c['customer_id'] : null,
+                    'returned_by'      => $c['customer_name'] ?? null,
                     'returned_by_code' => null,
                     'source'           => 'service',
                     'reference'        => 'After service · ' . $c['case_code'],
@@ -1321,10 +1251,10 @@ class AdminMachineController
         $id       = $this->nonNegativeInteger($request->param('id'), 'Asset ID');
         $tenantId = Database::tenantId();
         $body     = $request->body();
-        $hubId    = $this->nonNegativeInteger($body['hub_id'] ?? null, 'Hub ID');
+        $hubId    = $this->nonNegativeInteger($body['hub_id'] ?? null, 'Area ID');
 
         if ($id === 0) Response::error('Asset ID must be greater than zero', 422);
-        if ($hubId === 0) Response::error('Pick a hub', 422);
+        if ($hubId === 0) Response::error('Pick an area', 422);
 
         $machine = Database::fetch(
             'SELECT id, inventory_class, status, hub_id FROM machines WHERE id = ? AND tenant_id = ? LIMIT 1',
@@ -1334,7 +1264,7 @@ class AdminMachineController
             Response::error('Asset not found', 404);
         }
         if (($machine['status'] ?? '') === 'scrapped') {
-            Response::error('A scrapped asset cannot be assigned to a hub', 409);
+            Response::error('A scrapped asset cannot be assigned to an area', 409);
         }
 
         $lastMovement = Database::fetch(
@@ -1342,7 +1272,7 @@ class AdminMachineController
             [$id, $tenantId]
         );
         if (($lastMovement['direction'] ?? '') === 'out') {
-            Response::error('Log this asset back in before assigning it to a hub', 409);
+            Response::error('Log this asset back in before assigning it to an area', 409);
         }
         // The Hub detail's Add action is not a hidden reassignment action. The
         // picker only offers unassigned assets, and this server-side check
@@ -1350,10 +1280,10 @@ class AdminMachineController
         // picker has loaded but before Save is pressed. The Assets page can
         // still perform an explicit reassignment by omitting this flag.
         if (!empty($body['only_if_unassigned']) && !empty($machine['hub_id'])) {
-            Response::error('This asset is already assigned to another hub', 409);
+            Response::error('This asset is already assigned to another area', 409);
         }
         if (!empty($body['only_if_unassigned']) && ($machine['status'] ?? '') !== 'in_stock') {
-            Response::error('Only an in-stock asset can be added from this hub page', 409);
+            Response::error('Only an in-stock asset can be added from this area page', 409);
         }
 
         Mptv::requireHub($hubId, $tenantId);
@@ -1364,13 +1294,13 @@ class AdminMachineController
                 [$hubId, $id, $tenantId]
             );
             if ($changed !== 1) {
-                Response::error('This asset was assigned to another hub while the list was open', 409);
+                Response::error('This asset was assigned to another area while the list was open', 409);
             }
         } else {
             Database::update('machines', ['hub_id' => $hubId], ['id' => $id, 'tenant_id' => $tenantId]);
         }
 
-        Response::success($this->fetchOne($id, $tenantId), 'Asset assigned to hub');
+        Response::success($this->fetchOne($id, $tenantId), 'Asset assigned to area');
     }
 
     /** Hard delete is only for a mistaken, never-used row. Inactivation is status=scrapped. */
@@ -1401,9 +1331,7 @@ class AdminMachineController
     /**
      * The sale this unit went out on, or null while it is still ours.
      *
-     * A sale names EITHER an operator OR a customer (migration 174), so the
-     * buyer is whichever of the two is set — reported as one `party` rather
-     * than two half-filled fields the page would have to choose between.
+     * The buyer is reported as one `party`.
      *
      * Void sales do not count: a voided sale is one that did not happen, and a
      * unit whose only sale was voided is back on the shelf. The newest
@@ -1420,12 +1348,10 @@ class AdminMachineController
         try {
             $row = Database::fetch(
                 "SELECT s.id AS sale_id, s.sale_code, s.sold_on, s.payment_mode,
-                        s.customer_id, s.operator_id,
-                        c.name AS customer_name, o.name AS operator_name
+                        s.customer_id, c.name AS customer_name
                    FROM mptv_sale_items li
                    JOIN mptv_sales s ON s.id = li.sale_id AND s.tenant_id = ?
               LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
-              LEFT JOIN operators o ON o.id = s.operator_id AND o.tenant_id = s.tenant_id
                   WHERE li.unit_id = ? AND s.status <> 'void'" . Mptv::activeSaleLine('li') . "
                   ORDER BY s.id DESC
                   LIMIT 1",
@@ -1433,15 +1359,14 @@ class AdminMachineController
             );
             if (!$row) return null;
 
-            $isCustomer = !empty($row['customer_id']);
             return [
                 'sale_id'      => (int)$row['sale_id'],
                 'sale_code'    => (string)$row['sale_code'],
                 'sold_on'      => $row['sold_on'],
                 'payment_mode' => (string)$row['payment_mode'],
-                'party_type'   => $isCustomer ? 'customer' : 'operator',
-                'party_id'     => (int)($isCustomer ? $row['customer_id'] : $row['operator_id']),
-                'party_name'   => (string)($isCustomer ? ($row['customer_name'] ?? '') : ($row['operator_name'] ?? '')),
+                'party_type'   => 'customer',
+                'party_id'     => (int)$row['customer_id'],
+                'party_name'   => (string)($row['customer_name'] ?? ''),
             ];
         } catch (\Throwable $e) {
             error_log('[Asset] saleForUnit failed: ' . $e->getMessage());
@@ -1454,15 +1379,13 @@ class AdminMachineController
      * own each event — nothing is written here.
      *
      *   received            it came into inventory
-     *   sold                every non-void sale (a box can be sold, come back on
-     *                       a replacement, and be sold again)
-     *   issued_replacement  it went out as a replacement box
-     *   returned            an operator's box swapped back onto the shelf
-     *   returned_repair     taken back against cash-in-lieu (under repair)
+     *   sold                every non-void sale (a box can be sold, come back,
+     *                       and be sold again)
+     *   service_*           every turn of a Returns & Service case
      *   consumed            taken out of stock on a job (approved material)
      *
-     * Every source is guarded on its own: a database missing the sale, box-
-     * replacement or material tables still returns the events it can build,
+     * Every source is guarded on its own: a database missing the sale, service
+     * or material tables still returns the events it can build,
      * rather than 500ing the whole detail page.
      */
     private function unitHistory(int $id, int $tenantId, array $row): array
@@ -1481,18 +1404,16 @@ class AdminMachineController
         if (self::hasSaleTables()) {
             try {
                 foreach (Database::fetchAll(
-                    "SELECT s.sale_code, s.sold_on, s.created_at, s.customer_id, s.operator_id,
-                            c.name AS customer_name, o.name AS operator_name
+                    "SELECT s.sale_code, s.sold_on, s.created_at, s.customer_id,
+                            c.name AS customer_name
                        FROM mptv_sale_items li
                        JOIN mptv_sales s ON s.id = li.sale_id AND s.tenant_id = ?
                   LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
-                  LEFT JOIN operators o ON o.id = s.operator_id AND o.tenant_id = s.tenant_id
                       WHERE li.unit_id = ? AND s.status <> 'void'
                       ORDER BY s.id ASC",
                     [$tenantId, $id]
                 ) as $s) {
-                    $isCustomer = !empty($s['customer_id']);
-                    $who = $isCustomer ? ($s['customer_name'] ?? 'a customer') : ($s['operator_name'] ?? 'an operator');
+                    $who = $s['customer_name'] ?? 'a customer';
                     $events[] = [
                         'at'     => (string)($s['sold_on'] ?? $s['created_at']),
                         // `sold_on` is a DATE. Keep it as the displayed business
@@ -1501,7 +1422,7 @@ class AdminMachineController
                         'sort_at' => (string)($s['created_at'] ?? $s['sold_on']),
                         'kind'   => 'sold',
                         'title'  => 'Sold to ' . $who,
-                        'detail' => trim((string)$s['sale_code']) . ' · ' . ($isCustomer ? 'customer' : 'operator'),
+                        'detail' => trim((string)$s['sale_code']) . ' · customer',
                     ];
                 }
             } catch (\Throwable $e) {
@@ -1509,59 +1430,21 @@ class AdminMachineController
             }
         }
 
-        // 3 ─ box replacements this unit was part of, either side of the swap.
-        try {
-            foreach (Database::fetchAll(
-                "SELECT r.old_unit_id, r.new_unit_id, r.replaced_on, r.created_at, r.mode,
-                        o.name AS operator_name
-                   FROM mptv_box_replacements r
-              LEFT JOIN operators o ON o.id = r.operator_id AND o.tenant_id = r.tenant_id
-                  WHERE r.tenant_id = ? AND (r.old_unit_id = ? OR r.new_unit_id = ?)
-                  ORDER BY r.id ASC",
-                [$tenantId, $id, $id]
-            ) as $r) {
-                $who = $r['operator_name'] ?? 'the operator';
-                $at  = (string)($r['replaced_on'] ?? $r['created_at']);
-                $sortAt = (string)($r['created_at'] ?? $r['replaced_on']);
-                if ((int)$r['new_unit_id'] === $id) {
-                    $events[] = ['at' => $at, 'sort_at' => $sortAt, 'kind' => 'issued_replacement',
-                                 'title' => 'Issued as a replacement to ' . $who, 'detail' => null];
-                }
-                if ((int)$r['old_unit_id'] === $id) {
-                    $isSwap = (string)$r['mode'] === 'swap';
-                    $events[] = [
-                        'at'    => $at,
-                        'sort_at' => $sortAt,
-                        'kind'  => $isSwap ? 'returned' : 'returned_repair',
-                        'title' => $isSwap
-                            ? 'Returned to Old stock — swapped out from ' . $who
-                            : 'Returned to Old stock — taken back from ' . $who . ' against cash',
-                        'detail' => null,
-                    ];
-                }
-            }
-        } catch (\Throwable $e) {
-            error_log('[Asset] unitHistory replacements failed: ' . $e->getMessage());
-        }
-
-        // 3b ─ Returns & Service: every turn of every case, with its serial check.
+        // 3 ─ Returns & Service: every turn of every case, with its serial check.
         if (Mptv::hasServiceCases()) {
             try {
                 foreach (Database::fetchAll(
                     "SELECT e.step, e.event_date, e.created_at, e.expected_serial, e.serial_no, e.serial_matched,
                             e.service_centre, e.result, sc.case_code, sc.party_type,
-                            c.name AS customer_name, o.name AS operator_name
+                            c.name AS customer_name
                        FROM mptv_service_case_events e
                        JOIN mptv_service_cases sc ON sc.id = e.case_id AND sc.tenant_id = e.tenant_id
                   LEFT JOIN customers c ON c.id = sc.customer_id AND c.tenant_id = sc.tenant_id
-                  LEFT JOIN operators o ON o.id = sc.operator_id AND o.tenant_id = sc.tenant_id
                       WHERE e.tenant_id = ? AND e.unit_id = ?
                       ORDER BY e.id ASC",
                     [$tenantId, $id]
                 ) as $e) {
-                    $who = $e['party_type'] === 'customer'
-                        ? ($e['customer_name'] ?? 'the customer')
-                        : ($e['operator_name'] ?? 'the operator');
+                    $who = $e['customer_name'] ?? 'the customer';
                     $title = match ((string)$e['step']) {
                         'received'    => $e['party_type'] ? 'Returned by ' . $who . ' with a problem' : 'Taken from Old stock for service',
                         'sent'        => 'Sent to service — ' . ($e['service_centre'] ?: 'service centre'),
@@ -2143,17 +2026,14 @@ class AdminMachineController
     /** The `with_sale` columns, folded into one party — see saleForUnit(). */
     private static function soldToOf(array $row): array
     {
-        $isCustomer = !empty($row['sale_customer_id']);
         return [
             'sale_id'      => (int)$row['sale_id'],
             'sale_code'    => (string)($row['sale_code'] ?? ''),
             'sold_on'      => $row['sale_sold_on'] ?? null,
             'payment_mode' => (string)($row['sale_payment_mode'] ?? ''),
-            'party_type'   => $isCustomer ? 'customer' : 'operator',
-            'party_id'     => (int)($isCustomer ? $row['sale_customer_id'] : ($row['sale_operator_id'] ?? 0)),
-            'party_name'   => (string)($isCustomer
-                                ? ($row['sale_customer_name'] ?? '')
-                                : ($row['sale_operator_name'] ?? '')),
+            'party_type'   => 'customer',
+            'party_id'     => (int)($row['sale_customer_id'] ?? 0),
+            'party_name'   => (string)($row['sale_customer_name'] ?? ''),
         ];
     }
 }

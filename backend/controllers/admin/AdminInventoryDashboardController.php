@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Inventory Dashboard.
+ * Inventory Dashboard.
  *
  * One page for the whole inventory lifecycle: what was bought, what arrived,
  * what is on the shelf, what is out with somebody, and what is about to become
@@ -28,7 +28,7 @@ class AdminInventoryDashboardController
     {
         $tenantId = Database::tenantId();
 
-        // A machine or a vehicle that has been out this long is not "in use",
+        // A machine that has been out this long is not "in use",
         // it is unaccounted for. Configurable per request so the number can be
         // argued about without a deploy.
         $staleHours = (int)($request->query('stale_hours') ?? 48);
@@ -37,7 +37,6 @@ class AdminInventoryDashboardController
         $data = [
             'stock'       => $this->stock($tenantId),
             'machines'    => $this->machines($tenantId, $staleHours),
-            'vehicles'    => $this->vehicles($tenantId, $staleHours),
             'maintenance' => $this->maintenance($tenantId),
             'purchases'   => $this->purchases($tenantId),
             'stale_hours' => $staleHours,
@@ -208,73 +207,12 @@ class AdminInventoryDashboardController
         ];
     }
 
-    // ── Vehicles ────────────────────────────────────────────────────────────
-
-    private function vehicles(int $tenantId, int $staleHours): array
-    {
-        $counts = Database::fetch(
-            "SELECT COUNT(*) AS total,
-                    SUM(CASE WHEN status = 'on_order'   THEN 1 ELSE 0 END) AS on_order,
-                    SUM(CASE WHEN status = 'active'     THEN 1 ELSE 0 END) AS active,
-                    SUM(CASE WHEN status = 'in_service' THEN 1 ELSE 0 END) AS in_service
-               FROM vehicles WHERE tenant_id = ? AND status <> 'retired'",
-            [$tenantId]
-        ) ?: [];
-
-        $awaiting = $this->countGuarded(
-            "SELECT COUNT(*) AS c FROM vehicles
-              WHERE tenant_id = ? AND inwarded_at IS NULL AND status <> 'retired'",
-            [$tenantId]
-        );
-
-        // An open trip is one with no return time. Same rule the Vehicles page
-        // uses, so the two can never disagree about what is out.
-        $out = Database::fetchAll(
-            'SELECT v.id, v.registration, v.make, v.model,
-                    vm.taken_at, vm.purpose, vm.destination, e.name AS employee_name,
-                    TIMESTAMPDIFF(HOUR, vm.taken_at, NOW()) AS hours_out
-               FROM vehicle_movements vm
-               JOIN vehicles v ON v.id = vm.vehicle_id AND v.tenant_id = vm.tenant_id
-               LEFT JOIN employees e ON e.id = vm.employee_id AND e.tenant_id = vm.tenant_id
-              WHERE vm.tenant_id = ? AND vm.returned_at IS NULL
-              ORDER BY vm.taken_at ASC',
-            [$tenantId]
-        );
-
-        $stale = array_values(array_filter($out, static fn(array $r): bool => (int)$r['hours_out'] >= $staleHours));
-
-        return [
-            'total'          => (int)($counts['total'] ?? 0),
-            'on_order'       => (int)($counts['on_order'] ?? 0),
-            'active'         => (int)($counts['active'] ?? 0),
-            'in_service'     => (int)($counts['in_service'] ?? 0),
-            'awaiting_setup' => $awaiting,
-            'out_count'      => count($out),
-            'stale_count'    => count($stale),
-            'available'      => max(0, (int)($counts['active'] ?? 0) - count($out)),
-            'longest_out'    => $out ? (int)$out[0]['hours_out'] : 0,
-            'out'            => array_map(static fn(array $r): array => [
-                'id'            => (int)$r['id'],
-                'registration'  => $r['registration'],
-                'make'          => $r['make'],
-                'model'         => $r['model'],
-                'employee_name' => $r['employee_name'],
-                'purpose'       => $r['purpose'],
-                'destination'   => $r['destination'],
-                'taken_at'      => $r['taken_at'],
-                'hours_out'     => (int)$r['hours_out'],
-            ], array_slice($out, 0, self::LIST_LIMIT)),
-        ];
-    }
-
     // ── Maintenance ─────────────────────────────────────────────────────────
 
     /**
      * Due, approaching, overdue — and expiring, which is a different question.
      *
-     * Machines and vehicles are asked the same question through the same
-     * columns (migration 142), so one list can carry both and nobody has to
-     * remember that vans are tracked somewhere else.
+     * Read from the machines' own service columns (migration 142).
      */
     private function maintenance(int $tenantId): array
     {
@@ -295,29 +233,7 @@ class AdminInventoryDashboardController
             $rows[] = $this->maintenanceRow($m, 'machine');
         }
 
-        // Guarded: vehicles only got these columns in migration 142, and a
-        // dashboard should degrade rather than 500 on a server without it.
-        try {
-            $vehicles = Database::fetchAll(
-                "SELECT id, vehicle_code AS code, CONCAT_WS(' ', registration, make, model) AS label,
-                        next_maintenance_date, NULL AS expiry_date
-                   FROM vehicles
-                  WHERE tenant_id = ? AND status <> 'retired'
-                    AND maintenance_required = 1 AND next_maintenance_date IS NOT NULL
-                    AND next_maintenance_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
-                  ORDER BY next_maintenance_date ASC
-                  LIMIT 50",
-                [$tenantId]
-            );
-            foreach ($vehicles as $v) {
-                $rows[] = $this->maintenanceRow($v, 'vehicle');
-            }
-        } catch (\Throwable $e) {
-            error_log('[InventoryDashboard] vehicle maintenance unavailable: ' . $e->getMessage());
-        }
-
-        // Soonest first across both kinds — the list is a work queue, not two
-        // lists stapled together.
+        // Soonest first — the list is a work queue.
         usort($rows, static fn(array $a, array $b): int => strcmp((string)$a['due_on'], (string)$b['due_on']));
 
         $expiring = Database::fetchAll(
@@ -476,10 +392,6 @@ class AdminInventoryDashboardController
             $add('movement', 'critical', 'Machines out too long',
                 $d['machines']['stale_count'] . ' out beyond ' . $d['stale_hours'] . ' hours', '/machine-movements');
         }
-        if (($d['vehicles']['stale_count'] ?? 0) > 0) {
-            $add('movement', 'critical', 'Vehicles not back',
-                $d['vehicles']['stale_count'] . ' still out beyond ' . $d['stale_hours'] . ' hours', '/vehicles');
-        }
         if (($d['stock']['out_of_stock'] ?? 0) > 0) {
             $add('stock', 'warn', 'Items at zero',
                 $d['stock']['out_of_stock'] . ' with nothing on the shelf', '/inventory/stock');
@@ -499,10 +411,6 @@ class AdminInventoryDashboardController
         if (($d['machines']['awaiting_inward'] ?? 0) > 0) {
             $add('inward', 'info', 'Machines waiting to be inwarded',
                 $d['machines']['awaiting_inward'] . ' received but not placed', '/machines');
-        }
-        if (($d['vehicles']['awaiting_setup'] ?? 0) > 0) {
-            $add('inward', 'info', 'Vehicles waiting to be set up',
-                $d['vehicles']['awaiting_setup'] . ' received but not configured', '/vehicles');
         }
         if (($d['purchases']['submitted'] ?? 0) > 0) {
             $add('purchase', 'info', 'Approvals waiting',

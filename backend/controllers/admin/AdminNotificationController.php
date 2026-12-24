@@ -173,11 +173,10 @@ class AdminNotificationController
                     t.escalation_level,
                     t.first_viewed_at,
                     t.created_at,
-                    COALESCE(c.name, o.name) AS subject_name,
+                    c.name AS subject_name,
                     h.name AS hub_name
                FROM tickets t
                LEFT JOIN customers c ON c.id = t.customer_id AND c.tenant_id = t.tenant_id
-               LEFT JOIN operators o ON o.id = t.operator_id AND o.tenant_id = t.tenant_id
                LEFT JOIN hubs      h ON h.id = t.hub_id      AND h.tenant_id = t.tenant_id
               WHERE t.tenant_id = ?
                 AND t.status NOT IN ('resolved', 'closed')

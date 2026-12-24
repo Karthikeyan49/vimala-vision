@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Goods Receipts (migration 141).
+ * Goods Receipts (migration 141).
  *
  * One purchase, many deliveries. Receiving used to be a single call that moved
  * the whole request to `purchased` and inwarded every line at once, which is
@@ -19,7 +19,6 @@ declare(strict_types=1);
  *   stock              → products.stock_qty goes up by what arrived
  *   stock, serialised  → one machine per unit, each with its own serial
  *   machine            → the machine bought on this line becomes in_stock
- *   vehicle            → the vehicle bought on this line joins the fleet
  *
  * Nothing enters inventory until it is recorded as received. That is the whole
  * point of the document.
@@ -189,87 +188,6 @@ class AdminMptvGoodsReceiptController
             }
 
             $kind = (string)$item['item_kind'];
-
-            if ($kind === 'vehicle') {
-                // A vehicle is one unit with one identity; there is no half of
-                // one to receive. Its complete operational record is confirmed
-                // here, so a plate alone cannot put an otherwise blank vehicle
-                // into the fleet.
-                if ($quantity != 1.0) {
-                    Response::error($name . ' is a single unit — receive it as 1', 422);
-                }
-                $vehicleId = (int)$item['vehicle_id'];
-                if ($vehicleId <= 0) {
-                    Response::error($name . ': this line has no vehicle record behind it', 409);
-                }
-
-                $units = $raw['units'] ?? [];
-                $unit  = is_array($units) && isset($units[0]) && is_array($units[0]) ? $units[0] : [];
-                if (empty($unit['details_confirmed'])) {
-                    Response::error($name . ': open Vehicle details and confirm the vehicle before receiving it', 422);
-                }
-
-                $reg = strtoupper(trim((string)($unit['registration'] ?? ($item['registration'] ?? ''))));
-                if ($reg === '') Response::error($name . ': registration number is required', 422);
-                if (mb_strlen($reg) > 40) Response::error($name . ': registration cannot exceed 40 characters', 422);
-
-                // Excludes the vehicle's own placeholder, so confirming the plate
-                // again after a void never clashes with itself.
-                $clash = Database::fetch(
-                    'SELECT vehicle_code FROM vehicles WHERE registration = ? AND tenant_id = ? AND id <> ? LIMIT 1',
-                    [$reg, $tenantId, $vehicleId]
-                );
-                if ($clash) {
-                    Response::error('Registration "' . $reg . '" is already in the fleet as ' . $clash['vehicle_code'], 409);
-                }
-
-                $make  = trim((string)($unit['make']  ?? ($item['vehicle_make']  ?? '')));
-                $model = trim((string)($unit['model'] ?? ($item['vehicle_model'] ?? '')));
-                if ($make === '') Response::error($name . ': vehicle Make is required', 422);
-                if ($model === '') Response::error($name . ': vehicle Model is required', 422);
-                if (mb_strlen($make) > 120 || mb_strlen($model) > 120) {
-                    Response::error($name . ': Make and Model cannot exceed 120 characters', 422);
-                }
-
-                $type = strtolower(trim((string)($unit['vehicle_type'] ?? ($item['vehicle_type'] ?? 'bike'))));
-                if (!in_array($type, Mptv::VEHICLE_TYPES, true)) {
-                    Response::error($name . ': choose a valid vehicle type', 422);
-                }
-
-                $insuranceProvider = trim((string)($unit['insurance_provider'] ?? ''));
-                $insurancePolicy   = trim((string)($unit['insurance_policy_no'] ?? ''));
-                if (mb_strlen($insuranceProvider) > 120) Response::error($name . ': insurer cannot exceed 120 characters', 422);
-                if (mb_strlen($insurancePolicy) > 60) Response::error($name . ': policy number cannot exceed 60 characters', 422);
-                $insuranceExpiry = $this->optionalDate($unit['insurance_expiry'] ?? null, 'Insurance expiry');
-                $fitnessExpiry   = $this->optionalDate($unit['fitness_expiry'] ?? null, 'Fitness expiry');
-
-                $maintenanceRequired = !empty($unit['maintenance_required']);
-                $freqRaw = strtolower(trim((string)($unit['maintenance_frequency'] ?? '')));
-                $freq    = in_array($freqRaw, Mptv::MAINTENANCE_FREQUENCIES, true) ? $freqRaw : 'monthly';
-                $lastMaintenance = $this->optionalDate($unit['last_maintenance_date'] ?? null, 'Last maintenance date');
-
-                $plan[] = [
-                    'kind'         => 'vehicle',
-                    'item'         => $item,
-                    'quantity'     => 1.0,
-                    'units'        => [],
-                    'vehicle'      => [
-                        'registration'         => $reg,
-                        'make'                 => $make,
-                        'model'                => $model,
-                        'vehicle_type'         => $type,
-                        'insurance_provider'   => $insuranceProvider,
-                        'insurance_policy_no'  => $insurancePolicy,
-                        'insurance_expiry'     => $insuranceExpiry,
-                        'fitness_expiry'       => $fitnessExpiry,
-                        'maintenance_required' => $maintenanceRequired,
-                        'maintenance_frequency' => $freq,
-                        'last_maintenance_date'  => $lastMaintenance,
-                        'notes'                => trim((string)($unit['notes'] ?? '')),
-                    ],
-                ];
-                continue;
-            }
 
             if ($kind === 'machine') {
                 // An asset line buys N fungible units of the same thing — five
@@ -622,35 +540,6 @@ class AdminMptvGoodsReceiptController
                             : $n . ' × ' . $item['display_name'] . ' added to Machines';
                         break;
 
-                    case 'vehicle':
-                        $vehicle = $step['vehicle'];
-                        $maintenanceBase = $vehicle['last_maintenance_date'] ?: $receivedOn;
-                        $fields = [
-                            'status'                => 'active',
-                            'purchased_on'          => $receivedOn,
-                            'inwarded_at'            => date('Y-m-d H:i:s'),
-                            'registration'           => $vehicle['registration'],
-                            'make'                   => $vehicle['make'],
-                            'model'                  => $vehicle['model'],
-                            'vehicle_type'           => $vehicle['vehicle_type'],
-                            'insurance_provider'     => $vehicle['insurance_provider'],
-                            'insurance_policy_no'    => $vehicle['insurance_policy_no'],
-                            'insurance_expiry'       => $vehicle['insurance_expiry'],
-                            'fitness_expiry'         => $vehicle['fitness_expiry'],
-                            'maintenance_required'   => $vehicle['maintenance_required'] ? 1 : 0,
-                            'maintenance_frequency'  => $vehicle['maintenance_frequency'],
-                            'last_maintenance_date'  => $vehicle['last_maintenance_date'],
-                            'next_maintenance_date'  => Mptv::nextMaintenanceDate(
-                                $vehicle['maintenance_required'],
-                                $maintenanceBase,
-                                $vehicle['maintenance_frequency']
-                            ),
-                            'notes'                  => $vehicle['notes'],
-                        ];
-                        Database::update('vehicles', $fields,
-                            ['id' => (int)$item['vehicle_id'], 'tenant_id' => $tenantId]);
-                        $summary[] = $item['display_name'] . ' joined the fleet';
-                        break;
                 }
             }
 
@@ -760,23 +649,6 @@ class AdminMptvGoodsReceiptController
                 continue;
             }
 
-            if ($kind === 'vehicle') {
-                $vehicle = Database::fetch(
-                    'SELECT id, registration, status FROM vehicles WHERE id = ? AND tenant_id = ? LIMIT 1',
-                    [(int)$line['vehicle_id'], $tenantId]
-                );
-                if (!$vehicle) Response::error($name . ': the vehicle record is gone', 409);
-                $trips = Database::fetch(
-                    'SELECT COUNT(*) AS c FROM vehicle_movements WHERE vehicle_id = ? AND tenant_id = ?',
-                    [(int)$vehicle['id'], $tenantId]
-                );
-                if ((int)($trips['c'] ?? 0) > 0) {
-                    Response::error($name . ' has already been out on a trip — it cannot be un-received', 409);
-                }
-                $undo[] = ['kind' => 'vehicle', 'id' => (int)$vehicle['id']];
-                continue;
-            }
-
             if ((int)$line['is_serialised'] === 1) {
                 // Serialised STOCK only — an asset serialised by this same receipt
                 // also carries goods_receipt_id, and is undone by the asset branch
@@ -852,25 +724,6 @@ class AdminMptvGoodsReceiptController
                                 [$machineId, $tenantId]
                             );
                         }
-                        break;
-                    case 'vehicle':
-                        // Back on order, and back to no plate: the registration
-                        // was captured by THIS receipt, so voiding it un-captures
-                        // it. The next receipt records the real plate afresh.
-                        Database::update('vehicles', [
-                            'status'                => 'on_order',
-                            'purchased_on'          => null,
-                            'inwarded_at'            => null,
-                            'registration'           => null,
-                            'insurance_provider'     => '',
-                            'insurance_policy_no'    => '',
-                            'insurance_expiry'       => null,
-                            'fitness_expiry'         => null,
-                            'maintenance_required'   => 0,
-                            'maintenance_frequency'  => 'monthly',
-                            'last_maintenance_date'  => null,
-                            'next_maintenance_date'  => null,
-                        ], ['id' => $step['id'], 'tenant_id' => $tenantId]);
                         break;
                 }
             }
@@ -974,13 +827,10 @@ class AdminMptvGoodsReceiptController
                     p.buy_price AS product_buy_price, p.buy_gst_rate AS product_buy_gst_rate,
                     m.machine_id AS machine_code, m.make AS machine_make, m.name AS machine_name,
                     m.serial_no AS machine_serial, m.model AS machine_model, m.status AS machine_status,
-                    v.vehicle_code, v.registration, v.make AS vehicle_make,
-                    v.model AS vehicle_model, v.vehicle_type, v.status AS vehicle_status,
                     {$received} AS qty_received
                FROM purchase_request_items i
                LEFT JOIN products p ON p.id = i.product_id AND p.tenant_id = i.tenant_id
                LEFT JOIN machines m ON m.id = i.machine_id AND m.tenant_id = i.tenant_id
-               LEFT JOIN vehicles v ON v.id = i.vehicle_id AND v.tenant_id = i.tenant_id
               WHERE i.purchase_request_id = ? AND i.tenant_id = ?
               ORDER BY i.id ASC",
             [$prId, $tenantId]
@@ -1008,10 +858,6 @@ class AdminMptvGoodsReceiptController
         if ($kind === 'machine') {
             $parts = array_filter([$row['machine_code'] ?? '', trim(($row['machine_make'] ?? '') . ' ' . ($row['machine_model'] ?? ''))]);
             return $parts ? implode(' · ', $parts) : 'Machine';
-        }
-        if ($kind === 'vehicle') {
-            $parts = array_filter([$row['registration'] ?? '', trim(($row['vehicle_make'] ?? '') . ' ' . ($row['vehicle_model'] ?? ''))]);
-            return $parts ? implode(' · ', $parts) : 'Vehicle';
         }
         return (string)($row['product_name'] ?? 'Item');
     }
@@ -1046,15 +892,13 @@ class AdminMptvGoodsReceiptController
     private function receiptLines(int $receiptId, int $tenantId): array
     {
         $rows = Database::fetchAll(
-            'SELECT gl.*, i.item_kind, i.product_id, i.machine_id, i.vehicle_id, i.quantity AS ordered_quantity, i.uom,
+            'SELECT gl.*, i.item_kind, i.product_id, i.machine_id, i.quantity AS ordered_quantity, i.uom,
                     p.name AS product_name, p.sku, p.is_serialised,
-                    m.machine_id AS machine_code, m.make AS machine_make, m.model AS machine_model,
-                    v.registration, v.make AS vehicle_make, v.model AS vehicle_model
+                    m.machine_id AS machine_code, m.make AS machine_make, m.model AS machine_model
                FROM mptv_goods_receipt_lines gl
                LEFT JOIN purchase_request_items i ON i.id = gl.purchase_request_item_id AND i.tenant_id = gl.tenant_id
                LEFT JOIN products p ON p.id = i.product_id AND p.tenant_id = i.tenant_id
                LEFT JOIN machines m ON m.id = i.machine_id AND m.tenant_id = i.tenant_id
-               LEFT JOIN vehicles v ON v.id = i.vehicle_id AND v.tenant_id = i.tenant_id
               WHERE gl.goods_receipt_id = ? AND gl.tenant_id = ?
               ORDER BY gl.id ASC',
             [$receiptId, $tenantId]
@@ -1068,7 +912,6 @@ class AdminMptvGoodsReceiptController
                 'item_kind'        => $kind,
                 'product_id'       => $r['product_id'] !== null ? (int)$r['product_id'] : null,
                 'machine_id'       => $r['machine_id'] !== null ? (int)$r['machine_id'] : null,
-                'vehicle_id'       => $r['vehicle_id'] !== null ? (int)$r['vehicle_id'] : null,
                 'is_serialised'    => (int)($r['is_serialised'] ?? 0) === 1,
                 'display_name'     => self::displayName($r, $kind),
                 'sku'              => $r['sku'] ?? null,

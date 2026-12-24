@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — the report whitelist.
+ * The report whitelist.
  *
  * This file is the ONLY place a table name, a column, a join or an aggregate
  * expression is written for the report engine. Everything a request may name —
@@ -17,7 +17,7 @@ declare(strict_types=1);
  * gives the same freedom for the questions this business actually asks — pick
  * the subject, pick the columns, filter, group, choose the window — while the
  * set of things that can reach MariaDB stays finite and reviewable. There are
- * 15 datasets here. A question none of them can answer is a gap in this file,
+ * a fixed set of datasets here. A question none of them can answer is a gap in this file,
  * fixed by adding a field, and that is a code review rather than an incident.
  *
  * EVERY COLUMN NAME BELOW WAS READ OUT OF database/*.sql. Notably:
@@ -109,150 +109,6 @@ class ReportCatalog
         }
     }
 
-    /**
-     * The four numbers the operator's own page opens with, as report columns.
-     *
-     * "Boxes with them", "Box adjustments" and "Service calls" were on the
-     * detail page and in no report, so the only way to answer "which operators
-     * are holding the most units" or "who has open calls" was to open operators
-     * one at a time and write the numbers down. A report is where that question
-     * belongs, and a column customiser that cannot offer a number the record
-     * plainly shows is the customiser being wrong, not the question.
-     *
-     * Every one of these is a correlated subquery rather than a join, for the
-     * reason a join cannot be used here: `machines` has no operator column, the
-     * trail runs through the sale, and one operator has many sales, many
-     * replacements and many tickets. Joining any of them to the driving table
-     * would multiply the operator row and quietly wrong every other column on
-     * it — the STB count would go up with the number of tickets raised.
-     *
-     * Each is added only when its table is in the schema, so a server that has
-     * not run the sales or replacement migrations simply does not offer the
-     * column instead of failing the whole report module.
-     *
-     * @param array<string,mixed> $dataset The operators dataset, edited in place.
-     */
-    private static function attachOperatorHoldings(array &$dataset): void
-    {
-        /*
-         * Which numbered units are with this operator now.
-         *
-         * Word for word the query AdminOperatorController::unitsHeld() runs for
-         * the "Boxes with them" card, so the report and the record cannot
-         * disagree about the same operator: a unit is theirs when their most
-         * recent non-void sale of it has not been undone, and the unit has not
-         * come back to the shelf or been scrapped since.
-         */
-        if (self::tableExists('mptv_sales') && self::tableExists('mptv_sale_items')) {
-            $heldSql = "(SELECT COUNT(*)
-                           FROM mptv_sale_items li
-                           JOIN mptv_sales s ON s.id = li.sale_id AND s.tenant_id = o.tenant_id
-                           JOIN machines   m ON m.id = li.unit_id AND m.tenant_id = s.tenant_id
-                          WHERE s.operator_id = o.id
-                            AND s.status <> 'void'" . Mptv::activeSaleLine('li') . "
-                            AND li.unit_id IS NOT NULL
-                            AND m.status IN ('issued', 'active')
-                            AND s.id = (SELECT MAX(s2.id)
-                                          FROM mptv_sale_items li2
-                                          JOIN mptv_sales s2 ON s2.id = li2.sale_id
-                                         WHERE li2.unit_id = li.unit_id AND s2.status <> 'void'" . Mptv::activeSaleLine('li2') . "))";
-
-            $dataset['fields']['boxes_held'] = [
-                'label' => 'Boxes with them',
-                'sql'   => $heldSql,
-                'type'  => 'number',
-                // Not groupable: grouping operators by how many boxes they hold
-                // makes a bucket per number, which is a histogram nobody asked
-                // for. Filtering and sorting on it are the useful operations.
-                'group' => false,
-            ];
-            $dataset['measures']['boxes_held_total'] = [
-                'label' => 'Boxes with them',
-                'sql'   => 'SUM(' . $heldSql . ')',
-                'type'  => 'number',
-            ];
-        }
-
-        /* The box-adjustment register — swaps and cash settlements. */
-        if (self::tableExists('mptv_box_replacements')) {
-            $repl = static fn (string $where): string =>
-                "(SELECT COUNT(*) FROM mptv_box_replacements r
-                    WHERE r.operator_id = o.id AND r.tenant_id = o.tenant_id" . $where . ')';
-
-            $dataset['fields']['box_adjustments'] = [
-                'label' => 'Box adjustments', 'sql' => $repl(''), 'type' => 'number', 'group' => false,
-            ];
-            $dataset['fields']['box_swaps'] = [
-                'label' => 'Box swaps', 'sql' => $repl(" AND r.mode = 'swap'"), 'type' => 'number', 'group' => false,
-            ];
-            $dataset['fields']['box_cash_adjustments'] = [
-                'label' => 'Cash adjustments', 'sql' => $repl(" AND r.mode = 'cash'"), 'type' => 'number', 'group' => false,
-            ];
-            // COALESCE, because SUM over no rows is NULL and an operator who has
-            // never had an adjustment has settled zero rupees, not an unknown
-            // amount — a blank cell in a money column reads as missing data.
-            $dataset['fields']['box_cash_total'] = [
-                'label' => 'Cash adjusted',
-                'sql'   => "(SELECT COALESCE(SUM(r.cash_amount), 0) FROM mptv_box_replacements r
-                              WHERE r.operator_id = o.id AND r.tenant_id = o.tenant_id AND r.mode = 'cash')",
-                'type'  => 'money',
-                'group' => false,
-            ];
-            $dataset['fields']['last_box_adjustment'] = [
-                'label' => 'Last adjustment',
-                'sql'   => '(SELECT MAX(r.replaced_on) FROM mptv_box_replacements r
-                              WHERE r.operator_id = o.id AND r.tenant_id = o.tenant_id)',
-                'type'  => 'date',
-                'group' => false,
-            ];
-            $dataset['measures']['box_adjustments_total'] = [
-                'label' => 'Box adjustments', 'sql' => 'SUM(' . $repl('') . ')', 'type' => 'number',
-            ];
-        }
-
-        /*
-         * Service history.
-         *
-         * Open is the remainder rather than its own count, the same way
-         * AdminOperatorController::serviceStats() derives it, so the parts can
-         * never fail to add up to the whole.
-         */
-        $calls = static fn (string $where): string =>
-            "(SELECT COUNT(*) FROM tickets t
-                WHERE t.tenant_id = o.tenant_id AND t.operator_id = o.id" . $where . ')';
-
-        $dataset['fields']['service_calls'] = [
-            'label' => 'Service calls', 'sql' => $calls(''), 'type' => 'number', 'group' => false,
-        ];
-        $dataset['fields']['service_calls_open'] = [
-            'label' => 'Open calls',
-            'sql'   => $calls(" AND t.status NOT IN ('resolved', 'closed')"),
-            'type'  => 'number',
-            'group' => false,
-        ];
-        $dataset['fields']['service_calls_resolved'] = [
-            'label' => 'Resolved calls',
-            'sql'   => $calls(" AND t.status IN ('resolved', 'closed')"),
-            'type'  => 'number',
-            'group' => false,
-        ];
-        $dataset['fields']['last_service_call'] = [
-            'label' => 'Last call raised',
-            'sql'   => '(SELECT MAX(t.created_at) FROM tickets t
-                          WHERE t.tenant_id = o.tenant_id AND t.operator_id = o.id)',
-            'type'  => 'datetime',
-            'group' => false,
-        ];
-        $dataset['measures']['service_calls_total'] = [
-            'label' => 'Service calls', 'sql' => 'SUM(' . $calls('') . ')', 'type' => 'number',
-        ];
-        $dataset['measures']['service_calls_open_total'] = [
-            'label' => 'Open calls',
-            'sql'   => 'SUM(' . $calls(" AND t.status NOT IN ('resolved', 'closed')") . ')',
-            'type'  => 'number',
-        ];
-    }
-
     public static function datasets(): array
     {
         static $cache = null;
@@ -273,7 +129,6 @@ class ReportCatalog
             'blurb'  => 'Faults and complaints — SLA, escalation, turnaround and truck rolls.',
             'from'   => 'FROM tickets t
                          LEFT JOIN customers c ON c.id = t.customer_id          AND c.tenant_id = t.tenant_id
-                         LEFT JOIN operators o ON o.id = t.operator_id          AND o.tenant_id = t.tenant_id
                          LEFT JOIN hubs      h ON h.id = t.hub_id               AND h.tenant_id = t.tenant_id
                          LEFT JOIN employees e ON e.id = t.assigned_employee_id AND e.tenant_id = t.tenant_id
                          LEFT JOIN machines  m ON m.id = t.machine_id           AND m.tenant_id = t.tenant_id',
@@ -291,12 +146,11 @@ class ReportCatalog
                 'title'           => ['label' => 'Title',        'sql' => 't.title',           'type' => 'text', 'group' => false],
                 'customer_name'   => ['label' => 'Customer',     'sql' => 'c.name',            'type' => 'text'],
                 'customer_code'   => ['label' => 'Customer code','sql' => 'c.customer_code',   'type' => 'text'],
-                'customer_area'   => ['label' => 'Customer area','sql' => 'c.area',            'type' => 'text'],
+                'customer_area'   => ['label' => 'Customer locality','sql' => 'c.area',            'type' => 'text'],
                 'customer_type'   => ['label' => 'Customer type','sql' => 'c.customer_type',   'type' => 'text'],
                 'line_type'       => ['label' => 'Line type',    'sql' => 'c.line_type',       'type' => 'enum', 'options' => Mptv::LINE_TYPES],
-                'operator_name'   => ['label' => 'Operator',     'sql' => 'o.name',            'type' => 'text'],
-                'hub_name'        => ['label' => 'Hub',          'sql' => 'h.name',            'type' => 'text'],
-                'hub_area'        => ['label' => 'Hub area',     'sql' => 'h.area',            'type' => 'text'],
+                'hub_name'        => ['label' => 'Area',          'sql' => 'h.name',            'type' => 'text'],
+                'hub_area'        => ['label' => 'Area locality',     'sql' => 'h.area',            'type' => 'text'],
                 'hub_district'    => ['label' => 'District',     'sql' => 'h.district',        'type' => 'text'],
                 'technician'      => ['label' => 'Assigned to',  'sql' => 'e.name',            'type' => 'text'],
                 'technician_role' => ['label' => 'Assignee role','sql' => 'e.staff_role',      'type' => 'enum', 'options' => StaffRole::allKeys()],
@@ -312,7 +166,7 @@ class ReportCatalog
                 'self_assigned'   => ['label' => 'Self assigned','sql' => 't.self_assigned',   'type' => 'bool'],
 
                 // A ticket with a parent is a job that came back. That is the
-                // closest thing MP TV records to a failed first-time fix, which
+                // closest thing the system records to a failed first-time fix, which
                 // is the field-service metric this whole dataset exists to feed.
                 'is_repeat'       => ['label' => 'Repeat visit', 'sql' => 'CASE WHEN t.parent_ticket_id IS NULL THEN 0 ELSE 1 END', 'type' => 'bool'],
 
@@ -422,10 +276,7 @@ class ReportCatalog
             'module' => 'customers',
             'blurb'  => 'The direct subscriber base — ARPU, tenure, billing cycle and status.',
             'from'   => 'FROM customers c
-                         LEFT JOIN hubs      h ON h.id = c.hub_id      AND h.tenant_id = c.tenant_id
-                         /* No operators join: migration 116 severed operators from
-                            customers, so customers.operator_id does not exist. Joining
-                            on it made every customer report a 500. */',
+                         LEFT JOIN hubs      h ON h.id = c.hub_id      AND h.tenant_id = c.tenant_id',
             'tenant_col'  => 'c.tenant_id',
             'date_fields' => [
                 'connection_date' => ['label' => 'Connected on', 'sql' => 'c.connection_date'],
@@ -439,12 +290,12 @@ class ReportCatalog
                 'phone'             => ['label' => 'Phone',         'sql' => 'c.phone',             'type' => 'text', 'group' => false],
                 'email'             => ['label' => 'Email',         'sql' => 'c.email',             'type' => 'text', 'group' => false],
                 'code'              => ['label' => 'Internal code', 'sql' => 'c.code',              'type' => 'text'],
-                'area'              => ['label' => 'Area',          'sql' => 'c.area',              'type' => 'text'],
+                'area'              => ['label' => 'Locality',          'sql' => 'c.area',              'type' => 'text'],
                 'city'              => ['label' => 'City',          'sql' => 'c.city',              'type' => 'text'],
                 'district'          => ['label' => 'District',      'sql' => 'c.district',          'type' => 'text'],
                 'state'             => ['label' => 'State',         'sql' => 'c.state',             'type' => 'text'],
                 'pincode'           => ['label' => 'Pincode',       'sql' => 'c.pincode',           'type' => 'text'],
-                'hub_name'          => ['label' => 'Hub',           'sql' => 'h.name',              'type' => 'text'],
+                'hub_name'          => ['label' => 'Area',           'sql' => 'h.name',              'type' => 'text'],
                 'customer_type'     => ['label' => 'Type',          'sql' => 'c.customer_type',     'type' => 'text'],
                 'customer_sub_type' => ['label' => 'Sub type',      'sql' => 'c.customer_sub_type', 'type' => 'text'],
                 'line_type'         => ['label' => 'Line',          'sql' => 'c.line_type',         'type' => 'enum', 'options' => Mptv::LINE_TYPES],
@@ -484,434 +335,7 @@ class ReportCatalog
                 'cctv'              => ['label' => 'CCTV lines',     'sql' => 'SUM(CASE WHEN c.is_cctv = 1 THEN 1 ELSE 0 END)',                       'type' => 'number'],
                 'avg_tenure_months' => ['label' => 'Avg tenure (m)', 'sql' => 'ROUND(AVG(TIMESTAMPDIFF(MONTH, c.connection_date, CURDATE())), 1)',    'type' => 'number'],
                 'overdue_count'     => ['label' => 'Past due',       'sql' => "SUM(CASE WHEN $custDue < CURDATE() THEN 1 ELSE 0 END)", 'type' => 'number'],
-                'areas'             => ['label' => 'Areas',          'sql' => 'COUNT(DISTINCT c.area)',                                               'type' => 'number'],
-            ],
-        ];
-
-        // ─────────────────────────────────────────────────────────────────────
-        // OPERATORS — the LCO network. MP TV's own clients; their STB and
-        // internet counts are the size of the network MP TV feeds.
-        // ─────────────────────────────────────────────────────────────────────
-        $ds['operators'] = [
-            'label'  => 'Operators',
-            'module' => 'operators',
-            'blurb'  => 'Local cable operators — network size, coverage and who services them.',
-            'from'   => 'FROM operators o
-                         LEFT JOIN hubs      h ON h.id = o.hub_id              AND h.tenant_id = o.tenant_id
-                         LEFT JOIN employees e ON e.id = o.service_incharge_id AND e.tenant_id = o.tenant_id',
-            'tenant_col'  => 'o.tenant_id',
-            'date_fields' => [
-                'created_at' => ['label' => 'Added on', 'sql' => 'o.created_at'],
-            ],
-            'default_date'    => 'created_at',
-            'default_columns' => ['operator_code', 'name', 'area', 'taluk', 'hub_name', 'status', 'stb_count', 'internet_count'],
-            'fields' => [
-                'operator_code'   => ['label' => 'Code',            'sql' => 'o.operator_code',  'type' => 'text'],
-                'name'            => ['label' => 'Operator',        'sql' => 'o.name',           'type' => 'text'],
-                'code'            => ['label' => 'TCCL ID',         'sql' => 'o.code',           'type' => 'text'],
-                'network_name'    => ['label' => 'Network',         'sql' => 'o.network_name',   'type' => 'text'],
-                'tcoa_id'         => ['label' => 'TCOA ID',         'sql' => 'o.tcoa_id',        'type' => 'text'],
-                'tic_id'          => ['label' => 'TIC ID',          'sql' => 'o.tic_id',         'type' => 'text'],
-                'railwire_id'     => ['label' => 'Railwire ID',     'sql' => 'o.railwire_id',    'type' => 'text'],
-                'bsnl_id'         => ['label' => 'BSNL ID',         'sql' => 'o.bsnl_id',        'type' => 'text'],
-                'contact_person'  => ['label' => 'Contact',         'sql' => 'o.contact_person', 'type' => 'text', 'group' => false],
-                'phone'           => ['label' => 'Phone',           'sql' => 'o.phone',          'type' => 'text', 'group' => false],
-                'email'           => ['label' => 'Email',           'sql' => 'o.email',          'type' => 'text', 'group' => false],
-                'area'            => ['label' => 'Area',            'sql' => 'o.area',           'type' => 'text'],
-                'taluk'           => ['label' => 'Taluk',           'sql' => 'o.taluk',          'type' => 'text'],
-                'hub_name'        => ['label' => 'Hub',             'sql' => 'h.name',           'type' => 'text'],
-                // 'Hub district', not 'District' - the operator carries a
-                // district of its own, and two columns both headed District
-                // would be a coin toss as to which one a report came back with.
-                'hub_district'    => ['label' => 'Hub district',    'sql' => 'h.district',       'type' => 'text'],
-                'service_incharge'=> ['label' => 'Service incharge','sql' => 'e.name',           'type' => 'text'],
-                'status'          => ['label' => 'Status',          'sql' => 'o.status',         'type' => 'enum', 'options' => ['active', 'inactive']],
-
-                // -- The address, as the record holds it --------------------
-                'address'         => ['label' => 'Address',         'sql' => 'o.address',        'type' => 'text', 'group' => false],
-                'city'            => ['label' => 'City',            'sql' => 'o.city',           'type' => 'text'],
-                'district'        => ['label' => 'District',        'sql' => 'o.district',       'type' => 'text'],
-                'state'           => ['label' => 'State',           'sql' => 'o.state',          'type' => 'text'],
-                'pincode'         => ['label' => 'Pincode',         'sql' => 'o.pincode',        'type' => 'text'],
-                'latitude'        => ['label' => 'Latitude',        'sql' => 'o.latitude',       'type' => 'number', 'group' => false],
-                'longitude'       => ['label' => 'Longitude',       'sql' => 'o.longitude',      'type' => 'number', 'group' => false],
-
-                // -- Connection counts and dates: the detail page's own
-                //    "Connection counts & dates" panel, column for column ---
-                'stb_count'       => ['label' => 'STBs',            'sql' => 'o.stb_count',      'type' => 'number', 'group' => false],
-                'setup_box_count' => ['label' => 'Setup boxes',     'sql' => 'o.setup_box_count','type' => 'number', 'group' => false],
-                'internet_count'  => ['label' => 'Internet lines',  'sql' => 'o.internet_count', 'type' => 'number', 'group' => false],
-                'railwire_count'  => ['label' => 'RailWire lines',  'sql' => 'o.railwire_count', 'type' => 'number', 'group' => false],
-                'olt_count'       => ['label' => 'OLTs',            'sql' => 'o.olt_count',      'type' => 'number', 'group' => false],
-                'activated_count' => ['label' => 'Activated',       'sql' => 'o.activated_count','type' => 'number', 'group' => false],
-                'deactivated_count' => ['label' => 'Deactivated',   'sql' => 'o.deactivated_count', 'type' => 'number', 'group' => false],
-                'line_provider'   => ['label' => 'Line provider',   'sql' => 'o.line_provider',  'type' => 'text'],
-                'activation_date'   => ['label' => 'Activated on',   'sql' => 'o.activation_date',   'type' => 'date', 'group' => false],
-                'deactivation_date' => ['label' => 'Deactivated on', 'sql' => 'o.deactivation_date', 'type' => 'date', 'group' => false],
-                'service_date'      => ['label' => 'Service date',   'sql' => 'o.service_date',      'type' => 'date', 'group' => false],
-
-                // -- KYC ---------------------------------------------------
-                // PAN, date of birth and blood group are drawn in full on the
-                // operator's own KYC card, so a report hands the same reader
-                // nothing the record was not already showing them.
-                //
-                // Aadhaar is left out, as it is on employees. Bulk export is
-                // a different act from reading one record on screen, and no
-                // report question anybody has asked needs it.
-                'pan_no'          => ['label' => 'PAN',             'sql' => 'o.pan_no',         'type' => 'text', 'group' => false],
-                'gstin'           => ['label' => 'GSTIN',           'sql' => 'o.gstin',          'type' => 'text', 'group' => false],
-                'date_of_birth'   => ['label' => 'Date of birth',   'sql' => 'o.date_of_birth',  'type' => 'date', 'group' => false],
-                'blood_group'     => ['label' => 'Blood group',     'sql' => 'o.blood_group',    'type' => 'text'],
-                'notes'           => ['label' => 'Notes',           'sql' => 'o.notes',          'type' => 'text', 'group' => false],
-                'updated_at'      => ['label' => 'Last updated',    'sql' => 'o.updated_at',     'type' => 'datetime', 'group' => false],
-                'subscriber_base' => ['label' => 'Total lines',     'sql' => 'o.stb_count + o.internet_count', 'type' => 'number', 'group' => false],
-                'pon_amount'      => ['label' => 'PON amount',      'sql' => 'o.pon_amount',     'type' => 'money',  'group' => false],
-                'created_at'      => ['label' => 'Added',           'sql' => 'o.created_at',     'type' => 'datetime', 'group' => false],
-                'joined_month'    => ['label' => 'Joined in',       'sql' => "DATE_FORMAT(o.created_at, '%Y-%m')", 'type' => 'text'],
-                'size_band' => [
-                    'label' => 'Size band',
-                    'type'  => 'text',
-                    'sql'   => "CASE
-                                  WHEN (o.stb_count + o.internet_count) = 0    THEN '9 Not recorded'
-                                  WHEN (o.stb_count + o.internet_count) < 100  THEN '0 Under 100'
-                                  WHEN (o.stb_count + o.internet_count) < 500  THEN '1 100-499'
-                                  WHEN (o.stb_count + o.internet_count) < 1000 THEN '2 500-999'
-                                  ELSE '3 1000+' END",
-                ],
-            ],
-            'measures' => [
-                'count'          => ['label' => 'Operators',       'sql' => 'COUNT(*)',                                              'type' => 'number'],
-                'active'         => ['label' => 'Active',          'sql' => "SUM(CASE WHEN o.status = 'active' THEN 1 ELSE 0 END)",  'type' => 'number'],
-                'inactive'       => ['label' => 'Inactive',        'sql' => "SUM(CASE WHEN o.status <> 'active' THEN 1 ELSE 0 END)", 'type' => 'number'],
-                'stb_total'      => ['label' => 'STBs',            'sql' => 'SUM(o.stb_count)',                                      'type' => 'number'],
-                'internet_total' => ['label' => 'Internet lines',  'sql' => 'SUM(o.internet_count)',                                 'type' => 'number'],
-                'lines_total'    => ['label' => 'Total lines',     'sql' => 'SUM(o.stb_count + o.internet_count)',                   'type' => 'number'],
-                'avg_lines'      => ['label' => 'Avg lines',       'sql' => 'ROUND(AVG(o.stb_count + o.internet_count), 1)',         'type' => 'number'],
-                'pon_total'      => ['label' => 'PON amount',      'sql' => 'ROUND(SUM(o.pon_amount), 2)',                           'type' => 'money'],
-                'hubs'           => ['label' => 'Hubs used',       'sql' => 'COUNT(DISTINCT o.hub_id)',                              'type' => 'number'],
-                'setup_box_total'   => ['label' => 'Setup boxes',   'sql' => 'SUM(o.setup_box_count)',   'type' => 'number'],
-                'railwire_total'    => ['label' => 'RailWire lines','sql' => 'SUM(o.railwire_count)',    'type' => 'number'],
-                'olt_total'         => ['label' => 'OLTs',          'sql' => 'SUM(o.olt_count)',         'type' => 'number'],
-                'activated_total'   => ['label' => 'Activated',     'sql' => 'SUM(o.activated_count)',   'type' => 'number'],
-                'deactivated_total' => ['label' => 'Deactivated',   'sql' => 'SUM(o.deactivated_count)', 'type' => 'number'],
-            ],
-        ];
-
-        // What the operator HOLDS and what has been DONE for them. Kept in
-        // its own method because every one of those answers is a correlated
-        // subquery over a table that may not exist yet on a given server.
-        self::attachOperatorHoldings($ds['operators']);
-
-        // ─────────────────────────────────────────────────────────────────────
-        // OPERATORS BY MONTH — one row per operator per month.
-        //
-        // WHY THIS IS A DATASET AND NOT A COLUMN ON `operators`.
-        // An operator is a master record, not an event, so there is no month on
-        // it to group by. "Month-wise, per operator" is really two questions:
-        //
-        //   how the operator BASE moved — who was live at the end of each month,
-        //        who was added, activated or deactivated. Read from created_at
-        //        and the activation/deactivation dates of migration 143.
-        //   what HAPPENED with each operator — the tickets, box sales, swaps and
-        //        ledger movement, each of which carries a date of its own.
-        //
-        // Both need the same thing: a row for an operator in a month whether or
-        // not anything happened in it. That is the month spine below — 72 months
-        // back from the current one, joined to each operator from the month they
-        // first existed, so an operator added in June has no May row to explain.
-        // Everything else hangs off the (operator, month) pair.
-        //
-        // WHAT IS NOT HISTORICAL, and it matters: stb_count, setup_box_count,
-        // internet_count and the per-provider breakdown are the figures on the
-        // operator record TODAY. Nothing in this schema versions them, so they
-        // are labelled "(now)" rather than quietly implying that August's row
-        // holds August's line count. The same is true of area, taluk and hub.
-        //
-        // RECHARGES ARE DELIBERATELY ABSENT. Migration 128 dropped
-        // recharges.operator_id and recharges.payer_type — MP TV bills direct
-        // customers only — so there is no operator recharge left to report, and
-        // reconstructing one from the customer side would be a number nobody
-        // could reconcile. What an operator owes lives in mptv_operator_ledger,
-        // and that is what `charged` / `settled` / `closing_due` read.
-        //
-        // GRAIN WARNING for whoever adds a measure here: a total taken over
-        // several months counts an operator once PER MONTH. Every measure below
-        // is either a per-month event count, money that belongs to that month,
-        // a flag that is true at most once per operator per month, or an average.
-        // COUNT(DISTINCT o.id) is the only honest way to count operators.
-        // ─────────────────────────────────────────────────────────────────────
-
-        // Was this operator live at the end of this month? Two dates, not the
-        // `status` switch: migration 143 kept the record of what happened
-        // separate from the flag somebody flips by hand, and only the dates can
-        // answer a question about a month that has already gone.
-        $opLive = "CASE WHEN COALESCE(o.activation_date, DATE(o.created_at)) <= LAST_DAY(mm.month_start)
-                         AND (o.deactivation_date IS NULL OR o.deactivation_date > LAST_DAY(mm.month_start))
-                        THEN 1 ELSE 0 END";
-
-        // What the operator owed at the end of this month. Signed as migration
-        // 148 defines it — positive means the operator owes MP TV — and never
-        // wrapped in ABS(), which would turn money owed into money held.
-        $opDue = "(SELECT COALESCE(SUM(l2.amount), 0)
-                     FROM mptv_operator_ledger l2
-                    WHERE l2.tenant_id = o.tenant_id
-                      AND l2.operator_id = o.id
-                      AND l2.entry_date <= LAST_DAY(mm.month_start))";
-
-        // The spine gives every operator a row in every month; this is how you
-        // get the dormant ones back out again without hiding the fact they exist.
-        $opBusy = "CASE WHEN COALESCE(tk.raised, 0) + COALESCE(tf.resolved, 0) + COALESCE(sa.sales, 0)
-                          + COALESCE(br.replacements, 0) + COALESCE(lg.ledger_entries, 0) > 0
-                        THEN 1 ELSE 0 END";
-
-        $ds['operator_months'] = [
-            'label'  => 'Operators by month',
-            'module' => 'operators',
-            'blurb'  => 'One row per operator per month — who was live, who joined or left, and that month\'s tickets, box sales, swaps and ledger movement.',
-            'from'   => "FROM operators o
-                         LEFT JOIN hubs      h ON h.id = o.hub_id              AND h.tenant_id = o.tenant_id
-                         LEFT JOIN employees e ON e.id = o.service_incharge_id AND e.tenant_id = o.tenant_id
-
-                         /* The month spine: 72 months ending with the current one,
-                            built from two small literal lists rather than a calendar
-                            table so it needs no migration and no maintenance. Joined
-                            from the month the operator first existed — whichever of
-                            created_at and activation_date is earlier. */
-                         JOIN (SELECT DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL s.n MONTH) AS month_start,
-                                      DATE_FORMAT(DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL s.n MONTH), '%Y-%m') AS ym
-                                 FROM (SELECT u.n + v.n * 8 AS n
-                                         FROM (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
-                                               UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7) u
-                                         CROSS JOIN
-                                              (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
-                                               UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7
-                                               UNION ALL SELECT 8) v) s) mm
-                           ON mm.month_start >= DATE_FORMAT(LEAST(DATE(o.created_at),
-                                                                  COALESCE(o.activation_date, DATE(o.created_at))), '%Y-%m-01')
-
-                         /* Tickets keyed on the month they were RAISED. */
-                         LEFT JOIN (SELECT t1.tenant_id, t1.operator_id,
-                                           DATE_FORMAT(t1.created_at, '%Y-%m') AS ym,
-                                           COUNT(*) AS raised,
-                                           SUM(CASE WHEN t1.status NOT IN ('resolved','closed') THEN 1 ELSE 0 END) AS raised_open,
-                                           SUM(CASE WHEN t1.resolution_type = 'in_person' THEN 1 ELSE 0 END)       AS raised_visits,
-                                           SUM(CASE WHEN t1.escalation_level > 0 THEN 1 ELSE 0 END)                AS raised_escalated
-                                      FROM tickets t1
-                                     WHERE t1.operator_id IS NOT NULL
-                                     GROUP BY t1.tenant_id, t1.operator_id, DATE_FORMAT(t1.created_at, '%Y-%m')) tk
-                           ON tk.tenant_id = o.tenant_id AND tk.operator_id = o.id AND tk.ym = mm.ym
-
-                         /* And keyed on the month they were RESOLVED, which is a
-                            different month for anything that took a while. Work done
-                            in August belongs to August even when it was raised in July.
-                            fix_minutes is carried rather than an average, so a summary
-                            can weight it properly instead of averaging averages. */
-                         LEFT JOIN (SELECT t2.tenant_id, t2.operator_id,
-                                           DATE_FORMAT(t2.resolved_at, '%Y-%m') AS ym,
-                                           COUNT(*) AS resolved,
-                                           SUM(TIMESTAMPDIFF(MINUTE, t2.created_at, t2.resolved_at)) AS fix_minutes
-                                      FROM tickets t2
-                                     WHERE t2.operator_id IS NOT NULL AND t2.resolved_at IS NOT NULL
-                                     GROUP BY t2.tenant_id, t2.operator_id, DATE_FORMAT(t2.resolved_at, '%Y-%m')) tf
-                           ON tf.tenant_id = o.tenant_id AND tf.operator_id = o.id AND tf.ym = mm.ym
-
-                         /* Sales. No stored total on the header (migration 147), so
-                            the value is SUM(quantity * unit_price) over the lines.
-                            Void sales are excluded — they did not happen. */
-                         LEFT JOIN (SELECT s.tenant_id, s.operator_id,
-                                           DATE_FORMAT(s.sold_on, '%Y-%m') AS ym,
-                                           COUNT(DISTINCT s.id) AS sales,
-                                           ROUND(COALESCE(SUM(si.quantity * si.unit_price), 0), 2) AS sale_value,
-                                           ROUND(COALESCE(SUM(CASE WHEN s.payment_mode = 'credit'
-                                                                   THEN si.quantity * si.unit_price ELSE 0 END), 0), 2) AS credit_value
-                                      FROM mptv_sales s
-                                      LEFT JOIN mptv_sale_items si ON si.sale_id = s.id AND si.tenant_id = s.tenant_id
-                                     WHERE s.status = 'confirmed'
-                                     GROUP BY s.tenant_id, s.operator_id, DATE_FORMAT(s.sold_on, '%Y-%m')) sa
-                           ON sa.tenant_id = o.tenant_id AND sa.operator_id = o.id AND sa.ym = mm.ym
-
-                         /* The ledger, split by direction rather than netted, because
-                            a month that charged 20,000 and collected 20,000 is not the
-                            same month as one where nothing moved. */
-                         LEFT JOIN (SELECT l.tenant_id, l.operator_id,
-                                           DATE_FORMAT(l.entry_date, '%Y-%m') AS ym,
-                                           COUNT(*) AS ledger_entries,
-                                           ROUND(SUM(CASE WHEN l.amount > 0 THEN l.amount  ELSE 0 END), 2) AS charged,
-                                           ROUND(SUM(CASE WHEN l.amount < 0 THEN -l.amount ELSE 0 END), 2) AS settled,
-                                           ROUND(SUM(l.amount), 2) AS ledger_net
-                                      FROM mptv_operator_ledger l
-                                     GROUP BY l.tenant_id, l.operator_id, DATE_FORMAT(l.entry_date, '%Y-%m')) lg
-                           ON lg.tenant_id = o.tenant_id AND lg.operator_id = o.id AND lg.ym = mm.ym
-
-                         /* Box replacements, and the cash sometimes given instead. */
-                         LEFT JOIN (SELECT b.tenant_id, b.operator_id,
-                                           DATE_FORMAT(b.replaced_on, '%Y-%m') AS ym,
-                                           COUNT(*) AS replacements,
-                                           SUM(CASE WHEN b.mode = 'swap' THEN 1 ELSE 0 END) AS swaps,
-                                           SUM(CASE WHEN b.mode = 'cash' THEN 1 ELSE 0 END) AS cash_swaps,
-                                           ROUND(COALESCE(SUM(b.cash_amount), 0), 2) AS cash_paid
-                                      FROM mptv_box_replacements b
-                                     GROUP BY b.tenant_id, b.operator_id, DATE_FORMAT(b.replaced_on, '%Y-%m')) br
-                           ON br.tenant_id = o.tenant_id AND br.operator_id = o.id AND br.ym = mm.ym
-
-                         /* The internet breakdown of migration 153. The three provider
-                            names are the seeded mptv_line_provider list; anything else
-                            the client adds later — and the 'Unallocated' rows the
-                            backfill parked — lands in other_lines rather than vanishing. */
-                         LEFT JOIN (SELECT ic.tenant_id, ic.operator_id,
-                                           SUM(CASE WHEN ic.provider = 'TIC'      THEN ic.line_count ELSE 0 END) AS tic_lines,
-                                           SUM(CASE WHEN ic.provider = 'RailWire' THEN ic.line_count ELSE 0 END) AS railwire_lines,
-                                           SUM(CASE WHEN ic.provider = 'BSNL'     THEN ic.line_count ELSE 0 END) AS bsnl_lines,
-                                           SUM(CASE WHEN ic.provider NOT IN ('TIC','RailWire','BSNL')
-                                                    THEN ic.line_count ELSE 0 END) AS other_lines
-                                      FROM operator_internet_counts ic
-                                     GROUP BY ic.tenant_id, ic.operator_id) ip
-                           ON ip.tenant_id = o.tenant_id AND ip.operator_id = o.id",
-            'tenant_col'  => 'o.tenant_id',
-            'date_fields' => [
-                // A month is in the window when its 1st is. `month_end` is offered
-                // beside it because a rolling window like "last 365 days" starts
-                // mid-month, and which end of the month it should catch is a
-                // judgement the reader is better placed to make than this file.
-                'month'     => ['label' => 'Month',     'sql' => 'mm.month_start'],
-                'month_end' => ['label' => 'Month end', 'sql' => 'LAST_DAY(mm.month_start)'],
-            ],
-            'default_date'    => 'month',
-            'default_columns' => [
-                'month', 'operator_code', 'code', 'name', 'area', 'taluk', 'hub_name', 'status',
-                'stb_count', 'setup_box_count', 'internet_count',
-                'tickets_raised', 'tickets_resolved', 'sale_value',
-            ],
-            'fields' => [
-                // ── when ──────────────────────────────────────────────────────
-                // Text, not date: '2026-08' is a month and rendering it as the 1st
-                // would claim a precision it does not have. It still sorts
-                // chronologically, because YYYY-MM sorts the same either way.
-                'month' => ['label' => 'Month', 'sql' => 'mm.ym',              'type' => 'text'],
-                'year'  => ['label' => 'Year',  'sql' => 'YEAR(mm.month_start)', 'type' => 'number'],
-
-                // ── who ───────────────────────────────────────────────────────
-                'operator_code'   => ['label' => 'Code',            'sql' => 'o.operator_code',  'type' => 'text'],
-                'code'            => ['label' => 'TCCL ID',         'sql' => 'o.code',           'type' => 'text'],
-                'name'            => ['label' => 'Operator',        'sql' => 'o.name',           'type' => 'text'],
-                'network_name'    => ['label' => 'Network',         'sql' => 'o.network_name',   'type' => 'text'],
-                'contact_person'  => ['label' => 'Contact',         'sql' => 'o.contact_person', 'type' => 'text', 'group' => false],
-                'phone'           => ['label' => 'Phone',           'sql' => 'o.phone',          'type' => 'text', 'group' => false],
-                'area'            => ['label' => 'Area',            'sql' => 'o.area',           'type' => 'text'],
-                'taluk'           => ['label' => 'Taluk',           'sql' => 'o.taluk',          'type' => 'text'],
-                'district'        => ['label' => 'District',        'sql' => 'o.district',       'type' => 'text'],
-                'hub_name'        => ['label' => 'Hub',             'sql' => 'h.name',           'type' => 'text'],
-                'service_incharge'=> ['label' => 'Service incharge','sql' => 'e.name',           'type' => 'text'],
-                'line_provider'   => ['label' => 'Line provider',   'sql' => 'o.line_provider',  'type' => 'text'],
-                'status'          => ['label' => 'Status now',      'sql' => 'o.status',         'type' => 'enum', 'options' => ['active', 'inactive']],
-
-                // ── how big, as the record stands today ───────────────────────
-                'stb_count'       => ['label' => 'STBs (now)',            'sql' => 'o.stb_count',       'type' => 'number', 'group' => false],
-                'setup_box_count' => ['label' => 'Setup boxes (now)',     'sql' => 'o.setup_box_count', 'type' => 'number', 'group' => false],
-                'internet_count'  => ['label' => 'Internet lines (now)',  'sql' => 'o.internet_count',  'type' => 'number', 'group' => false],
-                'subscriber_base' => ['label' => 'Total lines (now)',     'sql' => 'o.stb_count + o.internet_count', 'type' => 'number', 'group' => false],
-                'tic_lines'       => ['label' => 'TIC lines (now)',       'sql' => 'COALESCE(ip.tic_lines, 0)',      'type' => 'number', 'group' => false],
-                'railwire_lines'  => ['label' => 'RailWire lines (now)',  'sql' => 'COALESCE(ip.railwire_lines, 0)', 'type' => 'number', 'group' => false],
-                'bsnl_lines'      => ['label' => 'BSNL lines (now)',      'sql' => 'COALESCE(ip.bsnl_lines, 0)',     'type' => 'number', 'group' => false],
-                'other_lines'     => ['label' => 'Other/unallocated (now)','sql' => 'COALESCE(ip.other_lines, 0)',   'type' => 'number', 'group' => false],
-                'size_band' => [
-                    // The same bands as the Operators dataset, deliberately: two
-                    // reports that band the same figure differently are two reports
-                    // nobody can put side by side.
-                    'label' => 'Size band (now)',
-                    'type'  => 'text',
-                    'sql'   => "CASE
-                                  WHEN (o.stb_count + o.internet_count) = 0    THEN '9 Not recorded'
-                                  WHEN (o.stb_count + o.internet_count) < 100  THEN '0 Under 100'
-                                  WHEN (o.stb_count + o.internet_count) < 500  THEN '1 100-499'
-                                  WHEN (o.stb_count + o.internet_count) < 1000 THEN '2 500-999'
-                                  ELSE '3 1000+' END",
-                ],
-
-                // ── what the month did to the base ────────────────────────────
-                'live_at_month_end'      => ['label' => 'Live at month end', 'sql' => $opLive, 'type' => 'bool'],
-                'added_this_month'       => ['label' => 'Added this month',  'type' => 'bool',
-                                             'sql' => "CASE WHEN DATE_FORMAT(o.created_at, '%Y-%m') = mm.ym THEN 1 ELSE 0 END"],
-                'activated_this_month'   => ['label' => 'Activated this month', 'type' => 'bool',
-                                             'sql' => "CASE WHEN o.activation_date IS NOT NULL
-                                                             AND DATE_FORMAT(o.activation_date, '%Y-%m') = mm.ym THEN 1 ELSE 0 END"],
-                'deactivated_this_month' => ['label' => 'Deactivated this month', 'type' => 'bool',
-                                             'sql' => "CASE WHEN o.deactivation_date IS NOT NULL
-                                                             AND DATE_FORMAT(o.deactivation_date, '%Y-%m') = mm.ym THEN 1 ELSE 0 END"],
-                'month_event' => [
-                    // One readable column for "what changed", for grouping. No
-                    // ordering prefix: these four sort acceptably as words, and a
-                    // prefix would have to be taught to the frontend's strip list.
-                    'label' => 'Change this month',
-                    'type'  => 'text',
-                    'sql'   => "CASE
-                                  WHEN o.deactivation_date IS NOT NULL AND DATE_FORMAT(o.deactivation_date, '%Y-%m') = mm.ym THEN 'Deactivated'
-                                  WHEN o.activation_date   IS NOT NULL AND DATE_FORMAT(o.activation_date,   '%Y-%m') = mm.ym THEN 'Activated'
-                                  WHEN DATE_FORMAT(o.created_at, '%Y-%m') = mm.ym                                            THEN 'Added'
-                                  ELSE 'No change' END",
-                ],
-                'had_activity' => ['label' => 'Anything happened', 'sql' => $opBusy, 'type' => 'bool'],
-
-                // ── what happened in the month ────────────────────────────────
-                'tickets_raised'   => ['label' => 'Tickets raised',    'sql' => 'COALESCE(tk.raised, 0)',           'type' => 'number', 'group' => false],
-                'tickets_resolved' => ['label' => 'Tickets resolved',  'sql' => 'COALESCE(tf.resolved, 0)',         'type' => 'number', 'group' => false],
-                'still_open'       => ['label' => 'Raised, still open','sql' => 'COALESCE(tk.raised_open, 0)',      'type' => 'number', 'group' => false],
-                'site_visits'      => ['label' => 'Truck rolls',       'sql' => 'COALESCE(tk.raised_visits, 0)',    'type' => 'number', 'group' => false],
-                'escalated'        => ['label' => 'Escalated',         'sql' => 'COALESCE(tk.raised_escalated, 0)', 'type' => 'number', 'group' => false],
-                'avg_fix_hours'    => ['label' => 'Avg fix (h)',       'sql' => 'ROUND(tf.fix_minutes / NULLIF(tf.resolved, 0) / 60, 2)', 'type' => 'number', 'group' => false],
-
-                'sales'            => ['label' => 'Sales',             'sql' => 'COALESCE(sa.sales, 0)',        'type' => 'number', 'group' => false],
-                'sale_value'       => ['label' => 'Sold to operator',  'sql' => 'COALESCE(sa.sale_value, 0)',   'type' => 'money',  'group' => false],
-                'credit_value'     => ['label' => 'Sold on credit',    'sql' => 'COALESCE(sa.credit_value, 0)', 'type' => 'money',  'group' => false],
-
-                'box_replacements' => ['label' => 'Box replacements',  'sql' => 'COALESCE(br.replacements, 0)', 'type' => 'number', 'group' => false],
-                'box_swaps'        => ['label' => 'Boxes swapped',     'sql' => 'COALESCE(br.swaps, 0)',        'type' => 'number', 'group' => false],
-                'cash_in_lieu'     => ['label' => 'Cash instead',      'sql' => 'COALESCE(br.cash_swaps, 0)',   'type' => 'number', 'group' => false],
-                'cash_paid'        => ['label' => 'Cash paid out',     'sql' => 'COALESCE(br.cash_paid, 0)',    'type' => 'money',  'group' => false],
-
-                'charged'          => ['label' => 'Charged',           'sql' => 'COALESCE(lg.charged, 0)',    'type' => 'money', 'group' => false],
-                'settled'          => ['label' => 'Settled',           'sql' => 'COALESCE(lg.settled, 0)',    'type' => 'money', 'group' => false],
-                'ledger_net'       => ['label' => 'Ledger movement',   'sql' => 'COALESCE(lg.ledger_net, 0)', 'type' => 'money', 'group' => false],
-                'closing_due'      => ['label' => 'Owed at month end', 'sql' => $opDue,                       'type' => 'money', 'group' => false],
-            ],
-            'measures' => [
-                // The only safe way to count operators across more than one month.
-                'count'            => ['label' => 'Operators',         'sql' => 'COUNT(DISTINCT o.id)', 'type' => 'number'],
-                'operator_months'  => ['label' => 'Operator-months',   'sql' => 'COUNT(*)',             'type' => 'number'],
-                'live'             => ['label' => 'Live at month end', 'sql' => 'SUM(' . $opLive . ')', 'type' => 'number'],
-                'added'            => ['label' => 'Added',             'type' => 'number',
-                                       'sql' => "SUM(CASE WHEN DATE_FORMAT(o.created_at, '%Y-%m') = mm.ym THEN 1 ELSE 0 END)"],
-                'activated'        => ['label' => 'Activated',         'type' => 'number',
-                                       'sql' => "SUM(CASE WHEN o.activation_date IS NOT NULL
-                                                            AND DATE_FORMAT(o.activation_date, '%Y-%m') = mm.ym THEN 1 ELSE 0 END)"],
-                'deactivated'      => ['label' => 'Deactivated',       'type' => 'number',
-                                       'sql' => "SUM(CASE WHEN o.deactivation_date IS NOT NULL
-                                                            AND DATE_FORMAT(o.deactivation_date, '%Y-%m') = mm.ym THEN 1 ELSE 0 END)"],
-                'serviced'         => ['label' => 'Operators serviced','sql' => 'SUM(' . $opBusy . ')', 'type' => 'number'],
-
-                'tickets_raised'   => ['label' => 'Tickets raised',   'sql' => 'SUM(COALESCE(tk.raised, 0))',           'type' => 'number'],
-                'tickets_resolved' => ['label' => 'Tickets resolved', 'sql' => 'SUM(COALESCE(tf.resolved, 0))',         'type' => 'number'],
-                'site_visits'      => ['label' => 'Truck rolls',      'sql' => 'SUM(COALESCE(tk.raised_visits, 0))',    'type' => 'number'],
-                'escalated'        => ['label' => 'Escalated',        'sql' => 'SUM(COALESCE(tk.raised_escalated, 0))', 'type' => 'number'],
-                // Weighted, not an average of averages: the minutes and the count
-                // are both carried up so the division happens once, at the end.
-                'avg_fix_hours'    => ['label' => 'Avg fix (h)',      'sql' => 'ROUND(SUM(tf.fix_minutes) / NULLIF(SUM(tf.resolved), 0) / 60, 2)', 'type' => 'number'],
-
-                'sales'            => ['label' => 'Sales',            'sql' => 'SUM(COALESCE(sa.sales, 0))',                    'type' => 'number'],
-                'sale_value'       => ['label' => 'Sold to operator', 'sql' => 'ROUND(SUM(COALESCE(sa.sale_value, 0)), 2)',     'type' => 'money'],
-                'credit_value'     => ['label' => 'Sold on credit',   'sql' => 'ROUND(SUM(COALESCE(sa.credit_value, 0)), 2)',   'type' => 'money'],
-
-                'box_replacements' => ['label' => 'Box replacements', 'sql' => 'SUM(COALESCE(br.replacements, 0))',             'type' => 'number'],
-                'cash_paid'        => ['label' => 'Cash paid out',    'sql' => 'ROUND(SUM(COALESCE(br.cash_paid, 0)), 2)',      'type' => 'money'],
-
-                'charged'          => ['label' => 'Charged',          'sql' => 'ROUND(SUM(COALESCE(lg.charged, 0)), 2)',        'type' => 'money'],
-                'settled'          => ['label' => 'Settled',          'sql' => 'ROUND(SUM(COALESCE(lg.settled, 0)), 2)',        'type' => 'money'],
-                'ledger_net'       => ['label' => 'Ledger movement',  'sql' => 'ROUND(SUM(COALESCE(lg.ledger_net, 0)), 2)',     'type' => 'money'],
-                'closing_due'      => ['label' => 'Owed at month end','sql' => 'ROUND(SUM(' . $opDue . '), 2)',                 'type' => 'money'],
-
-                // An average is grain-safe where a SUM is not: every operator
-                // contributes one row per month, so the mean is unchanged.
-                'avg_lines'        => ['label' => 'Avg lines (now)',  'sql' => 'ROUND(AVG(o.stb_count + o.internet_count), 1)', 'type' => 'number'],
+                'areas'             => ['label' => 'Localities',     'sql' => 'COUNT(DISTINCT c.area)',                                               'type' => 'number'],
             ],
         ];
 
@@ -925,10 +349,7 @@ class ReportCatalog
             'blurb'  => 'Collection — what was billed, what came in, what is overdue and by how long.',
             'from'   => 'FROM recharges r
                          LEFT JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
-                         LEFT JOIN hubs      h ON h.id = c.hub_id      AND h.tenant_id = c.tenant_id
-                         /* Same as customers: a recharge belongs to a customer, and
-                            customers no longer carry an operator. recharges.operator_id
-                            never existed. */',
+                         LEFT JOIN hubs      h ON h.id = c.hub_id      AND h.tenant_id = c.tenant_id',
             'tenant_col'  => 'r.tenant_id',
             'date_fields' => [
                 'period_start' => ['label' => 'Cycle start', 'sql' => 'r.period_start'],
@@ -944,10 +365,10 @@ class ReportCatalog
                 'period_due'    => ['label' => 'Due',           'sql' => 'r.period_due',    'type' => 'date', 'group' => false],
                 'customer_name' => ['label' => 'Customer',      'sql' => 'c.name',          'type' => 'text'],
                 'customer_code' => ['label' => 'Customer code', 'sql' => 'c.customer_code', 'type' => 'text'],
-                'customer_area' => ['label' => 'Area',          'sql' => 'c.area',          'type' => 'text'],
+                'customer_area' => ['label' => 'Locality',          'sql' => 'c.area',          'type' => 'text'],
                 'customer_phone'=> ['label' => 'Phone',         'sql' => 'c.phone',         'type' => 'text', 'group' => false],
                 'billing_cycle' => ['label' => 'Billing cycle', 'sql' => 'c.billing_cycle', 'type' => 'enum', 'options' => Mptv::BILLING_CYCLES],
-                'hub_name'      => ['label' => 'Hub',           'sql' => 'h.name',          'type' => 'text'],
+                'hub_name'      => ['label' => 'Area',           'sql' => 'h.name',          'type' => 'text'],
                 'amount'        => ['label' => 'Amount',        'sql' => 'r.amount',        'type' => 'money', 'group' => false],
                 'status'        => ['label' => 'Status',        'sql' => 'r.status',        'type' => 'enum', 'options' => Mptv::RECHARGE_STATUSES],
                 'method'        => ['label' => 'Method',        'sql' => 'r.method',        'type' => 'enum', 'options' => Mptv::RECHARGE_METHODS],
@@ -990,46 +411,43 @@ class ReportCatalog
         // HUBS — coverage and load.
         //
         // The counts are correlated subqueries rather than joins on purpose. A
-        // hub row fans out into thousands of customers and tickets; joining them
-        // and then aggregating would multiply every other count on the row. MP
-        // TV has tens of hubs, not thousands, so N subqueries over an indexed
+        // area row fans out into thousands of customers and tickets; joining them
+        // and then aggregating would multiply every other count on the row. There
+        // are tens of hubs, not thousands, so N subqueries over an indexed
         // hub_id is both correct and cheap. See ListQuery's note on why the
         // COUNT never carries the select list — the same reasoning, inverted.
         // ─────────────────────────────────────────────────────────────────────
         $ds['hubs'] = [
-            'label'  => 'Hubs',
+            'label'  => 'Areas',
             'module' => 'hubs',
-            'blurb'  => 'Network nodes — who they serve, how loaded they are, and which have nobody on them.',
+            'blurb'  => 'Areas — who they serve, how loaded they are, and which have nobody on them.',
             'from'   => 'FROM hubs h',
             'tenant_col'  => 'h.tenant_id',
             'date_fields' => [
                 'created_at' => ['label' => 'Added on', 'sql' => 'h.created_at'],
             ],
             'default_date'    => 'created_at',
-            'default_columns' => ['hub_code', 'name', 'area', 'status', 'customers', 'operators', 'technicians', 'open_tickets'],
+            'default_columns' => ['hub_code', 'name', 'area', 'status', 'customers', 'technicians', 'open_tickets'],
             'fields' => [
                 'hub_code'      => ['label' => 'Code',      'sql' => 'h.hub_code',      'type' => 'text'],
-                'name'          => ['label' => 'Hub',       'sql' => 'h.name',          'type' => 'text'],
-                'area'          => ['label' => 'Area',      'sql' => 'h.area',          'type' => 'text'],
+                'name'          => ['label' => 'Area',       'sql' => 'h.name',          'type' => 'text'],
+                'area'          => ['label' => 'Locality',      'sql' => 'h.area',          'type' => 'text'],
                 'taluk'         => ['label' => 'Taluk',     'sql' => 'h.taluk',         'type' => 'text'],
                 'district'      => ['label' => 'District',  'sql' => 'h.district',      'type' => 'text'],
                 'state'         => ['label' => 'State',     'sql' => 'h.state',         'type' => 'text'],
                 'status'        => ['label' => 'Status',    'sql' => 'h.status',        'type' => 'enum', 'options' => ['active', 'inactive']],
                 'radius_km'     => ['label' => 'Radius km', 'sql' => 'h.radius_km',     'type' => 'number', 'group' => false],
-                'tcoa_incharge' => ['label' => 'TCOA incharge', 'sql' => 'h.tcoa_incharge', 'type' => 'text'],
+                'tcoa_incharge' => ['label' => 'In charge', 'sql' => 'h.tcoa_incharge', 'type' => 'text'],
                 'latitude'      => ['label' => 'Latitude',  'sql' => 'h.latitude',      'type' => 'number', 'group' => false],
                 'longitude'     => ['label' => 'Longitude', 'sql' => 'h.longitude',     'type' => 'number', 'group' => false],
                 'created_at'    => ['label' => 'Added',     'sql' => 'h.created_at',    'type' => 'datetime', 'group' => false],
 
                 'customers'        => ['label' => 'Customers',    'sql' => '(SELECT COUNT(*) FROM customers cc WHERE cc.hub_id = h.id AND cc.tenant_id = h.tenant_id)', 'type' => 'number', 'group' => false],
                 'active_customers' => ['label' => 'Active customers', 'sql' => "(SELECT COUNT(*) FROM customers cc WHERE cc.hub_id = h.id AND cc.tenant_id = h.tenant_id AND cc.status = 'active')", 'type' => 'number', 'group' => false],
-                'operators'        => ['label' => 'Operators',    'sql' => '(SELECT COUNT(*) FROM operators oo WHERE oo.hub_id = h.id AND oo.tenant_id = h.tenant_id AND oo.status <> \'draft\')', 'type' => 'number', 'group' => false],
                 'technicians'      => ['label' => 'Technicians',  'sql' => "(SELECT COUNT(*) FROM employees ee WHERE ee.hub_id = h.id AND ee.tenant_id = h.tenant_id AND ee.staff_role = 'field_technician' AND ee.status = 'active')", 'type' => 'number', 'group' => false],
                 'machines'         => ['label' => 'Assets',       'sql' => "(SELECT COUNT(*) FROM machines mm WHERE mm.hub_id = h.id AND mm.tenant_id = h.tenant_id AND mm.status <> 'scrapped')", 'type' => 'number', 'group' => false],
                 'open_tickets'     => ['label' => 'Open tickets', 'sql' => "(SELECT COUNT(*) FROM tickets tt WHERE tt.hub_id = h.id AND tt.tenant_id = h.tenant_id AND tt.status NOT IN ('resolved','closed'))", 'type' => 'number', 'group' => false],
                 'tickets_30d'      => ['label' => 'Tickets (30d)','sql' => '(SELECT COUNT(*) FROM tickets tt WHERE tt.hub_id = h.id AND tt.tenant_id = h.tenant_id AND tt.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY))', 'type' => 'number', 'group' => false],
-                'lines_served'     => ['label' => 'Operator lines', 'sql' => '(SELECT COALESCE(SUM(oo.stb_count + oo.internet_count), 0) FROM operators oo WHERE oo.hub_id = h.id AND oo.tenant_id = h.tenant_id AND oo.status <> \'draft\')', 'type' => 'number', 'group' => false],
-
                 // §9.3 — a hub carrying open work with nobody mapped to it. The
                 // single most actionable row on any hub report.
                 'staffing' => [
@@ -1051,10 +469,9 @@ class ReportCatalog
                 ],
             ],
             'measures' => [
-                'count'            => ['label' => 'Hubs',            'sql' => 'COUNT(*)',                                             'type' => 'number'],
+                'count'            => ['label' => 'Areas',           'sql' => 'COUNT(*)',                                             'type' => 'number'],
                 'active'           => ['label' => 'Active',          'sql' => "SUM(CASE WHEN h.status = 'active' THEN 1 ELSE 0 END)", 'type' => 'number'],
                 'customers_total'  => ['label' => 'Customers',       'sql' => 'SUM((SELECT COUNT(*) FROM customers cc WHERE cc.hub_id = h.id AND cc.tenant_id = h.tenant_id))', 'type' => 'number'],
-                'operators_total'  => ['label' => 'Operators',       'sql' => 'SUM((SELECT COUNT(*) FROM operators oo WHERE oo.hub_id = h.id AND oo.tenant_id = h.tenant_id AND oo.status <> \'draft\'))', 'type' => 'number'],
                 'technicians_total'=> ['label' => 'Technicians',     'sql' => "SUM((SELECT COUNT(*) FROM employees ee WHERE ee.hub_id = h.id AND ee.tenant_id = h.tenant_id AND ee.staff_role = 'field_technician' AND ee.status = 'active'))", 'type' => 'number'],
                 'open_tickets_total'=> ['label' => 'Open tickets',   'sql' => "SUM((SELECT COUNT(*) FROM tickets tt WHERE tt.hub_id = h.id AND tt.tenant_id = h.tenant_id AND tt.status NOT IN ('resolved','closed')))", 'type' => 'number'],
                 'avg_radius'       => ['label' => 'Avg radius km',   'sql' => 'ROUND(AVG(h.radius_km), 1)',                           'type' => 'number'],
@@ -1094,7 +511,7 @@ class ReportCatalog
                 'item_type'       => ['label' => 'Item type',    'sql' => 'm.item_type',       'type' => 'text'],
                 'inventory_class' => ['label' => 'Class',        'sql' => 'm.inventory_class', 'type' => 'enum', 'options' => Mptv::INVENTORY_CLASSES],
                 'status'          => ['label' => 'Status',       'sql' => 'm.status',          'type' => 'enum', 'options' => Mptv::MACHINE_STATUSES],
-                'hub_name'        => ['label' => 'Hub',          'sql' => 'h.name',            'type' => 'text'],
+                'hub_name'        => ['label' => 'Area',          'sql' => 'h.name',            'type' => 'text'],
                 'customer_name'   => ['label' => 'With customer','sql' => 'c.name',            'type' => 'text'],
                 'location_name'   => ['label' => 'Location',     'sql' => 'm.location_name',   'type' => 'text'],
                 'installed_date'  => ['label' => 'Installed',    'sql' => 'm.installed_date',  'type' => 'date', 'group' => false],
@@ -1162,7 +579,7 @@ class ReportCatalog
                 'employee_name'     => ['label' => 'Staff',        'sql' => 'e.name',                'type' => 'text'],
                 'staff_role'        => ['label' => 'Role',         'sql' => 'e.staff_role',          'type' => 'enum', 'options' => StaffRole::allKeys()],
                 'ticket_number'     => ['label' => 'Ticket',       'sql' => 't.ticket_number',       'type' => 'text', 'group' => false],
-                'hub_name'          => ['label' => 'Hub',          'sql' => 'h.name',                'type' => 'text'],
+                'hub_name'          => ['label' => 'Area',          'sql' => 'h.name',                'type' => 'text'],
                 'purpose'           => ['label' => 'Purpose',      'sql' => 'mm.purpose',            'type' => 'text'],
                 'month'             => ['label' => 'Month',        'sql' => "DATE_FORMAT(mm.moved_at, '%Y-%m')", 'type' => 'text'],
                 'day'               => ['label' => 'Day',          'sql' => 'DATE(mm.moved_at)',     'type' => 'date'],
@@ -1202,11 +619,11 @@ class ReportCatalog
                 'date'           => ['label' => 'Date',        'sql' => 'a.date',             'type' => 'date', 'group' => false],
                 'employee_name'  => ['label' => 'Staff',       'sql' => 'e.name',             'type' => 'text'],
                 'staff_role'     => ['label' => 'Role',        'sql' => 'e.staff_role',       'type' => 'enum', 'options' => StaffRole::allKeys()],
-                'hub_name'       => ['label' => 'Hub',         'sql' => 'h.name',             'type' => 'text'],
+                'hub_name'       => ['label' => 'Area',         'sql' => 'h.name',             'type' => 'text'],
                 'ticket_number'  => ['label' => 'Ticket',      'sql' => 't.ticket_number',    'type' => 'text', 'group' => false],
                 'ticket_status'  => ['label' => 'Ticket status','sql' => 't.status',          'type' => 'enum', 'options' => self::ticketStatuses()],
                 'customer_name'  => ['label' => 'Customer',    'sql' => 'c.name',             'type' => 'text'],
-                'customer_area'  => ['label' => 'Area',        'sql' => 'c.area',             'type' => 'text'],
+                'customer_area'  => ['label' => 'Locality',        'sql' => 'c.area',             'type' => 'text'],
                 'location_name'  => ['label' => 'Location',    'sql' => 'a.location_name',    'type' => 'text'],
                 'check_in_time'  => ['label' => 'In',          'sql' => 'a.check_in_time',    'type' => 'datetime', 'group' => false],
                 'check_out_time' => ['label' => 'Out',         'sql' => 'a.check_out_time',   'type' => 'datetime', 'group' => false],
@@ -1336,7 +753,7 @@ class ReportCatalog
         $ds['employees'] = [
             'label'  => 'Employees',
             'module' => 'employees',
-            'blurb'  => 'Headcount by role and hub, with statutory identifiers and bank details.',
+            'blurb'  => 'Headcount by role and area, with statutory identifiers and bank details.',
             'from'   => 'FROM employees e
                          LEFT JOIN hubs h ON h.id = e.hub_id AND h.tenant_id = e.tenant_id',
             'tenant_col'  => 'e.tenant_id',
@@ -1352,7 +769,7 @@ class ReportCatalog
                 'staff_role'  => ['label' => 'Role',        'sql' => 'e.staff_role',    'type' => 'enum', 'options' => StaffRole::allKeys()],
                 'designation' => ['label' => 'Designation', 'sql' => 'e.designation',   'type' => 'text'],
                 'department'  => ['label' => 'Department',  'sql' => 'e.department',    'type' => 'text'],
-                'hub_name'    => ['label' => 'Hub',         'sql' => 'h.name',          'type' => 'text'],
+                'hub_name'    => ['label' => 'Area',         'sql' => 'h.name',          'type' => 'text'],
                 'status'      => ['label' => 'Status',      'sql' => 'e.status',        'type' => 'enum', 'options' => ['active', 'inactive']],
                 // The salary fields went with migration 149, which dropped the
                 // columns. Migration 145's KYC and bank details take their place
@@ -1377,7 +794,7 @@ class ReportCatalog
                 'count'        => ['label' => 'Headcount',   'sql' => 'COUNT(*)',                                                            'type' => 'number'],
                 'active'       => ['label' => 'Active',      'sql' => "SUM(CASE WHEN e.status = 'active' THEN 1 ELSE 0 END)",                'type' => 'number'],
                 'technicians'  => ['label' => 'Technicians', 'sql' => "SUM(CASE WHEN e.staff_role = 'field_technician' THEN 1 ELSE 0 END)",  'type' => 'number'],
-                'hubs_covered' => ['label' => 'Hubs covered','sql' => 'COUNT(DISTINCT e.hub_id)',                                            'type' => 'number'],
+                'hubs_covered' => ['label' => 'Areas covered','sql' => 'COUNT(DISTINCT e.hub_id)',                                            'type' => 'number'],
             ],
         ];
 
@@ -1402,7 +819,7 @@ class ReportCatalog
                 'employee_name' => ['label' => 'Employee',    'sql' => 'e.name',            'type' => 'text'],
                 'staff_role'    => ['label' => 'Role',        'sql' => 'e.staff_role',      'type' => 'enum', 'options' => StaffRole::allKeys()],
                 'department'    => ['label' => 'Department',  'sql' => 'e.department',      'type' => 'text'],
-                'hub_name'      => ['label' => 'Hub',         'sql' => 'h.name',            'type' => 'text'],
+                'hub_name'      => ['label' => 'Area',         'sql' => 'h.name',            'type' => 'text'],
                 'status'        => ['label' => 'Status',      'sql' => 'ha.status',         'type' => 'enum', 'options' => self::HR_STATUSES],
                 'check_in'      => ['label' => 'In',          'sql' => 'ha.check_in',       'type' => 'datetime', 'group' => false],
                 'check_out'     => ['label' => 'Out',         'sql' => 'ha.check_out',      'type' => 'datetime', 'group' => false],
@@ -1427,50 +844,6 @@ class ReportCatalog
                 'late_minutes'    => ['label' => 'Late minutes', 'sql' => 'SUM(ha.late_minutes)',                                               'type' => 'number'],
                 'outside_boundary'=> ['label' => 'Outside fence','sql' => 'SUM(CASE WHEN ha.check_in_within = 0 THEN 1 ELSE 0 END)',            'type' => 'number'],
                 'employees'       => ['label' => 'Employees',    'sql' => 'COUNT(DISTINCT ha.employee_id)',                                     'type' => 'number'],
-            ],
-        ];
-
-        // ─────────────────────────────────────────────────────────────────────
-        // PATROL VISITS — v2 §9.5 hub monitoring.
-        // ─────────────────────────────────────────────────────────────────────
-        $ds['patrol_visits'] = [
-            'label'  => 'Patrol findings',
-            'module' => 'patrols',
-            'blurb'  => 'What each patrol found at each hub — condition, coverage, and hubs never reached.',
-            'from'   => 'FROM patrol_day_visits pv
-                         JOIN      patrol_days pd ON pd.id = pv.patrol_day_id AND pd.tenant_id = pv.tenant_id
-                         LEFT JOIN hubs        h  ON h.id  = pv.hub_id        AND h.tenant_id  = pv.tenant_id
-                         LEFT JOIN employees   e  ON e.id  = pd.led_by        AND e.tenant_id  = pv.tenant_id',
-            'tenant_col'  => 'pv.tenant_id',
-            'date_fields' => [
-                'patrol_date' => ['label' => 'Patrol date', 'sql' => 'pd.patrol_date'],
-                'visited_at'  => ['label' => 'Visited at',  'sql' => 'pv.visited_at'],
-            ],
-            'default_date'    => 'patrol_date',
-            'default_columns' => ['patrol_date', 'title', 'hub_name', 'hub_condition', 'visit_state', 'findings', 'led_by'],
-            'fields' => [
-                'patrol_date'   => ['label' => 'Patrol date',   'sql' => 'pd.patrol_date',   'type' => 'date', 'group' => false],
-                'title'         => ['label' => 'Patrol',        'sql' => 'pd.title',         'type' => 'text'],
-                'patrol_status' => ['label' => 'Patrol status', 'sql' => 'pd.status',        'type' => 'enum', 'options' => Mptv::PATROL_STATUSES],
-                'led_by'        => ['label' => 'Led by',        'sql' => 'e.name',           'type' => 'text'],
-                'hub_name'      => ['label' => 'Hub',           'sql' => 'h.name',           'type' => 'text'],
-                'hub_area'      => ['label' => 'Area',          'sql' => 'h.area',           'type' => 'text'],
-                'hub_district'  => ['label' => 'District',      'sql' => 'h.district',       'type' => 'text'],
-                'visited_at'    => ['label' => 'Visited at',    'sql' => 'pv.visited_at',    'type' => 'datetime', 'group' => false],
-                'hub_condition' => ['label' => 'Condition',     'sql' => 'pv.hub_condition', 'type' => 'enum', 'options' => Mptv::PATROL_CONDITIONS],
-                'findings'      => ['label' => 'Findings',      'sql' => 'pv.findings',      'type' => 'text', 'group' => false],
-                'visit_state'   => ['label' => 'Reached',       'sql' => "CASE WHEN pv.visited_at IS NULL THEN 'Not reached' ELSE 'Visited' END", 'type' => 'text'],
-                'month'         => ['label' => 'Month',         'sql' => "DATE_FORMAT(pd.patrol_date, '%Y-%m')", 'type' => 'text'],
-            ],
-            'measures' => [
-                'count'         => ['label' => 'Planned visits', 'sql' => 'COUNT(*)',                                                      'type' => 'number'],
-                'reached'       => ['label' => 'Reached',        'sql' => 'SUM(CASE WHEN pv.visited_at IS NOT NULL THEN 1 ELSE 0 END)',    'type' => 'number'],
-                'not_reached'   => ['label' => 'Not reached',    'sql' => 'SUM(CASE WHEN pv.visited_at IS NULL THEN 1 ELSE 0 END)',        'type' => 'number'],
-                'coverage_rate' => ['label' => 'Coverage %',     'sql' => 'ROUND(100 * SUM(CASE WHEN pv.visited_at IS NOT NULL THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1)', 'type' => 'percent'],
-                'attention'     => ['label' => 'Needs attention','sql' => "SUM(CASE WHEN pv.hub_condition = 'attention' THEN 1 ELSE 0 END)", 'type' => 'number'],
-                'critical'      => ['label' => 'Critical',       'sql' => "SUM(CASE WHEN pv.hub_condition = 'critical' THEN 1 ELSE 0 END)",  'type' => 'number'],
-                'hubs'          => ['label' => 'Hubs',           'sql' => 'COUNT(DISTINCT pv.hub_id)',                                       'type' => 'number'],
-                'patrols'       => ['label' => 'Patrols',        'sql' => 'COUNT(DISTINCT pv.patrol_day_id)',                                'type' => 'number'],
             ],
         ];
 
@@ -1523,14 +896,14 @@ class ReportCatalog
         ];
 
         // ─────────────────────────────────────────────────────────────────────
-        // SALES — what went out to operators, and what was collected for it.
+        // SALES — what went out to customers, and what was collected for it.
         //
         // ONE ROW PER SALE LINE, which is the grain the four reports the desk
         // asked for all need:
         //
         //   daily          group by `sold_on`
         //   monthly        group by `month`
-        //   customer-wise  group by `operator_name`
+        //   customer-wise  group by `customer_name`
         //   price-wise     group by `price_band`, or by `unit_price` itself
         //
         // A sale-level grain could not answer the last two without lying: a
@@ -1550,7 +923,7 @@ class ReportCatalog
         // 159). Joining them at this grain would multiply, so they are
         // pre-aggregated per sale and then split across that sale's lines in
         // proportion to each line's value. That sums correctly at every
-        // grouping — by day, by operator, by price band — which a raw join
+        // grouping — by day, by customer, by price band — which a raw join
         // does not. The label says "apportioned" because the split is an
         // allocation, not a fact about the line.
         // ─────────────────────────────────────────────────────────────────────
@@ -1589,11 +962,11 @@ class ReportCatalog
         $ds['sales'] = [
             'label'  => 'Sales',
             'module' => 'sales',
-            'blurb'  => 'Boxes, ONTs and material sold to operators — by day, by month, by operator and by price.',
+            'blurb'  => 'Boxes, ONTs and material sold to customers — by day, by month, by customer and by price.',
             'from'   => "FROM mptv_sale_items li
                          JOIN mptv_sales s ON s.id = li.sale_id
-                         LEFT JOIN operators o ON o.id = s.operator_id AND o.tenant_id = s.tenant_id
-                         LEFT JOIN hubs      h ON h.id = o.hub_id      AND h.tenant_id = o.tenant_id
+                         LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
+                         LEFT JOIN hubs      h ON h.id = c.hub_id      AND h.tenant_id = c.tenant_id
                          LEFT JOIN machines  m ON m.id = li.unit_id    AND m.tenant_id = s.tenant_id
                          LEFT JOIN products  p ON p.id = li.product_id AND p.tenant_id = s.tenant_id
 
@@ -1615,7 +988,7 @@ class ReportCatalog
             'default_date'    => 'sold_on',
             'default_columns' => array_values(array_filter([
                 'sold_on', 'sale_code', $hasSaleDiscount ? 'bill_number' : null,
-                'operator_name', 'item', 'quantity', 'unit_price',
+                'customer_name', 'item', 'quantity', 'unit_price',
                 $hasSaleLineGst ? 'gst_rate' : null,
                 $hasSaleDiscount ? 'discount' : null,
                 $hasSaleLineGst ? 'gst_amount' : null,
@@ -1632,10 +1005,10 @@ class ReportCatalog
                 'weekday'    => ['label' => 'Weekday',   'sql' => "DATE_FORMAT(s.sold_on, '%w %W')",  'type' => 'text'],
 
                 // ── who ───────────────────────────────────────────────────────
-                'operator_name' => ['label' => 'Operator',      'sql' => 'o.name',          'type' => 'text'],
-                'operator_code' => ['label' => 'Operator code', 'sql' => 'o.operator_code', 'type' => 'text'],
-                'operator_area' => ['label' => 'Area',          'sql' => 'o.area',          'type' => 'text'],
-                'hub_name'      => ['label' => 'Hub',           'sql' => 'h.name',          'type' => 'text'],
+                'customer_name' => ['label' => 'Customer',      'sql' => 'c.name',          'type' => 'text'],
+                'customer_code' => ['label' => 'Customer code', 'sql' => 'c.customer_code', 'type' => 'text'],
+                'customer_area' => ['label' => 'Locality',          'sql' => 'c.area',          'type' => 'text'],
+                'hub_name'      => ['label' => 'Area',           'sql' => 'h.name',          'type' => 'text'],
                 'district'      => ['label' => 'District',      'sql' => 'h.district',      'type' => 'text'],
 
                 // ── what ──────────────────────────────────────────────────────
@@ -1711,7 +1084,7 @@ class ReportCatalog
                 // total is inflated by however many things were on each docket.
                 'count'      => ['label' => 'Sales',       'sql' => 'COUNT(DISTINCT s.id)', 'type' => 'number'],
                 'lines'      => ['label' => 'Lines',       'sql' => 'COUNT(*)',             'type' => 'number'],
-                'operators'  => ['label' => 'Operators',   'sql' => 'COUNT(DISTINCT s.operator_id)', 'type' => 'number'],
+                'customers'  => ['label' => 'Customers',   'sql' => 'COUNT(DISTINCT s.customer_id)', 'type' => 'number'],
                 'units_sold' => ['label' => 'Units sold',  'type' => 'number',
                                  'sql'   => 'SUM(CASE WHEN li.unit_id IS NOT NULL THEN 1 ELSE 0 END)'],
                 'quantity'   => ['label' => 'Quantity',    'sql' => 'ROUND(SUM(li.quantity), 3)', 'type' => 'number'],
@@ -1788,51 +1161,7 @@ class ReportCatalog
 
 
         // ─────────────────────────────────────────────────────────────────────
-        // TRUNK LINKS — the backbone runs between hubs. A fault is raised
-        // against a trunk exactly as it is against an operator, so a run's own
-        // length and state are worth reporting on.
-        //
-        // Governed by `hubs`, matching StaffAccess's own mapping for
-        // /admin/mptv-trunk-links: Reports must not open what the page shuts.
-        // ─────────────────────────────────────────────────────────────────────
-        $ds['trunk_links'] = [
-            'label'  => 'Trunk links',
-            'module' => 'hubs',
-            'blurb'  => 'The fibre backbone between hubs — length, type, and which runs are down.',
-            'from'   => 'FROM mptv_trunk_links tl
-                         LEFT JOIN hubs fh ON fh.id = tl.from_hub_id AND fh.tenant_id = tl.tenant_id
-                         LEFT JOIN hubs th ON th.id = tl.to_hub_id   AND th.tenant_id = tl.tenant_id',
-            'tenant_col'  => 'tl.tenant_id',
-            'date_fields' => [
-                'created_at' => ['label' => 'Added on', 'sql' => 'tl.created_at'],
-            ],
-            'default_date'    => 'created_at',
-            'default_columns' => ['link_code', 'name', 'from_hub', 'to_hub', 'fibre_type', 'length_km', 'status'],
-            'fields' => [
-                'link_code'  => ['label' => 'Code',        'sql' => 'tl.link_code',  'type' => 'text'],
-                'name'       => ['label' => 'Trunk link',  'sql' => 'tl.name',       'type' => 'text'],
-                'from_hub'   => ['label' => 'From hub',    'sql' => 'fh.name',       'type' => 'text'],
-                'to_hub'     => ['label' => 'To hub',      'sql' => 'th.name',       'type' => 'text'],
-                'from_area'  => ['label' => 'From area',   'sql' => 'fh.area',       'type' => 'text'],
-                'to_area'    => ['label' => 'To area',     'sql' => 'th.area',       'type' => 'text'],
-                'district'   => ['label' => 'District',    'sql' => 'fh.district',   'type' => 'text'],
-                'fibre_type' => ['label' => 'Fibre',       'sql' => 'tl.fibre_type', 'type' => 'text'],
-                'length_km'  => ['label' => 'Length (km)', 'sql' => 'tl.length_km',  'type' => 'number', 'group' => false],
-                'status'     => ['label' => 'Status',      'sql' => 'tl.status',     'type' => 'enum', 'options' => ['active', 'inactive']],
-                'notes'      => ['label' => 'Notes',       'sql' => 'tl.notes',      'type' => 'text', 'group' => false],
-                'created_at' => ['label' => 'Added',       'sql' => 'tl.created_at', 'type' => 'datetime', 'group' => false],
-            ],
-            'measures' => [
-                'count'       => ['label' => 'Trunk links', 'sql' => 'COUNT(*)',                                              'type' => 'number'],
-                'active'      => ['label' => 'Active',      'sql' => "SUM(CASE WHEN tl.status = 'active' THEN 1 ELSE 0 END)", 'type' => 'number'],
-                'total_km'    => ['label' => 'Total km',    'sql' => 'ROUND(SUM(tl.length_km), 2)',                           'type' => 'number'],
-                'avg_km'      => ['label' => 'Average km',  'sql' => 'ROUND(AVG(tl.length_km), 2)',                           'type' => 'number'],
-                'hubs_linked' => ['label' => 'Hubs linked', 'sql' => 'COUNT(DISTINCT tl.from_hub_id)',                        'type' => 'number'],
-            ],
-        ];
-
-        // ─────────────────────────────────────────────────────────────────────
-        // VENDORS — who MP TV buys from. Governed by `purchase_requests`, the
+        // VENDORS — who the company buys from. Governed by `purchase_requests`, the
         // only module the vendor list is ever used from.
         // ─────────────────────────────────────────────────────────────────────
         $ds['vendors'] = [
@@ -1871,97 +1200,35 @@ class ReportCatalog
         ];
 
         // ─────────────────────────────────────────────────────────────────────
-        // VEHICLES — what MP TV drives.
-        //
-        // The expiry dates are the point of this one. An insurance or fitness
-        // certificate that has lapsed is the report somebody needs BEFORE the
-        // vehicle is stopped at a check post, so both are date fields (report on
-        // "expiring this month") as well as columns.
-        // ─────────────────────────────────────────────────────────────────────
-        $ds['vehicles'] = [
-            'label'  => 'Vehicles',
-            'module' => 'vehicles',
-            'blurb'  => 'The fleet — which hub holds what, and whose papers or service are due.',
-            'from'   => 'FROM vehicles vh
-                         LEFT JOIN hubs h ON h.id = vh.hub_id AND h.tenant_id = vh.tenant_id',
-            'tenant_col'  => 'vh.tenant_id',
-            'date_fields' => [
-                'created_at'       => ['label' => 'Added on',          'sql' => 'vh.created_at'],
-                'purchased_on'     => ['label' => 'Purchased on',      'sql' => 'vh.purchased_on'],
-                'insurance_expiry' => ['label' => 'Insurance expires', 'sql' => 'vh.insurance_expiry'],
-                'fitness_expiry'   => ['label' => 'Fitness expires',   'sql' => 'vh.fitness_expiry'],
-                'next_maintenance' => ['label' => 'Service due',       'sql' => 'vh.next_maintenance_date'],
-            ],
-            'default_date'    => 'created_at',
-            'default_columns' => ['registration', 'make', 'model', 'vehicle_type', 'hub_name', 'status', 'papers_state'],
-            'fields' => [
-                'vehicle_code'       => ['label' => 'Code',         'sql' => 'vh.vehicle_code',          'type' => 'text'],
-                'registration'       => ['label' => 'Registration', 'sql' => 'vh.registration',          'type' => 'text'],
-                'make'               => ['label' => 'Make',         'sql' => 'vh.make',                  'type' => 'text'],
-                'model'              => ['label' => 'Model',        'sql' => 'vh.model',                 'type' => 'text'],
-                'vehicle_type'       => ['label' => 'Type',         'sql' => 'vh.vehicle_type',          'type' => 'enum', 'options' => Mptv::VEHICLE_TYPES],
-                'hub_name'           => ['label' => 'Hub',          'sql' => 'h.name',                   'type' => 'text'],
-                'district'           => ['label' => 'District',     'sql' => 'h.district',               'type' => 'text'],
-                'status'             => ['label' => 'Status',       'sql' => 'vh.status',                'type' => 'enum', 'options' => Mptv::VEHICLE_STATUSES],
-                'insurance_provider' => ['label' => 'Insurer',      'sql' => 'vh.insurance_provider',    'type' => 'text'],
-                'insurance_expiry'   => ['label' => 'Insurance to', 'sql' => 'vh.insurance_expiry',      'type' => 'date', 'group' => false],
-                'fitness_expiry'     => ['label' => 'Fitness to',   'sql' => 'vh.fitness_expiry',        'type' => 'date', 'group' => false],
-                'next_maintenance'   => ['label' => 'Service due',  'sql' => 'vh.next_maintenance_date', 'type' => 'date', 'group' => false],
-                'unit_price'         => ['label' => 'Cost',         'sql' => 'vh.unit_price',            'type' => 'money', 'group' => false],
-                // One column answering "is this legal to drive today", which is
-                // otherwise two date comparisons done by eye on every row. Sorted
-                // by the leading digit so the worst state heads the list.
-                'papers_state' => ['label' => 'Papers', 'sql' => "CASE
-                        WHEN vh.insurance_expiry IS NULL AND vh.fitness_expiry IS NULL THEN '3 Not on file'
-                        WHEN (vh.insurance_expiry IS NOT NULL AND vh.insurance_expiry < CURDATE())
-                          OR (vh.fitness_expiry   IS NOT NULL AND vh.fitness_expiry   < CURDATE()) THEN '0 Expired'
-                        WHEN (vh.insurance_expiry IS NOT NULL AND vh.insurance_expiry < DATE_ADD(CURDATE(), INTERVAL 30 DAY))
-                          OR (vh.fitness_expiry   IS NOT NULL AND vh.fitness_expiry   < DATE_ADD(CURDATE(), INTERVAL 30 DAY)) THEN '1 Expiring soon'
-                        ELSE '2 Valid' END", 'type' => 'text'],
-                'created_at' => ['label' => 'Added', 'sql' => 'vh.created_at', 'type' => 'datetime', 'group' => false],
-            ],
-            'measures' => [
-                'count'            => ['label' => 'Vehicles',         'sql' => 'COUNT(*)',                                              'type' => 'number'],
-                'active'           => ['label' => 'Active',           'sql' => "SUM(CASE WHEN vh.status = 'active' THEN 1 ELSE 0 END)", 'type' => 'number'],
-                'insurance_lapsed' => ['label' => 'Insurance lapsed', 'sql' => 'SUM(CASE WHEN vh.insurance_expiry IS NOT NULL AND vh.insurance_expiry < CURDATE() THEN 1 ELSE 0 END)',       'type' => 'number'],
-                'fitness_lapsed'   => ['label' => 'Fitness lapsed',   'sql' => 'SUM(CASE WHEN vh.fitness_expiry   IS NOT NULL AND vh.fitness_expiry   < CURDATE() THEN 1 ELSE 0 END)',       'type' => 'number'],
-                'service_due'      => ['label' => 'Service due',      'sql' => 'SUM(CASE WHEN vh.next_maintenance_date IS NOT NULL AND vh.next_maintenance_date <= CURDATE() THEN 1 ELSE 0 END)', 'type' => 'number'],
-                'fleet_cost'       => ['label' => 'Fleet cost',       'sql' => 'ROUND(SUM(vh.unit_price), 2)',                          'type' => 'money'],
-            ],
-        ];
-
-        // ─────────────────────────────────────────────────────────────────────
-        // OPERATOR LEDGER — what each operator owes and what has come in.
+        // DUES LEDGER — what each customer owes on their sales and what has come
+        // in. The dataset and table keep their old names.
         //
         // The SIGN of `amount` is the direction and is obeyed here rather than
         // re-derived from `kind` (Mptv::LEDGER_KINDS says so, and
         // AdminOperatorDuesController sums the column raw for exactly this
-        // reason): positive means the operator owes more, negative means less.
+        // reason): positive means the customer owes more, negative means less.
         // So `balance` is a plain SUM, and charged/settled split on the sign.
-        // Keying off `kind` instead would report a paid-up operator as the
-        // biggest debtor on the list.
         // ─────────────────────────────────────────────────────────────────────
         $ds['operator_ledger'] = [
-            'label'  => 'Operator dues',
+            'label'  => 'Customer dues',
             'module' => 'sales',
-            'blurb'  => 'The operator ledger — what was charged, what was settled, and what is still outstanding.',
+            'blurb'  => 'The dues ledger — what was charged, what was settled, and what is still outstanding.',
             'from'   => 'FROM mptv_operator_ledger ol
-                         LEFT JOIN operators o ON o.id = ol.operator_id AND o.tenant_id = ol.tenant_id
-                         LEFT JOIN hubs      h ON h.id = o.hub_id       AND h.tenant_id = ol.tenant_id',
+                         LEFT JOIN customers c ON c.id = ol.customer_id AND c.tenant_id = ol.tenant_id
+                         LEFT JOIN hubs      h ON h.id = c.hub_id       AND h.tenant_id = ol.tenant_id',
             'tenant_col'  => 'ol.tenant_id',
             'date_fields' => [
                 'entry_date' => ['label' => 'Entry date',  'sql' => 'ol.entry_date'],
                 'created_at' => ['label' => 'Recorded on', 'sql' => 'ol.created_at'],
             ],
             'default_date'    => 'entry_date',
-            'default_columns' => ['entry_date', 'operator_name', 'operator_code', 'kind', 'direction', 'amount'],
+            'default_columns' => ['entry_date', 'customer_name', 'customer_code', 'kind', 'direction', 'amount'],
             'fields' => [
                 'entry_date'    => ['label' => 'Entry date',    'sql' => 'ol.entry_date',   'type' => 'date', 'group' => false],
-                'operator_name' => ['label' => 'Operator',      'sql' => 'o.name',          'type' => 'text'],
-                'operator_code' => ['label' => 'Operator code', 'sql' => 'o.operator_code', 'type' => 'text'],
-                'operator_area' => ['label' => 'Area',          'sql' => 'o.area',          'type' => 'text'],
-                'taluk'         => ['label' => 'Taluk',         'sql' => 'o.taluk',         'type' => 'text'],
-                'hub_name'      => ['label' => 'Hub',           'sql' => 'h.name',          'type' => 'text'],
+                'customer_name' => ['label' => 'Customer',      'sql' => 'c.name',          'type' => 'text'],
+                'customer_code' => ['label' => 'Customer code', 'sql' => 'c.customer_code', 'type' => 'text'],
+                'customer_area' => ['label' => 'Locality',          'sql' => 'c.area',          'type' => 'text'],
+                'hub_name'      => ['label' => 'Area',           'sql' => 'h.name',          'type' => 'text'],
                 'kind'          => ['label' => 'Entry type',    'sql' => 'ol.kind',         'type' => 'enum', 'options' => Mptv::LEDGER_KINDS],
                 'reference'     => ['label' => 'Reference',     'sql' => 'ol.reference',    'type' => 'text', 'group' => false],
                 'amount'        => ['label' => 'Amount',        'sql' => 'ol.amount',       'type' => 'money', 'group' => false],
@@ -1974,51 +1241,7 @@ class ReportCatalog
                 'charged'   => ['label' => 'Charged',     'sql' => 'ROUND(SUM(CASE WHEN ol.amount > 0 THEN ol.amount ELSE 0 END), 2)',       'type' => 'money'],
                 'settled'   => ['label' => 'Settled',     'sql' => 'ROUND(-SUM(CASE WHEN ol.amount < 0 THEN ol.amount ELSE 0 END), 2)',      'type' => 'money'],
                 'balance'   => ['label' => 'Outstanding', 'sql' => 'ROUND(SUM(ol.amount), 2)',                                               'type' => 'money'],
-                'operators' => ['label' => 'Operators',   'sql' => 'COUNT(DISTINCT ol.operator_id)',                                               'type' => 'number'],
-            ],
-        ];
-
-        // ─────────────────────────────────────────────────────────────────────
-        // BOX ADJUSTMENTS — the swap register. A faulty box either came back as
-        // a swap or was settled in cash, and which of the two decides whether
-        // anything reached the operator's ledger at all.
-        // ─────────────────────────────────────────────────────────────────────
-        $ds['box_replacements'] = [
-            'label'  => 'Box adjustments',
-            'module' => 'sales',
-            'blurb'  => 'Box swaps and cash in lieu — what came back, what went out, and what was paid instead.',
-            'from'   => 'FROM mptv_box_replacements br
-                         LEFT JOIN operators o  ON o.id  = br.operator_id AND o.tenant_id  = br.tenant_id
-                         LEFT JOIN hubs      h  ON h.id  = o.hub_id       AND h.tenant_id  = br.tenant_id
-                         LEFT JOIN machines  om ON om.id = br.old_unit_id AND om.tenant_id = br.tenant_id
-                         LEFT JOIN machines  nm ON nm.id = br.new_unit_id AND nm.tenant_id = br.tenant_id',
-            'tenant_col'  => 'br.tenant_id',
-            'date_fields' => [
-                'replaced_on' => ['label' => 'Replaced on', 'sql' => 'br.replaced_on'],
-                'created_at'  => ['label' => 'Recorded on', 'sql' => 'br.created_at'],
-            ],
-            'default_date'    => 'replaced_on',
-            'default_columns' => ['replaced_on', 'operator_name', 'old_serial', 'new_machine', 'mode', 'cash_amount'],
-            'fields' => [
-                'replaced_on'   => ['label' => 'Replaced on',   'sql' => 'br.replaced_on',  'type' => 'date', 'group' => false],
-                'operator_name' => ['label' => 'Operator',      'sql' => 'o.name',          'type' => 'text'],
-                'operator_code' => ['label' => 'Operator code', 'sql' => 'o.operator_code', 'type' => 'text'],
-                'operator_area' => ['label' => 'Area',          'sql' => 'o.area',          'type' => 'text'],
-                'hub_name'      => ['label' => 'Hub',           'sql' => 'h.name',          'type' => 'text'],
-                'mode'          => ['label' => 'Settled as',    'sql' => 'br.mode',         'type' => 'enum', 'options' => Mptv::REPLACEMENT_MODES],
-                'old_serial'    => ['label' => 'Old serial',    'sql' => 'br.old_serial',   'type' => 'text', 'group' => false],
-                'old_machine'   => ['label' => 'Old unit',      'sql' => 'om.machine_id',   'type' => 'text', 'group' => false],
-                'new_machine'   => ['label' => 'New unit',      'sql' => 'nm.machine_id',   'type' => 'text', 'group' => false],
-                'cash_amount'   => ['label' => 'Cash paid',     'sql' => 'br.cash_amount',  'type' => 'money', 'group' => false],
-                'notes'         => ['label' => 'Notes',         'sql' => 'br.notes',        'type' => 'text', 'group' => false],
-                'month'         => ['label' => 'Month',         'sql' => "DATE_FORMAT(br.replaced_on, '%Y-%m')", 'type' => 'text'],
-            ],
-            'measures' => [
-                'count'     => ['label' => 'Adjustments',  'sql' => 'COUNT(*)',                                          'type' => 'number'],
-                'swaps'     => ['label' => 'Swaps',        'sql' => "SUM(CASE WHEN br.mode = 'swap' THEN 1 ELSE 0 END)", 'type' => 'number'],
-                'cash'      => ['label' => 'Cash in lieu', 'sql' => "SUM(CASE WHEN br.mode = 'cash' THEN 1 ELSE 0 END)", 'type' => 'number'],
-                'cash_paid' => ['label' => 'Cash paid',    'sql' => 'ROUND(SUM(br.cash_amount), 2)',                     'type' => 'money'],
-                'operators' => ['label' => 'Operators',    'sql' => 'COUNT(DISTINCT br.operator_id)',                    'type' => 'number'],
+                'customers' => ['label' => 'Customers',   'sql' => 'COUNT(DISTINCT ol.customer_id)',                                              'type' => 'number'],
             ],
         ];
 
@@ -2054,7 +1277,7 @@ class ReportCatalog
                 'staff_role'     => ['label' => 'Role',        'sql' => 'e.staff_role',      'type' => 'enum', 'options' => StaffRole::allKeys()],
                 'designation'    => ['label' => 'Designation', 'sql' => 'e.designation',     'type' => 'text'],
                 'department'     => ['label' => 'Department',  'sql' => 'e.department',      'type' => 'text'],
-                'hub_name'       => ['label' => 'Hub',         'sql' => 'h.name',            'type' => 'text'],
+                'hub_name'       => ['label' => 'Area',         'sql' => 'h.name',            'type' => 'text'],
                 'leave_type'     => ['label' => 'Leave type',  'sql' => 'lt.name',           'type' => 'text'],
                 'is_paid'        => ['label' => 'Paid leave',  'sql' => 'lt.is_paid',        'type' => 'bool'],
                 'start_date'     => ['label' => 'From',        'sql' => 'lr.start_date',     'type' => 'date', 'group' => false],
@@ -2186,7 +1409,7 @@ class ReportCatalog
         $p['sla-breaches'] = [
             'name'     => 'SLA breaches — open now',
             'category' => 'service',
-            'why'      => 'Every open ticket that has crossed an escalation timer or was never even viewed. This is the standup list: a fault MP TV has not looked at is the one that becomes a cancellation.',
+            'why'      => 'Every open ticket that has crossed an escalation timer or was never even viewed. This is the standup list: a fault nobody has looked at is the one that becomes a cancellation.',
             'definition' => [
                 'dataset' => 'tickets',
                 'columns' => ['ticket_number', 'customer_name', 'customer_area', 'hub_name', 'technician', 'priority', 'sla_state', 'age_hours', 'escalation_level'],
@@ -2214,9 +1437,9 @@ class ReportCatalog
             ],
         ];
         $p['mttr-by-hub'] = [
-            'name'     => 'Hub Repair Time',
+            'name'     => 'Area Repair Time',
             'category' => 'service',
-            'why'      => 'Mean time to repair is the cost driver every MSO manages. Split by hub it stops being a company average and starts pointing at a cause — a hub with a bad MTTR usually has a plant problem or nobody on it.',
+            'why'      => 'Mean time to repair is the cost driver every MSO manages. Split by area it stops being a company average and starts pointing at a cause — an area with a bad MTTR usually has a plant problem or nobody on it.',
             'definition' => [
                 'dataset'  => 'tickets',
                 'group_by' => ['hub_name'],
@@ -2228,7 +1451,7 @@ class ReportCatalog
         $p['truck-roll-ratio'] = [
             'name'     => 'Monthly Truck Rolls',
             'category' => 'service',
-            'why'      => 'A site visit is the single most expensive thing MP TV does; a remote fix costs almost nothing. The ratio between them, tracked over months, is the biggest available lever on cost-to-serve.',
+            'why'      => 'A site visit is the single most expensive thing the field team does; a remote fix costs almost nothing. The ratio between them, tracked over months, is the biggest available lever on cost-to-serve.',
             'definition' => [
                 'dataset'  => 'tickets',
                 'group_by' => ['month'],
@@ -2240,7 +1463,7 @@ class ReportCatalog
         $p['repeat-faults'] = [
             'name'     => 'Repeat Customer Faults',
             'category' => 'service',
-            'why'      => 'Customers who raised more than one fault in the window. A repeat is a first-time fix that failed — a second truck roll that should not have happened — and repeat faults are the strongest churn predictor a broadband operator has.',
+            'why'      => 'Customers who raised more than one fault in the window. A repeat is a first-time fix that failed — a second truck roll that should not have happened — and repeat faults are the strongest churn predictor a broadband provider has.',
             'definition' => [
                 'dataset'  => 'tickets',
                 'group_by' => ['customer_name', 'customer_area', 'hub_name'],
@@ -2262,9 +1485,9 @@ class ReportCatalog
             ],
         ];
         $p['escalation-log'] = [
-            'name'     => 'Hub Escalations',
+            'name'     => 'Area Escalations',
             'category' => 'service',
-            'why'      => 'Where the escalation timers keep firing. A hub that escalates constantly is either understaffed or has work being logged that nobody owns.',
+            'why'      => 'Where the escalation timers keep firing. An area that escalates constantly is either understaffed or has work being logged that nobody owns.',
             'definition' => [
                 'dataset'  => 'tickets',
                 'group_by' => ['hub_name', 'escalation_level'],
@@ -2424,9 +1647,9 @@ class ReportCatalog
             ],
         ];
         $p['collection-by-area'] = [
-            'name'     => 'Area Collections',
+            'name'     => 'Locality Collections',
             'category' => 'billing',
-            'why'      => 'Where the money is not coming in. Collection is rarely uniform across a footprint, and the area with the worst rate is usually the one whose service is worst too — cross-read this with faults per hub.',
+            'why'      => 'Where the money is not coming in. Collection is rarely uniform across a footprint, and the area with the worst rate is usually the one whose service is worst too — cross-read this with faults per area.',
             'definition' => [
                 'dataset'  => 'recharges',
                 'group_by' => ['customer_area', 'hub_name'],
@@ -2463,9 +1686,9 @@ class ReportCatalog
 
         // ── Subscriber base ──────────────────────────────────────────────────
         $p['arpu-by-area'] = [
-            'name'     => 'Area ARPU',
+            'name'     => 'Locality ARPU',
             'category' => 'base',
-            'why'      => 'Average revenue per user, split by area and hub. ARPU is how every ISP measures the quality of its base rather than its size — two areas with the same customer count can be worth very different amounts.',
+            'why'      => 'Average revenue per user, split by locality and area. ARPU is how every ISP measures the quality of its base rather than its size — two areas with the same customer count can be worth very different amounts.',
             'definition' => [
                 'dataset'  => 'customers',
                 'group_by' => ['area', 'hub_name'],
@@ -2532,20 +1755,20 @@ class ReportCatalog
 
         // ── Network & coverage ───────────────────────────────────────────────
         $p['hub-load'] = [
-            'name'     => 'Hub Workload',
+            'name'     => 'Area Workload',
             'category' => 'network',
-            'why'      => 'What each hub carries against who is on it, plus faults per hundred customers. The fault rate is the fair comparison — a big hub with more tickets is not necessarily a worse one.',
+            'why'      => 'What each area carries against who is on it, plus faults per hundred customers. The fault rate is the fair comparison — a big area with more tickets is not necessarily a worse one.',
             'definition' => [
                 'dataset' => 'hubs',
-                'columns' => ['hub_code', 'name', 'area', 'customers', 'operators', 'lines_served', 'technicians', 'open_tickets', 'tickets_30d', 'fault_rate_per_100', 'staffing'],
+                'columns' => ['hub_code', 'name', 'area', 'customers', 'technicians', 'open_tickets', 'tickets_30d', 'fault_rate_per_100', 'staffing'],
                 'sort' => 'fault_rate_per_100', 'dir' => 'desc',
                 'date_field' => 'created_at', 'range' => 'all_time',
             ],
         ];
         $p['coverage-gaps'] = [
-            'name'     => 'Unstaffed Hubs',
+            'name'     => 'Unstaffed Areas',
             'category' => 'network',
-            'why'      => 'Coverage gaps in one list. Every row is work that physically cannot be done by anyone mapped to that hub, which is the most urgent coverage failure the network can have.',
+            'why'      => 'Coverage gaps in one list. Every row is work that physically cannot be done by anyone mapped to that area, which is the most urgent coverage failure the network can have.',
             'definition' => [
                 'dataset' => 'hubs',
                 'columns' => ['hub_code', 'name', 'area', 'district', 'customers', 'open_tickets', 'technicians', 'staffing'],
@@ -2554,124 +1777,6 @@ class ReportCatalog
                 'date_field' => 'created_at', 'range' => 'all_time',
             ],
         ];
-        $p['patrol-findings'] = [
-            'name'     => 'Patrol Action Findings',
-            'category' => 'network',
-            'why'      => 'Hubs a patrol marked attention or critical. Patrols exist to catch plant problems before they become faults, and that only works if what the patrol found is read afterwards.',
-            'definition' => [
-                'dataset' => 'patrol_visits',
-                'columns' => ['patrol_date', 'hub_name', 'hub_area', 'hub_condition', 'findings', 'led_by'],
-                'filters' => [['field' => 'hub_condition', 'op' => 'in', 'value' => ['attention', 'critical']]],
-                'sort' => 'patrol_date', 'dir' => 'desc',
-                'date_field' => 'patrol_date', 'range' => 'last_90_days',
-            ],
-        ];
-        $p['patrol-coverage'] = [
-            'name'     => 'Patrol Coverage',
-            'category' => 'network',
-            'why'      => 'How much of each patrol actually got walked. A patrol that plans twelve hubs and reaches four is a calendar entry, not a monitoring round.',
-            'definition' => [
-                'dataset'  => 'patrol_visits',
-                'group_by' => ['month', 'patrol_status'],
-                'measures' => ['patrols', 'count', 'reached', 'not_reached', 'coverage_rate', 'attention', 'critical'],
-                'sort' => 'month', 'dir' => 'desc',
-                'date_field' => 'patrol_date', 'range' => 'last_365_days',
-            ],
-        ];
-        $p['operator-network'] = [
-            'name'     => 'Operator Network',
-            'category' => 'network',
-            'why'      => 'Where the operator base sits geographically and how many lines each area carries. Operators are MP TV\'s wholesale channel; this is the size and shape of it.',
-            'definition' => [
-                'dataset'  => 'operators',
-                'group_by' => ['taluk', 'hub_name'],
-                'measures' => ['count', 'active', 'stb_total', 'internet_total', 'lines_total', 'pon_total'],
-                'sort' => 'lines_total', 'dir' => 'desc',
-                'date_field' => 'created_at', 'range' => 'all_time',
-            ],
-        ];
-        $p['operator-size-mix'] = [
-            'name'     => 'Operator Size Mix',
-            'category' => 'network',
-            'why'      => 'How concentrated the operator base is. If a handful of large operators carry most of the lines, losing one is a material event and the account coverage should reflect that.',
-            'definition' => [
-                'dataset'  => 'operators',
-                'group_by' => ['size_band'],
-                'measures' => ['count', 'lines_total', 'avg_lines', 'pon_total'],
-                'sort' => 'size_band', 'dir' => 'asc',
-                'date_field' => 'created_at', 'range' => 'all_time',
-            ],
-        ];
-        $p['operator-service-load'] = [
-            'name'     => 'Service Incharge Load',
-            'category' => 'network',
-            'why'      => 'How many operators, and how many lines, each service incharge is carrying. An uneven split here is the reason some operators never get visited.',
-            'definition' => [
-                'dataset'  => 'operators',
-                'group_by' => ['service_incharge'],
-                'measures' => ['count', 'active', 'lines_total', 'hubs'],
-                'sort' => 'lines_total', 'dir' => 'desc',
-                'date_field' => 'created_at', 'range' => 'all_time',
-            ],
-        ];
-
-        $p['operator-month-sheet'] = [
-            'name'     => 'Operator Monthly Sheet',
-'lede'     => 'One month, every operator, and everything the record and that month hold.',
-            'category' => 'network',
-            'why'      => 'One month, every operator, and everything the record holds about them — code, TCCL ID, contact, area, taluk, hub, service incharge, status and network size — with what that month actually did: tickets raised and resolved, truck rolls, boxes sold and swapped, money charged and settled, and what was still owed at month end. Change the month in the window and the whole sheet moves with it. The line counts are the figures on the record today; nothing in the schema versions them, which is why they say "now".',
-            'definition' => [
-                'dataset' => 'operator_months',
-                'columns' => [
-                    'month', 'operator_code', 'code', 'name', 'network_name', 'phone',
-                    'area', 'taluk', 'hub_name', 'service_incharge', 'line_provider', 'status',
-                    'stb_count', 'setup_box_count', 'internet_count',
-                    'tic_lines', 'railwire_lines', 'bsnl_lines', 'other_lines', 'subscriber_base',
-                    'live_at_month_end', 'month_event',
-                    'tickets_raised', 'tickets_resolved', 'site_visits',
-                    'sales', 'sale_value', 'box_replacements', 'charged', 'settled', 'closing_due',
-                ],
-                'sort' => 'name', 'dir' => 'asc',
-                'date_field' => 'month', 'range' => 'this_month',
-            ],
-        ];
-        $p['operator-base-by-month'] = [
-            'name'     => 'Monthly Operator Base',
-'lede'     => 'How many operators were live, added and lost, month by month.',
-            'category' => 'network',
-            'why'      => 'How the wholesale channel moved: how many operators were live at the end of each month, how many were added, activated and deactivated, and what each month was worth in service and sales. Operators are a master record with no month of their own, so this is read from created_at and the activation and deactivation dates — the record of what happened, rather than the status switch somebody flips by hand.',
-            'definition' => [
-                'dataset'  => 'operator_months',
-                'group_by' => ['month'],
-                'measures' => [
-                    'count', 'live', 'added', 'activated', 'deactivated',
-                    'tickets_raised', 'tickets_resolved', 'sales', 'sale_value', 'settled',
-                ],
-                'sort' => 'month', 'dir' => 'desc',
-                'date_field' => 'month', 'range' => 'last_365_days',
-            ],
-        ];
-        $p['operator-monthly-activity'] = [
-            'name'     => 'Operator Monthly Activity',
-'lede'     => 'One row per operator per month, for the months something happened.',
-            'category' => 'network',
-            'why'      => 'A year of months, one row per operator per month, showing only the months where something actually happened. This is the row an account manager reads before a visit: how much service that operator has needed, how fast it was fixed, what they bought, what was swapped, and what they still owe. Operators with a long run of quiet months are the ones nobody has spoken to.',
-            'definition' => [
-                'dataset' => 'operator_months',
-                'columns' => [
-                    'month', 'operator_code', 'name', 'area', 'hub_name', 'status',
-                    'tickets_raised', 'tickets_resolved', 'site_visits', 'avg_fix_hours',
-                    'sales', 'sale_value', 'box_replacements', 'cash_paid',
-                    'charged', 'settled', 'closing_due',
-                ],
-                'filters' => [['field' => 'had_activity', 'op' => 'eq', 'value' => true]],
-                // Month first, and the engine breaks the tie on the operator id,
-                // so a (operator, month) row can never appear on two pages.
-                'sort' => 'month', 'dir' => 'desc',
-                'date_field' => 'month', 'range' => 'last_365_days',
-            ],
-        ];
-
         // ── Inventory & assets ───────────────────────────────────────────────
         $p['stock-out-with-staff'] = [
             'name'     => 'Staff Equipment',
@@ -2710,9 +1815,9 @@ class ReportCatalog
             ],
         ];
         $p['machine-position'] = [
-            'name'     => 'Hub Equipment Position',
+            'name'     => 'Area Equipment Position',
             'category' => 'inventory',
-            'why'      => 'Where the estate physically is and what state it is in. In stock against issued against under repair, per hub, is the answer to "can we connect anyone in this area this week".',
+            'why'      => 'Where the estate physically is and what state it is in. In stock against issued against under repair, per area, is the answer to "can we connect anyone in this area this week".',
             'definition' => [
                 'dataset'  => 'machines',
                 'group_by' => ['hub_name', 'inventory_class'],
@@ -2724,7 +1829,7 @@ class ReportCatalog
         $p['stock-consumption'] = [
             'name'     => 'Material Usage',
             'category' => 'inventory',
-            'why'      => 'What the field is actually using, and what it costs. Read against faults per hub it is the material cost of service; read alone it is the reorder list.',
+            'why'      => 'What the field is actually using, and what it costs. Read against faults per area it is the material cost of service; read alone it is the reorder list.',
             'definition' => [
                 'dataset'  => 'stock_issues',
                 'group_by' => ['product_name', 'category'],
@@ -2788,24 +1893,13 @@ class ReportCatalog
                 'date_field' => 'connection_date', 'range' => 'all_time',
             ],
         ];
-        $p['module-operators'] = [
-            'name'     => 'Operators',
-            'category' => 'network',
-            'why'      => 'The operator register with location, hub, service status and line counts.',
-            'definition' => [
-                'dataset' => 'operators',
-                'columns' => ['operator_code', 'name', 'area', 'taluk', 'hub_name', 'status', 'stb_count', 'internet_count'],
-                'sort' => 'name', 'dir' => 'asc',
-                'date_field' => 'created_at', 'range' => 'all_time',
-            ],
-        ];
         $p['module-hubs'] = [
-            'name'     => 'Hubs',
+            'name'     => 'Areas',
             'category' => 'network',
-            'why'      => 'The hub register with coverage, staffing and open service work.',
+            'why'      => 'The area register with coverage, staffing and open service work.',
             'definition' => [
                 'dataset' => 'hubs',
-                'columns' => ['hub_code', 'name', 'area', 'status', 'customers', 'operators', 'technicians', 'open_tickets'],
+                'columns' => ['hub_code', 'name', 'area', 'status', 'customers', 'technicians', 'open_tickets'],
                 'sort' => 'name', 'dir' => 'asc',
                 'date_field' => 'created_at', 'range' => 'all_time',
             ],
@@ -2824,12 +1918,12 @@ class ReportCatalog
         $p['module-sales'] = [
             'name'     => 'Sales',
             'category' => 'billing',
-            'why'      => 'Every sales line with its operator, item, value and payment state.',
+            'why'      => 'Every sales line with its customer, item, value and payment state.',
             'definition' => [
                 'dataset' => 'sales',
                 'columns' => array_values(array_filter([
                     'sold_on', 'sale_code', self::columnExists('mptv_sales', 'bill_number') ? 'bill_number' : null,
-                    'operator_name', 'item', 'quantity', 'unit_price',
+                    'customer_name', 'item', 'quantity', 'unit_price',
                     self::columnExists('mptv_sale_items', 'gst_rate') ? 'gst_rate' : null,
                     self::columnExists('mptv_sales', 'discount_amount') ? 'discount' : null,
                     self::columnExists('mptv_sale_items', 'gst_rate') ? 'gst_amount' : null,
@@ -2853,7 +1947,7 @@ class ReportCatalog
         $p['module-employees'] = [
             'name'     => 'Employees',
             'category' => 'field',
-            'why'      => 'The employee register with role, hub, contact and current status.',
+            'why'      => 'The employee register with role, area, contact and current status.',
             'definition' => [
                 'dataset' => 'employees',
                 'columns' => ['name', 'staff_role', 'designation', 'hub_name', 'phone', 'status'],
@@ -2869,34 +1963,12 @@ class ReportCatalog
         $p['module-tickets'] = [
             'name'     => 'Tickets',
             'category' => 'service',
-            'why'      => 'Every fault with its customer, hub, assignee and current state.',
+            'why'      => 'Every fault with its customer, area, assignee and current state.',
             'definition' => [
                 'dataset' => 'tickets',
                 'columns' => ['ticket_number', 'title', 'customer_name', 'hub_name', 'technician', 'status', 'priority', 'created_at'],
                 'sort' => 'ticket_number', 'dir' => 'desc',
                 'date_field' => 'created_at', 'range' => 'all_time',
-            ],
-        ];
-        $p['module-trunk-links'] = [
-            'name'     => 'Trunk Links',
-            'category' => 'network',
-            'why'      => 'The fibre backbone between hubs — length, type and which runs are down.',
-            'definition' => [
-                'dataset' => 'trunk_links',
-                'columns' => ['link_code', 'name', 'from_hub', 'to_hub', 'fibre_type', 'length_km', 'status'],
-                'sort' => 'link_code', 'dir' => 'desc',
-                'date_field' => 'created_at', 'range' => 'all_time',
-            ],
-        ];
-        $p['module-patrols'] = [
-            'name'     => 'Patrol Days',
-            'category' => 'network',
-            'why'      => 'What each patrol found at each hub, and the hubs nobody reached.',
-            'definition' => [
-                'dataset' => 'patrol_visits',
-                'columns' => ['patrol_date', 'title', 'hub_name', 'hub_condition', 'visit_state', 'findings', 'led_by'],
-                'sort' => 'patrol_date', 'dir' => 'desc',
-                'date_field' => 'patrol_date', 'range' => 'all_time',
             ],
         ];
         $p['module-vendors'] = [
@@ -2943,17 +2015,6 @@ class ReportCatalog
                 'date_field' => 'created_at', 'range' => 'all_time',
             ],
         ];
-        $p['module-vehicles'] = [
-            'name'     => 'Vehicles',
-            'category' => 'field',
-            'why'      => 'The fleet — which hub holds what, and whose papers are due.',
-            'definition' => [
-                'dataset' => 'vehicles',
-                'columns' => ['registration', 'make', 'model', 'vehicle_type', 'hub_name', 'status', 'papers_state'],
-                'sort' => 'registration', 'dir' => 'desc',
-                'date_field' => 'created_at', 'range' => 'all_time',
-            ],
-        ];
         $p['module-movements'] = [
             'name'     => 'Movements',
             'category' => 'inventory',
@@ -2977,25 +2038,14 @@ class ReportCatalog
             ],
         ];
         $p['module-operator-dues'] = [
-            'name'     => 'Operator Dues',
+            'name'     => 'Customer Dues',
             'category' => 'billing',
-            'why'      => 'The operator ledger — charged, settled, and what is still outstanding.',
+            'why'      => 'The dues ledger — charged, settled, and what is still outstanding.',
             'definition' => [
                 'dataset' => 'operator_ledger',
-                'columns' => ['entry_date', 'operator_name', 'operator_code', 'kind', 'direction', 'amount'],
+                'columns' => ['entry_date', 'customer_name', 'customer_code', 'kind', 'direction', 'amount'],
                 'sort' => 'entry_date', 'dir' => 'desc',
                 'date_field' => 'entry_date', 'range' => 'all_time',
-            ],
-        ];
-        $p['module-box-adjustments'] = [
-            'name'     => 'Box Adjustments',
-            'category' => 'billing',
-            'why'      => 'Box swaps and cash in lieu — what came back and what was paid instead.',
-            'definition' => [
-                'dataset' => 'box_replacements',
-                'columns' => ['replaced_on', 'operator_name', 'old_serial', 'new_machine', 'mode', 'cash_amount'],
-                'sort' => 'replaced_on', 'dir' => 'desc',
-                'date_field' => 'replaced_on', 'range' => 'all_time',
             ],
         ];
         $p['module-attendance'] = [
@@ -3064,7 +2114,7 @@ class ReportCatalog
         if ($why === '') return '';
 
         // First sentence: a full stop followed by a space and a capital. Not a
-        // bare '.', which would cut "1.5 hours" and "MP TV's" in half.
+        // bare '.', which would cut "1.5 hours" in half.
         if (preg_match('/^(.+?[.!?])\s+[A-Z(]/u', $why, $match)) {
             $why = $match[1];
         }

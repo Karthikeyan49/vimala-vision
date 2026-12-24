@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Purchase Request Controller (req.md §6.8)
+ * Purchase Request Controller (req.md §6.8)
  *
  * Flow: Purchase Request → Purchased → Inventory → Sales Order → Sales.
  * Deliberately lean: no vendors, no POs, no approvals-with-budgets. Once a PR
@@ -57,7 +57,7 @@ class AdminMptvPurchaseRequestController
     private const REQUEST_STATUSES = ['draft', 'submitted', 'rejected'];
 
     /** Which pool a line's goods land in — migration 141. */
-    private const ITEM_KINDS = ['stock', 'machine', 'vehicle'];
+    private const ITEM_KINDS = ['stock', 'machine'];
 
     /**
      * Sortable columns — a whitelist keyed by what the client sends.
@@ -414,7 +414,7 @@ class AdminMptvPurchaseRequestController
 
         Database::beginTransaction();
         try {
-            // Negative: a payment REDUCES what MP TV owes (see mptv_vendor_ledger).
+            // Negative: a payment REDUCES what the company owes (see mptv_vendor_ledger).
             $entryId = VendorLedger::post($tenantId, $vendorId, 'payment', -abs($amount), $paidOn, [
                 'payment_method'      => $method,
                 'reference'           => trim((string)$request->input('reference', '')),
@@ -1064,10 +1064,6 @@ class AdminMptvPurchaseRequestController
                 "DELETE FROM machines WHERE purchase_request_id = ? AND tenant_id = ? AND status = 'on_order'",
                 [$id, $tenantId]
             );
-            Database::execute(
-                "DELETE FROM vehicles WHERE purchase_request_id = ? AND tenant_id = ? AND status = 'on_order'",
-                [$id, $tenantId]
-            );
             Database::execute('DELETE FROM purchase_request_items WHERE purchase_request_id = ? AND tenant_id = ?', [$id, $tenantId]);
             Database::execute('DELETE FROM purchase_requests WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
             Database::commit();
@@ -1167,10 +1163,9 @@ class AdminMptvPurchaseRequestController
             }
 
             $machineId = (int)($item['machine_id'] ?? 0);
-            $vehicleId = (int)($item['vehicle_id'] ?? 0);
             $unit      = null;
             // The record this line points at, if any — 0 for stock and for a new
-            // asset/vehicle being created here. Kept in scope for the expansion.
+            // asset being created here. Kept in scope for the expansion.
             $existingId = 0;
 
             if ($kind === 'stock') {
@@ -1185,21 +1180,18 @@ class AdminMptvPurchaseRequestController
                     Response::error($label . ': product not found', 404);
                 }
             } else {
-                // A machine and a vehicle are each one identified unit, so the
-                // line either points at a record that already exists (editing)
-                // or carries the details to create one (adding it here).
+                // A machine is one identified unit, so the line either points at
+                // a record that already exists (editing) or carries the details
+                // to create one (adding it here).
                 $productId   = 0;
                 $productName = '';
-                $existingId  = $kind === 'machine' ? $machineId : $vehicleId;
+                $existingId  = $machineId;
                 if ($existingId > 0) {
-                    $table = $kind === 'machine' ? 'machines' : 'vehicles';
-                    if (!Database::fetch("SELECT id FROM {$table} WHERE id = ? AND tenant_id = ? LIMIT 1", [$existingId, $tenantId])) {
+                    if (!Database::fetch('SELECT id FROM machines WHERE id = ? AND tenant_id = ? LIMIT 1', [$existingId, $tenantId])) {
                         Response::error($label . ': that ' . $kind . ' no longer exists', 404);
                     }
                 } else {
-                    $unit = $kind === 'machine'
-                        ? $this->validatedMachine($item[$kind] ?? $item, $label, $tenantId)
-                        : $this->validatedVehicle($item[$kind] ?? $item, $label, $tenantId);
+                    $unit = $this->validatedMachine($item[$kind] ?? $item, $label, $tenantId);
                 }
             }
 
@@ -1210,26 +1202,16 @@ class AdminMptvPurchaseRequestController
             if ($quantity <= 0)  Response::error($label . ': quantity must be greater than 0', 422);
             if ($quantity > 99_999_999_999.999) Response::error($label . ': quantity exceeds the supported limit', 422);
 
-            // Assets and vehicles are serialised — one physical unit per record.
+            // Assets are serialised — one physical unit per record.
             // A single line may still buy SEVERAL of the same thing: the bill
             // says "3 UPS", so the line takes a whole-number quantity like any
             // other and is expanded below into one record per unit. Each gets its
-            // own code now and its own serial (or registration) when the goods
+            // own code now and its own serial when the goods
             // are received. A line pointing at a record that already exists buys
             // more of the same the same way — that record is the first unit and
             // the rest are copies of it. What is not allowed is a fraction of one.
             if ($kind !== 'stock' && (float)(int)$quantity !== $quantity) {
                 Response::error($label . ': a ' . $kind . ' is counted in whole units', 422);
-            }
-
-            // A vehicle is one registered unit — its own plate, its own VEH code
-            // — so a bill for two vans is two lines, each received and registered
-            // on its own. An asset is fungible (five identical UPS): its line
-            // takes a quantity and the units are serialised one by one at
-            // receiving. This is why an asset line is never split on save and a
-            // vehicle line is never more than one.
-            if ($kind === 'vehicle' && $quantity > 1.0) {
-                Response::error($label . ': a vehicle is a single unit — add a line for each', 422);
             }
 
             $uom = trim((string)($item['uom'] ?? ''));
@@ -1297,15 +1279,13 @@ class AdminMptvPurchaseRequestController
             // storekeeper typed came back as several, each with its own asset
             // code. The line stays one row; its N physical units are created and
             // serialised one at a time at RECEIVING, off this line's placeholder
-            // (see AdminMptvGoodsReceiptController). A vehicle line is always one
-            // unit — guarded above — so this quantity is 1 for it.
+            // (see AdminMptvGoodsReceiptController).
             $items[] = [
                 'item_kind'    => $kind,
                 // What "Add New Item -> Stocks" filled in, when the goods are
                 // not in the catalogue yet. Ignored when they already are.
                 'product'      => is_array($item['product'] ?? null) ? $item['product'] : [],
                 'machine_id'   => $machineId,
-                'vehicle_id'   => $vehicleId,
                 'unit'         => $unit,
                 'product_id'   => $productId,
                 'product_name' => $productName,
@@ -1347,13 +1327,6 @@ class AdminMptvPurchaseRequestController
                 }
                 continue;
             }
-            if ($kind === 'vehicle') {
-                if ((int)$item['vehicle_id'] <= 0) {
-                    $items[$i]['vehicle_id'] = $this->createVehicle($item['unit'], $tenantId, $prId);
-                }
-                continue;
-            }
-
             if ((int)$item['product_id'] > 0) continue;
             $items[$i]['product_id'] = $this->findOrCreateProduct($item, $tenantId);
         }
@@ -1406,8 +1379,8 @@ class AdminMptvPurchaseRequestController
             }
         }
 
-        // Keep the purchase path consistent with the Products, Machines and
-        // Vehicles endpoints. This field used to accept arbitrary text here,
+        // Keep the purchase path consistent with the Products and Machines
+        // endpoints. This field used to accept arbitrary text here,
         // then fail inside the transaction when MariaDB tried to put more than
         // ten characters into machines.hsn_code — surfaced to the user only as
         // "Failed to create the purchase request". HSN/SAC is 4–8 digits; a
@@ -1439,61 +1412,6 @@ class AdminMptvPurchaseRequestController
             'item_type'     => trim((string)($raw['item_type'] ?? '')),
             'inventory_class' => in_array($class, Mptv::INVENTORY_CLASSES, true) ? $class : 'stock',
             'maintenance_frequency' => in_array($freq, Mptv::MAINTENANCE_FREQUENCIES, true) ? $freq : 'monthly',
-        ];
-    }
-
-    private function validatedVehicle(mixed $raw, string $label, int $tenantId): array
-    {
-        if (!is_array($raw)) Response::error($label . ': vehicle details are missing', 422);
-
-        // The registration is NOT asked here any more — a vehicle being ordered
-        // has no plate yet. It is captured at receiving (migration 172), so a
-        // Make or a Model is enough to label the line now. If a plate is supplied
-        // anyway it is honoured, and only then checked for a clash.
-        $registration = strtoupper(trim((string)($raw['registration'] ?? '')));
-        $make  = trim((string)($raw['make'] ?? ''));
-        $model = trim((string)($raw['model'] ?? ''));
-        // Optional when adding: a vehicle line can be labelled by its make, its
-        // model or neither and still take a VEH- code; the registration is
-        // captured at receiving. (Was: a Make or a Model had to be given here.)
-
-        if ($registration !== '') {
-            $clash = Database::fetch(
-                'SELECT vehicle_code FROM vehicles WHERE registration = ? AND tenant_id = ? LIMIT 1',
-                [$registration, $tenantId]
-            );
-            if ($clash) {
-                Response::error($label . ': ' . $registration . ' is already in the fleet as ' . $clash['vehicle_code'], 409);
-            }
-        }
-
-        $type = (string)($raw['vehicle_type'] ?? 'bike');
-        $priceRaw = $raw['unit_price'] ?? 0;
-        if ($priceRaw === '' || $priceRaw === null) $priceRaw = 0;
-        if (!is_numeric($priceRaw)) Response::error($label . ': vehicle price must be a number', 422);
-        $price = (float)$priceRaw;
-        if (!is_finite($price) || $price < 0 || $price > 9_999_999_999.99) {
-            Response::error($label . ': vehicle price is outside the supported range', 422);
-        }
-
-        $gstRaw = $raw['gst_rate'] ?? null;
-        $gst = null;
-        if ($gstRaw !== null && $gstRaw !== '') {
-            if (!is_numeric($gstRaw)) Response::error($label . ': vehicle GST must be a number', 422);
-            $gst = (float)$gstRaw;
-            if (!is_finite($gst) || $gst < 0 || $gst > 100) {
-                Response::error($label . ': vehicle GST must be between 0 and 100', 422);
-            }
-        }
-
-        return [
-            // NULL until received — the unique index tolerates NULLs, not ''s.
-            'registration' => $registration !== '' ? $registration : null,
-            'make'         => $make,
-            'model'        => $model,
-            'vehicle_type' => in_array($type, Mptv::VEHICLE_TYPES, true) ? $type : 'bike',
-            'unit_price'   => round($price, 2),
-            'gst_rate'     => $gst !== null ? round($gst, 2) : null,
         ];
     }
 
@@ -1538,7 +1456,7 @@ class AdminMptvPurchaseRequestController
         // bought here are not immediately distinguishable from any other.
         // The ITEM this unit is one of. Siblings share it, so the Items page can
         // name every row with one ITM number whatever kind it is, while the
-        // per-unit AST/STK/VEH code goes on identifying the thing itself.
+        // per-unit AST/STK code goes on identifying the thing itself.
         // Blank on a server that has not run migration 183 — see nextItemCode.
         if (($unit['inventory_class'] ?? 'asset') !== 'stock') {
             $itemCode = Mptv::assetItemCode($tenantId, (string)($fields['name'] ?? ''));
@@ -1556,31 +1474,6 @@ class AdminMptvPurchaseRequestController
         return (int)$id;
     }
 
-    private function createVehicle(array $unit, int $tenantId, int $prId): int
-    {
-        $fields = [
-            'tenant_id'           => $tenantId,
-            'registration'        => $unit['registration'],
-            'make'                => $unit['make'],
-            'model'               => $unit['model'],
-            'vehicle_type'        => $unit['vehicle_type'],
-            // The vehicle workflow no longer assigns a hub. Keep the required
-            // legacy column at its neutral value without exposing it as a field.
-            'hub_id'              => 0,
-            // Same reasoning as a machine: takeOut() refuses anything that is
-            // not `active`, so a van on order cannot be driven off.
-            'status'              => 'on_order',
-            'purchase_request_id' => $prId,
-        ];
-        if (self::hasColumn('vehicles', 'unit_price')) {
-            $fields['unit_price'] = $unit['unit_price'];
-            $fields['gst_rate']   = $unit['gst_rate'];
-        }
-
-        [$id] = Mptv::insertWithCode('vehicles', 'vehicle_code', 'VEH', $tenantId, $fields);
-        return (int)$id;
-    }
-
     /**
      * Units that this purchase created and no longer asks for.
      *
@@ -1593,10 +1486,8 @@ class AdminMptvPurchaseRequestController
     private function pruneOrphanUnits(int $prId, int $tenantId, array $items): void
     {
         $keptMachines = [0];
-        $keptVehicles = [0];
         foreach ($items as $item) {
             if ((int)($item['machine_id'] ?? 0) > 0) $keptMachines[] = (int)$item['machine_id'];
-            if ((int)($item['vehicle_id'] ?? 0) > 0) $keptVehicles[] = (int)$item['vehicle_id'];
         }
 
         Database::execute(
@@ -1604,12 +1495,6 @@ class AdminMptvPurchaseRequestController
               WHERE tenant_id = ? AND purchase_request_id = ? AND status = ?
                 AND id NOT IN (' . implode(',', array_fill(0, count($keptMachines), '?')) . ')',
             array_merge([$tenantId, $prId, 'on_order'], $keptMachines)
-        );
-        Database::execute(
-            'DELETE FROM vehicles
-              WHERE tenant_id = ? AND purchase_request_id = ? AND status = ?
-                AND id NOT IN (' . implode(',', array_fill(0, count($keptVehicles), '?')) . ')',
-            array_merge([$tenantId, $prId, 'on_order'], $keptVehicles)
         );
     }
 
@@ -1933,7 +1818,7 @@ class AdminMptvPurchaseRequestController
             $row = [
                 'tenant_id'           => $tenantId,
                 'purchase_request_id' => $prId,
-                // A machine or vehicle line has no sales item behind it, and
+                // A machine line has no sales item behind it, and
                 // migration 141 made the column nullable for exactly that.
                 'product_id'          => ((int)$item['product_id']) > 0 ? $item['product_id'] : null,
                 'quantity'            => $item['quantity'],
@@ -1942,7 +1827,6 @@ class AdminMptvPurchaseRequestController
             if (self::hasColumn('purchase_request_items', 'item_kind')) {
                 $row['item_kind']  = $item['item_kind'] ?? 'stock';
                 $row['machine_id'] = ((int)($item['machine_id'] ?? 0)) > 0 ? (int)$item['machine_id'] : null;
-                $row['vehicle_id'] = ((int)($item['vehicle_id'] ?? 0)) > 0 ? (int)$item['vehicle_id'] : null;
             }
             // `estimated_unit_price` is not written any more - see migration 140.
             // The bill's own amount is kept instead of a per-unit figure derived
@@ -1978,10 +1862,10 @@ class AdminMptvPurchaseRequestController
      * The label a purchase line shows — its TYPE, not a unit.
      *
      * A purchase is written against an item, and its serialised units do not
-     * exist until receiving, so an asset line reads "UPS" and a vehicle line
-     * "Bajaj Maxima" — the names the Items page groups by — never AST-0009 or a
-     * plate. Stock is already a single catalogue name. Falls back through make +
-     * model to the code only when nothing better was ever recorded.
+     * exist until receiving, so an asset line reads "UPS" — the name the Items
+     * page groups by — never AST-0009. Stock is already a single catalogue name.
+     * Falls back through make + model to the code only when nothing better was
+     * ever recorded.
      */
     private static function lineTypeLabel(array $r, string $kind): ?string
     {
@@ -1991,13 +1875,6 @@ class AdminMptvPurchaseRequestController
             $mm = trim(((string)($r['machine_make'] ?? '')) . ' ' . ((string)($r['machine_model'] ?? '')));
             if ($mm !== '') return $mm;
             return $r['machine_code'] ?? 'Asset';
-        }
-        if ($kind === 'vehicle') {
-            $mm = trim(((string)($r['vehicle_make'] ?? '')) . ' ' . ((string)($r['vehicle_model'] ?? '')));
-            if ($mm !== '') return $mm;
-            $reg = trim((string)($r['registration'] ?? ''));
-            if ($reg !== '') return $reg;
-            return $r['vehicle_code'] ?? 'Vehicle';
         }
         return $r['product_name'] ?? null;
     }
@@ -2015,13 +1892,12 @@ class AdminMptvPurchaseRequestController
 
             return [
                 'id'            => (int)$r['id'],
-                // Which pool the goods land in — stock, a machine, or a vehicle.
+                // Which pool the goods land in — stock or a machine.
                 'item_kind'     => $kind,
                 'product_id'    => $r['product_id'] !== null ? (int)$r['product_id'] : 0,
                 'machine_id'    => $r['machine_id'] !== null ? (int)$r['machine_id'] : null,
-                'vehicle_id'    => $r['vehicle_id'] !== null ? (int)$r['vehicle_id'] : null,
                 // What to call this line on screen. A purchase names an ITEM, not
-                // a unit, so an asset or vehicle line shows its TYPE — the name the
+                // a unit, so an asset line shows its TYPE — the name the
                 // Items page groups by — never the serial-unit code, which belongs
                 // to receiving. Stock is already its own catalogue name.
                 'product_name'  => self::lineTypeLabel($r, $kind),
@@ -2032,11 +1908,6 @@ class AdminMptvPurchaseRequestController
                 // one alongside the Serial No (migration 171).
                 'machine_make'  => $r['machine_make'] ?? null,
                 'machine_serial'=> $r['machine_serial'] ?? null,
-                'registration'  => $r['registration'] ?? null,
-                'vehicle_make'  => $r['vehicle_make'] ?? null,
-                'vehicle_model' => $r['vehicle_model'] ?? null,
-                'vehicle_type'  => $r['vehicle_type'] ?? null,
-                'vehicle_status'=> $r['vehicle_status'] ?? null,
                 // The unit the line was bought in, falling back to the item's own
                 // unit for the rows written before migration 140.
                 'uom'           => ($r['uom'] ?? '') !== '' ? $r['uom'] : ($r['unit'] ?? ''),

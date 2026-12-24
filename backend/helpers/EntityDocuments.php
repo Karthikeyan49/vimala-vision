@@ -5,17 +5,10 @@ declare(strict_types=1);
  * Documents filed against a record — the same four operations, whatever the
  * record is.
  *
- * The operator side of this (§1.8: Aadhaar, PAN, MIB licence) has worked for
- * versions, and it is ~150 lines of upload rules, PDF shrinking, streaming and
- * completeness accounting living inside AdminOperatorController. Vehicles now
- * need the same thing for insurance and the RC book, and employees for Aadhaar
- * and PAN — and a third and fourth copy of that code is three and four places
- * for the same bug.
+ * The behaviour lives here and each controller supplies only what differs: the
+ * entity type, the table its ids come from, and which slots it accepts.
  *
- * So the behaviour moves here and each controller supplies only what differs:
- * the entity type, the table its ids come from, and which slots it accepts.
- *
- * ## What is deliberately kept from the operator version
+ * ## Rules it keeps
  *
  * - PDFs are compressed BEFORE the size rule is applied, not after: a 300 dpi
  *   scan arrives at 3-6 MB and comes out around 300 KB, so compressing first is
@@ -124,7 +117,7 @@ class EntityDocuments
             }
 
             $stored = FileStore::put(
-                $isImageSlot ? 'operator_photo' : 'entity_document',
+                $isImageSlot ? 'entity_photo' : 'entity_document',
                 $_FILES['file'],
                 'mptv'
             );

@@ -12,11 +12,11 @@ declare(strict_types=1);
  * results looking complete while silently missing rows.
  *
  * Every branch is a separate small query with its own LIMIT. A UNION would let
- * one busy table starve the others out — and MP TV's tables are lopsided
+ * one busy table starve the others out — and the tables are lopsided
  * (~700 customers against a handful of hubs), so the small ones would vanish.
  *
- * What MP TV staff actually type, and what has to find it:
- *   a customer code (CUS-0007) · a phone number · an operator's name
+ * What staff actually type, and what has to find it:
+ *   a customer code (CUS-0007) · a phone number
  *   a ticket number (TKT-0042) · a machine serial off the box · an area
  */
 class AdminGlobalSearchController
@@ -43,11 +43,10 @@ class AdminGlobalSearchController
         $groups = array_values(array_filter([
             $this->group('Customers', 'customer', $this->customers($like, $limit, $tenantId)),
             $this->group('Tickets',   'ticket',   $this->tickets($like, $limit, $tenantId)),
-            $this->group('Operators', 'operator', $this->operators($like, $limit, $tenantId)),
             $this->group('Inventory', 'machine',  $this->machines($like, $limit, $tenantId)),
             $this->group('Recharge',  'recharge', $this->recharges($like, $limit, $tenantId)),
             $this->group('Staff',     'employee', $this->employees($like, $limit, $tenantId)),
-            $this->group('Hubs',      'hub',      $this->hubs($like, $limit, $tenantId)),
+            $this->group('Areas',     'hub',      $this->hubs($like, $limit, $tenantId)),
         ], static fn(array $g): bool => $g['items'] !== []));
 
         Response::success([
@@ -99,9 +98,6 @@ class AdminGlobalSearchController
                 // visible reason for having matched.
                 $r['phone'] ?: null,
                 $r['area'] ?: null,
-                // Whose customer this is decides who gets billed (§8.1), so it
-                // belongs on the result rather than one click further in.
-                'MP TV Direct',
             ])),
             'meta'     => $r['status'] === 'active' ? (string)$r['customer_type'] : 'Inactive',
             'url'      => '/customers/' . (int)$r['id'],
@@ -136,28 +132,6 @@ class AdminGlobalSearchController
                 ? 'Escalated L' . (int)$r['escalation_level']
                 : ucfirst((string)$r['priority']),
             'url'      => '/tickets/' . (int)$r['id'],
-        ], $rows);
-    }
-
-    // ── Operators (req.md §1) ────────────────────────────────────────────────
-
-    private function operators(string $like, int $limit, int $tenantId): array
-    {
-        $rows = Database::fetchAll(
-            "SELECT o.id, o.operator_code, o.name, o.phone, o.area, o.code, o.status
-               FROM operators o
-              WHERE o.tenant_id = ?
-                AND (o.name LIKE ? OR o.operator_code LIKE ? OR o.code LIKE ?
-                     OR o.phone LIKE ? OR o.area LIKE ?)
-              ORDER BY o.name ASC LIMIT $limit",
-            [$tenantId, $like, $like, $like, $like, $like]
-        );
-        return array_map(static fn(array $r): array => [
-            'id'       => (int)$r['id'],
-            'title'    => $r['operator_code'] . ' · ' . $r['name'],
-            'subtitle' => implode(' · ', array_filter([$r['phone'] ?: null, $r['area'] ?: null])),
-            'meta'     => $r['area'] ?: 'Operator',
-            'url'      => '/operators/' . (int)$r['id'],
         ], $rows);
     }
 

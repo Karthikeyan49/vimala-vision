@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  * Everything in here is used by more than one controller. Keeping it in one
  * place is what stops the hub-distance maths and the belongs_to rule from
- * drifting apart between Customer, Ticket and the Operator portal.
+ * drifting apart between controllers.
  *
  * See client-briefs/DOMAIN-MPTV.md §3.4 for the distance formula and §5 for the
  * business rules referenced by number below.
@@ -73,12 +73,10 @@ class Mptv
      * exists to answer.
      *
      * The staff roles are listed because they are the real answers now: the Help
-     * Desk raises most tickets. 'operator' is kept only so historical rows still
-     * read back — operators no longer raise tickets, the portal was withdrawn
-     * and migration 116 severed them from customers.
+     * Desk raises most tickets.
      */
     public const RAISED_BY          = [
-        'field_technician', 'operator', 'admin',
+        'field_technician', 'admin',
         'l1_helpdesk', 'l2_technical', 'l3_lead', 'account_manager',
     ];
     public const LINE_TYPES         = ['local_line', 'main_line', 'sub_line'];
@@ -86,10 +84,10 @@ class Mptv
     // 142). It is a real status rather than an absent receipt date because the
     // rules that must not let it move — issuing, taking out — already read this
     // column, and a NULL date would have had to be added to each of them.
-    // `returned` is a box that came back on a swap and is held as OLD STOCK —
-    // off the sellable shelf until someone scraps it or refurbishes it back to
+    // `returned` is a box that came back and is held as OLD STOCK — off the
+    // sellable shelf until someone scraps it or refurbishes it back to
     // in_stock. It is deliberately not in_stock so a used unit cannot go out on
-    // the next sale by default (migration 148 swap flow, req.md box adjustments).
+    // the next sale by default.
     public const MACHINE_STATUSES   = ['on_order', 'in_stock', 'issued', 'active', 'under_repair', 'returned', 'scrapped'];
     public const RECHARGE_METHODS   = ['cash', 'upi', 'bank', 'cheque', 'other'];
     public const RECHARGE_STATUSES  = ['pending', 'paid'];
@@ -113,12 +111,8 @@ class Mptv
 
     /**
      * Who a ticket can be about — migration 131.
-     *
-     * The Help Desk fields calls from operators as well as direct customers.
-     * Before this the only subject was a customer, so an operator's fault had
-     * to be logged against somebody else's connection.
      */
-    public const TICKET_SUBJECTS = ['customer', 'operator'];
+    public const TICKET_SUBJECTS = ['customer'];
 
     // ── v2 additions ─────────────────────────────────────────────────────────
     /** v2 §6.3 — how often a machine category is checked. */
@@ -128,61 +122,28 @@ class Mptv
     public const INVENTORY_CLASSES = ['asset', 'stock', 'spare'];
 
     /**
-     * Selling an ONT or a box to an operator.
+     * Selling an ONT or a box to a customer.
      *
      * A 'cash' sale is settled at the counter and owes nothing afterwards. A
-     * 'credit' sale posts a debit to the operator ledger and stays in their
+     * 'credit' sale posts a debit to the dues ledger and stays in their
      * outstanding balance until somebody settles it.
      */
     public const SALE_PAYMENT_MODES = ['cash', 'credit'];
     public const SALE_STATUSES      = ['confirmed', 'void'];
 
     /**
-     * A box coming back is either swapped for another box or paid out in cash.
-     */
-    public const REPLACEMENT_MODES = ['swap', 'cash'];
-
-    /**
-     * Operator ledger entry kinds — migration 148.
+     * Dues ledger entry kinds — migration 148.
      *
      * The sign of `amount` is the direction and must be obeyed everywhere:
-     * positive means the operator owes MP TV more, negative means less. So a
-     * credit sale is positive, and cash paid to them in lieu of a box is
-     * negative. SUM(amount) is the outstanding balance; taking ABS() of it
-     * turns money we owe into money we are owed.
+     * positive means the customer owes more, negative means less. So a credit
+     * sale is positive and a payment is negative. SUM(amount) is the
+     * outstanding balance; taking ABS() of it turns money we owe into money we
+     * are owed.
      */
-    public const LEDGER_KINDS = ['sale', 'cash_in_lieu', 'settlement', 'adjustment'];
+    public const LEDGER_KINDS = ['sale', 'settlement', 'adjustment'];
 
     /** v2 §2.7 — which line the fault is on. Same vocabulary as LINE_TYPES. */
     public const LINE_CATEGORIES = ['main_line', 'sub_line', 'local_line', 'internet'];
-
-    /**
-     * The operator whose tickets ARE the line — MP TV's own line-work operator.
-     *
-     * Matched on its TCCL ID (operators.code) first, with the row id as a
-     * fallback; the client named both ("operator number 129", TCCL VELMPM138)
-     * and the TCCL code is the stable business key while the id is only where
-     * the sheet's row happens to have landed. An earlier version matched the
-     * NAME against 'MPTV', which matched nothing: the operator is called
-     * MEN POWER, and "the MPTV operator 129" meant operator 129 inside MP TV,
-     * not an operator named MP TV.
-     *
-     * Move both together if the client ever puts the line on another operator.
-     */
-    public const BACKBONE_OPERATOR_CODE = 'VELMPM138';
-    public const BACKBONE_OPERATOR_ID   = 129;
-
-    public static function isBackboneOperator(array $operator): bool
-    {
-        $code = trim((string)($operator['code'] ?? ''));
-        if ($code !== '' && strcasecmp($code, self::BACKBONE_OPERATOR_CODE) === 0) return true;
-        return (int)($operator['id'] ?? 0) === self::BACKBONE_OPERATOR_ID;
-    }
-
-    public const VEHICLE_TYPES    = ['bike', 'car', 'van', 'truck'];
-    public const VEHICLE_STATUSES = ['on_order', 'active', 'in_service', 'retired'];
-    public const PATROL_STATUSES  = ['planned', 'in_progress', 'completed', 'cancelled'];
-    public const PATROL_CONDITIONS = ['ok', 'attention', 'critical'];
 
     /** The MySQL INTERVAL each §6.3 frequency means, in months. */
     public const MAINTENANCE_MONTHS = [
@@ -357,8 +318,8 @@ class Mptv
              */
             if ($unmapped > 0) {
                 return [null, $unmapped === 1
-                    ? 'their hub has no location set'
-                    : 'none of their hubs has a location set', null];
+                    ? 'their area has no location set'
+                    : 'none of their areas has a location set', null];
             }
             // No hubs at all — fall through to the §3.3 boundaries below, which
             // is the right answer for a technician nobody has posted anywhere.
@@ -548,7 +509,6 @@ class Mptv
     {
         $allowedTables = [
             'hubs'              => 'hub_code',
-            'operators'         => 'operator_code',
             'customers'         => 'customer_code',
             'tickets'           => 'ticket_number',
             // PR-0001 for the request, PO-0001 once it is confirmed as an order
@@ -558,10 +518,9 @@ class Mptv
             // Receiving a purchase inwards units in batches (§6.8); nobody is
             // going to hand-type MP-STB-0015 through MP-STB-0040.
             'machines'          => 'machine_id',
-            // v2 §3.5 — VEH-0001. This whitelist is the reason the table name can
+            // PM-0001 is below. This whitelist is the reason the table name can
             // be interpolated safely, so a new sequence must be added here or
             // insertWithCode() rejects it.
-            'vehicles'          => 'vehicle_code',
             // PM-0001 — the "precious materials" bill register.
             'asset_purchases'   => 'purchase_code',
             // GRN-0001 — one document per delivery against a purchase.
@@ -571,17 +530,12 @@ class Mptv
             // shapes (STB-001 and the like); the LIKE 'ITM-%' filter in
             // nextCode() means the two sequences cannot collide.
             'products'          => 'sku',
-            // SAL-0001 — one document per sale of an ONT or a box to an operator.
+            // SAL-0001 — one document per sale of an ONT or a box to a customer.
             'mptv_sales'        => 'sale_code',
             // VEN-0001 — a vendor is created from its master page or inline on
             // a purchase request. Keeping this whitelist entry is what makes
             // the generated identifier safe to allocate through insertWithCode.
             'mptv_vendors'      => 'vendor_code',
-            // TRK-0001 — a named fibre run between two hubs (migration 166).
-            // Registering it here is what lets insertWithCode() allocate the
-            // code; the whitelist is also why the table name is safe to
-            // interpolate into the SQL below.
-            'mptv_trunk_links'  => 'link_code',
             // SRV-0001 — one Returns & Service case per returned unit (migration 204).
             'mptv_service_cases' => 'case_code',
         ];
@@ -625,17 +579,15 @@ class Mptv
      * stock `STK-`, a spare `SPR-`. Used by every path that creates a machine
      * (the Items page, a purchase line, goods-receipt) in place of the
      * category-based prefix, which gave an asset and a stock box the same
-     * `MP-GEN` code and made the ID depend on the route it came in by. Vehicles
-     * keep their own `VEH-` sequence.
+     * `MP-GEN` code and made the ID depend on the route it came in by.
      */
     /**
      * The next free ITM number, counted across every table that holds one.
      *
-     * The Items page is ONE register of the three kinds MP TV buys, so ITM-0007
-     * has to mean one item and not three. A per-table MAX (what nextCode does)
-     * would hand the same number to a product, an asset and a vehicle, so this
-     * reads the highest across products.sku, machines.item_code and
-     * vehicles.item_code together.
+     * The Items page is ONE register of products and units, so ITM-0007 has to
+     * mean one item and not two. A per-table MAX (what nextCode does) would hand
+     * the same number to a product and an asset, so this reads the highest
+     * across products.sku and machines.item_code together.
      *
      * Racy in the same way nextCode is, and for the same reason: two people
      * adding an item in the same instant read the same MAX. There is no UNIQUE
@@ -658,11 +610,8 @@ class Mptv
                     UNION ALL
                     SELECT CAST(SUBSTRING(`item_code`, 5) AS UNSIGNED)
                       FROM `machines` WHERE `tenant_id` = ? AND `item_code` LIKE 'ITM-%'
-                    UNION ALL
-                    SELECT CAST(SUBSTRING(`item_code`, 5) AS UNSIGNED)
-                      FROM `vehicles` WHERE `tenant_id` = ? AND `item_code` LIKE 'ITM-%'
                  ) all_itm",
-                [$tenantId, $tenantId, $tenantId]
+                [$tenantId, $tenantId]
             );
             return 'ITM-' . str_pad((string)((int)($row['mx'] ?? 0) + 1), $pad, '0', STR_PAD_LEFT);
         } catch (\Throwable $e) {
@@ -672,7 +621,7 @@ class Mptv
     }
 
     /**
-     * Insert a stock product using the same ITM sequence as assets and vehicles.
+     * Insert a stock product using the same ITM sequence as assets.
      *
      * `insertWithCode('products', ...)` only inspects products.sku. Once an
      * asset owns ITM-0008, using that older helper for the next stock item could
@@ -734,27 +683,6 @@ class Mptv
             if (!empty($hit['item_code'])) return (string)$hit['item_code'];
         } catch (\Throwable $e) {
             error_log('[Mptv] assetItemCode lookup failed: ' . $e->getMessage());
-            return '';
-        }
-        return self::nextItemCode($tenantId);
-    }
-
-    /** The vehicle twin of assetItemCode, grouped by make and model. */
-    public static function vehicleItemCode(int $tenantId, string $make, string $model): string
-    {
-        $name = trim(trim($make) . ' ' . trim($model));
-        if ($name === '') return self::nextItemCode($tenantId);
-        try {
-            $hit = Database::fetch(
-                "SELECT `item_code` FROM `vehicles`
-                  WHERE `tenant_id` = ? AND `item_code` <> ''
-                    AND TRIM(CONCAT_WS(' ', NULLIF(TRIM(`make`), ''), NULLIF(TRIM(`model`), ''))) = ?
-                  LIMIT 1",
-                [$tenantId, $name]
-            );
-            if (!empty($hit['item_code'])) return (string)$hit['item_code'];
-        } catch (\Throwable $e) {
-            error_log('[Mptv] vehicleItemCode lookup failed: ' . $e->getMessage());
             return '';
         }
         return self::nextItemCode($tenantId);
@@ -857,13 +785,8 @@ class Mptv
 
     // ── Business rules ───────────────────────────────────────────────────────
 
-    // resolveBelongsTo() lived here and enforced §1.6 — a customer belongs to
-    // exactly one Operator or to MP TV directly. Migration 116 severed the two,
-    // so every customer is served by MP TV and there is no longer a pair of
-    // states to keep apart.
-
     /** Loads a hub and 422s if it is missing — req.md §1.8, hub is mandatory. */
-    public static function requireHub(int $hubId, int $tenantId, string $label = 'Hub'): array
+    public static function requireHub(int $hubId, int $tenantId, string $label = 'Area'): array
     {
         if ($hubId <= 0) Response::error($label . ' is required', 422);
         $hub = Database::fetch(
@@ -1413,26 +1336,23 @@ class Mptv
     }
 
     /**
-     * Who has this unit now, or null when nobody outside MP TV does.
+     * Who has this unit now, or null when nobody outside the company does.
      *
      * The newest sale line that still claims it answers first — that is who
-     * bought it. Otherwise the newest replacement that handed it out: a box
-     * swapped to an operator on a Box Adjustment, or a unit given in place of
-     * one in service. Either way the answer names the party the way a service
-     * case stores it.
+     * bought it. Otherwise the newest replacement that handed it out: a unit
+     * given in place of one in service. Either way the answer names the party
+     * the way a service case stores it.
      *
-     * @return array{party_type:string,customer_id:?int,operator_id:?int,party_name:?string,sale_id:?int,sale_code:?string,via:string}|null
+     * @return array{party_type:string,customer_id:?int,party_name:?string,sale_id:?int,sale_code:?string,via:string}|null
      */
     public static function unitHolder(int $unitId, int $tenantId): ?array
     {
         try {
             $sale = Database::fetch(
-                "SELECT s.id, s.sale_code, s.customer_id, s.operator_id,
-                        c.name AS customer_name, o.name AS operator_name
+                "SELECT s.id, s.sale_code, s.customer_id, c.name AS customer_name
                    FROM mptv_sale_items li
                    JOIN mptv_sales s ON s.id = li.sale_id AND s.tenant_id = li.tenant_id
               LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
-              LEFT JOIN operators o ON o.id = s.operator_id AND o.tenant_id = s.tenant_id
                   WHERE li.unit_id = ? AND li.tenant_id = ? AND s.status <> 'void'" . self::activeSaleLine('li') . "
                   ORDER BY s.id DESC LIMIT 1",
                 [$unitId, $tenantId]
@@ -1441,63 +1361,35 @@ class Mptv
             $sale = null;
         }
         if ($sale) {
-            $isCustomer = !empty($sale['customer_id']);
             return [
-                'party_type'  => $isCustomer ? 'customer' : 'operator',
-                'customer_id' => $isCustomer ? (int)$sale['customer_id'] : null,
-                'operator_id' => $isCustomer ? null : ((int)$sale['operator_id'] ?: null),
-                'party_name'  => $isCustomer ? ($sale['customer_name'] ?? null) : ($sale['operator_name'] ?? null),
+                'party_type'  => 'customer',
+                'customer_id' => (int)$sale['customer_id'],
+                'party_name'  => $sale['customer_name'] ?? null,
                 'sale_id'     => (int)$sale['id'],
                 'sale_code'   => (string)$sale['sale_code'],
                 'via'         => 'sale',
             ];
         }
 
-        $candidates = [];
-        try {
-            $swap = Database::fetch(
-                "SELECT r.created_at, r.operator_id, o.name AS operator_name
-                   FROM mptv_box_replacements r
-              LEFT JOIN operators o ON o.id = r.operator_id AND o.tenant_id = r.tenant_id
-                  WHERE r.new_unit_id = ? AND r.tenant_id = ? AND r.mode = 'swap'
-                  ORDER BY r.id DESC LIMIT 1",
-                [$unitId, $tenantId]
-            );
-            if ($swap) {
-                $candidates[] = [(string)$swap['created_at'], [
-                    'party_type' => 'operator', 'customer_id' => null,
-                    'operator_id' => (int)$swap['operator_id'], 'party_name' => $swap['operator_name'] ?? null,
-                    'sale_id' => null, 'sale_code' => null, 'via' => 'box_adjustment',
-                ]];
-            }
-        } catch (\Throwable $e) {
-            // No register on this server — nothing to add.
-        }
         if (self::hasServiceCases()) {
             $given = Database::fetch(
-                "SELECT sc.created_at, sc.updated_at, sc.party_type, sc.customer_id, sc.operator_id, sc.sale_id,
-                        c.name AS customer_name, o.name AS operator_name
+                "SELECT sc.party_type, sc.customer_id, c.name AS customer_name
                    FROM mptv_service_cases sc
               LEFT JOIN customers c ON c.id = sc.customer_id AND c.tenant_id = sc.tenant_id
-              LEFT JOIN operators o ON o.id = sc.operator_id AND o.tenant_id = sc.tenant_id
                   WHERE sc.replacement_unit_id = ? AND sc.tenant_id = ?
                   ORDER BY sc.id DESC LIMIT 1",
                 [$unitId, $tenantId]
             );
-            if ($given && in_array((string)$given['party_type'], ['customer', 'operator'], true)) {
-                $isCustomer = $given['party_type'] === 'customer';
-                $candidates[] = [(string)$given['updated_at'], [
-                    'party_type'  => (string)$given['party_type'],
-                    'customer_id' => $isCustomer ? (int)$given['customer_id'] : null,
-                    'operator_id' => $isCustomer ? null : (int)$given['operator_id'],
-                    'party_name'  => $isCustomer ? ($given['customer_name'] ?? null) : ($given['operator_name'] ?? null),
+            if ($given && (string)$given['party_type'] === 'customer') {
+                return [
+                    'party_type'  => 'customer',
+                    'customer_id' => (int)$given['customer_id'],
+                    'party_name'  => $given['customer_name'] ?? null,
                     'sale_id' => null, 'sale_code' => null, 'via' => 'service_replacement',
-                ]];
+                ];
             }
         }
-        if (!$candidates) return null;
-        usort($candidates, static fn (array $a, array $b): int => strcmp($b[0], $a[0]));
-        return $candidates[0][1];
+        return null;
     }
 
 }

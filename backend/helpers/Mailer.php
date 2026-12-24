@@ -88,9 +88,9 @@ class Mailer
         $year = date('Y');
         return "<!DOCTYPE html><html><body style=\"font-family:Arial,sans-serif;background:#f6f7f9;margin:0;padding:24px\">"
             . "<div style=\"max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #eee\">"
-            . "<div style=\"background:#0f766e;color:#fff;padding:20px 24px;font-size:18px;font-weight:bold\">Kynetropo</div>"
+            . "<div style=\"background:#0f766e;color:#fff;padding:20px 24px;font-size:18px;font-weight:bold\">Vimala Vision</div>"
             . "<div style=\"padding:24px;color:#333;line-height:1.6\"><h2 style=\"margin-top:0\">$title</h2>$bodyHtml</div>"
-            . "<div style=\"padding:16px 24px;color:#999;font-size:12px;border-top:1px solid #eee\">© $year Kynetropo</div>"
+            . "<div style=\"padding:16px 24px;color:#999;font-size:12px;border-top:1px solid #eee\">© $year Vimala Vision</div>"
             . "</div></body></html>";
     }
 }

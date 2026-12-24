@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Selling an ONT or a set-top box to an operator — migration 147.
+ * Selling an ONT or a set-top box to a customer — migration 147.
  *
  * GET    /admin/mptv-sales          — list
  * GET    /admin/mptv-sales/{id}     — one sale with its lines
@@ -27,7 +27,8 @@ class AdminMptvSaleController
 {
     private const SORTABLE = [
         'code'     => 's.sale_code',
-        'operator' => 'o.name',
+        // The sort key keeps its old name; the screen sends it.
+        'operator' => 'c.name',
         'sold_on'  => 's.sold_on',
         'mode'     => 's.payment_mode',
         'status'   => 's.status',
@@ -189,31 +190,6 @@ class AdminMptvSaleController
         }
     }
 
-    /** Whether migration 174 (a sale can name a customer) has run. */
-    private static function hasCustomerParty(): bool
-    {
-        static $present = null;
-        if ($present !== null) return $present;
-        try {
-            $row = Database::fetch(
-                'SELECT COUNT(*) AS c FROM information_schema.COLUMNS
-                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
-                ['mptv_sales', 'customer_id']
-            );
-            return $present = ((int)($row['c'] ?? 0)) > 0;
-        } catch (\Throwable $e) {
-            error_log('[MptvSale] customer-party probe failed: ' . $e->getMessage());
-            return $present = false;
-        }
-    }
-
-    /**
-     * The party columns for a sale's ledger rows — exactly one of operator_id or
-     * customer_id, matching whoever the sale is to. Every ledger insert on a sale
-     * merges this, so a customer's dues land in the same ledger keyed by the
-     * customer and an operator's by the operator. `customer_id` is only emitted
-     * when the column exists, so this is safe on a schema that predates 174.
-     */
     /**
      * What this order still has posted as owed, for void() and the step back
      * to draft to reverse.
@@ -243,12 +219,10 @@ class AdminMptvSaleController
         return round($net + $standing, 2);
     }
 
+    /** The party column for a sale's ledger rows — every ledger insert on a sale merges this. */
     private static function partyKeys(array $sale): array
     {
-        $customerId = self::hasCustomerParty() ? ((int)($sale['customer_id'] ?? 0) ?: null) : null;
-        return [
-            'operator_id' => (int)($sale['operator_id'] ?? 0) ?: null,
-        ] + ($customerId !== null ? ['customer_id' => $customerId] : []);
+        return ['customer_id' => (int)($sale['customer_id'] ?? 0) ?: null];
     }
 
     public function index(Request $request): void
@@ -263,27 +237,13 @@ class AdminMptvSaleController
         }
 
         $tenantId = Database::tenantId();
-        // A sale can be to a customer as well as an operator (migration 174), so
-        // join both; the join and the columns are guarded so an older schema —
-        // one without customer_id — still lists.
-        $hasCust  = self::hasCustomerParty();
-        $custJoin = $hasCust
-            ? ' LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id' : '';
-        // The operator's hub, for the area/hub/district the Sales report
-        // offers and this list could not: without it "what did we sell into
-        // Ranipet" was a question only Reports could answer, off the same rows.
-        $sql      = ' FROM mptv_sales s
-                      LEFT JOIN operators o ON o.id = s.operator_id AND o.tenant_id = s.tenant_id
-                      LEFT JOIN hubs      h ON h.id = o.hub_id      AND h.tenant_id = s.tenant_id'
-                    . $custJoin . '
+        $custJoin = ' LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id';
+        $sql      = ' FROM mptv_sales s' . $custJoin . '
                      WHERE s.tenant_id = ?';
         $params   = [$tenantId];
 
-        if ($op = $request->query('operator_id')) { $sql .= ' AND s.operator_id = ?';  $params[] = (int)$op; }
-        // The sell side has two kinds of buyer, and the dues page reads orders
-        // for whichever one it is showing. Without this a direct customer's
-        // dues page could only list the ledger, never the orders behind it.
-        if ($hasCust && ($cu = $request->query('customer_id'))) {
+        // The dues page reads the orders of the one customer it is showing.
+        if ($cu = $request->query('customer_id')) {
             $sql .= ' AND s.customer_id = ?'; $params[] = (int)$cu;
         }
         if ($m  = $request->query('payment_mode')) { $sql .= ' AND s.payment_mode = ?'; $params[] = (string)$m; }
@@ -316,24 +276,16 @@ class AdminMptvSaleController
         if ($q = $request->query('search')) {
             $like = '%' . $q . '%';
             $billSearch = self::hasCommercialFields() ? ' OR s.bill_number LIKE ?' : '';
-            if ($hasCust) {
-                $sql .= ' AND (s.sale_code LIKE ?' . $billSearch . ' OR o.name LIKE ? OR o.operator_code LIKE ? OR c.name LIKE ? OR c.customer_code LIKE ?)';
-                array_push($params, $like);
-                if (self::hasCommercialFields()) $params[] = $like;
-                array_push($params, $like, $like, $like, $like);
-            } else {
-                $sql .= ' AND (s.sale_code LIKE ?' . $billSearch . ' OR o.name LIKE ? OR o.operator_code LIKE ?)';
-                array_push($params, $like);
-                if (self::hasCommercialFields()) $params[] = $like;
-                array_push($params, $like, $like);
-            }
+            $sql .= ' AND (s.sale_code LIKE ?' . $billSearch . ' OR c.name LIKE ? OR c.customer_code LIKE ?)';
+            array_push($params, $like);
+            if (self::hasCommercialFields()) $params[] = $like;
+            array_push($params, $like, $like);
         }
 
-        $custSelect = $hasCust ? ', c.name AS customer_name, c.customer_code, c.code AS customer_manual_code' : '';
+        $custSelect = ', c.name AS customer_name, c.customer_code, c.code AS customer_manual_code';
         [$rows, $pagination] = ListQuery::run(
             $request,
-            's.*, o.name AS operator_name, o.operator_code, o.area AS operator_area,
-              h.name AS hub_name, h.district AS hub_district' . $custSelect . ', '
+            's.*' . $custSelect . ', '
                 . self::grossSql() . ' AS gross_amount, ' . self::totalSql() . ' AS total_amount, '
                 . self::taxSql() . ' AS gst_amount'
                 . self::paidSelect(),
@@ -359,26 +311,16 @@ class AdminMptvSaleController
     /** One sale with its lines, formatted. 404s if it is not this tenant's. */
     private function fetchOne(int $id, int $tenantId): array
     {
-        $hasCust  = self::hasCustomerParty();
-        // The customer as a party (migration 174) — name, code, and the contact
-        // fields the invoice needs. Customers carry no GSTIN (they are B2C), so a
-        // customer tax invoice simply prints without one.
-        $custJoin = $hasCust
-            ? ' LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id' : '';
-        $custSelect = $hasCust
-            ? ', c.name AS customer_name, c.customer_code, c.code AS customer_manual_code, c.phone AS customer_phone, c.address AS customer_address'
-            : '';
+        // The customer — name, code, and the contact fields the invoice needs.
+        // Customers carry no GSTIN (they are B2C).
         $sale = Database::fetch(
-            'SELECT s.*, o.name AS operator_name, o.operator_code, o.code AS operator_tccl,
-                    o.phone AS operator_phone, o.address AS operator_address'
-                . (self::hasTaxFields() ? ', o.gstin AS operator_gstin' : '')
-                . $custSelect . ', '
+            'SELECT s.*, c.name AS customer_name, c.customer_code, c.code AS customer_manual_code,
+                    c.phone AS customer_phone, c.address AS customer_address, '
                 . self::grossSql() . ' AS gross_amount, ' . self::totalSql() . ' AS total_amount, '
                 . self::taxSql() . ' AS gst_amount'
                 . self::paidSelect() . '
                FROM mptv_sales s
-               LEFT JOIN operators o ON o.id = s.operator_id AND o.tenant_id = s.tenant_id'
-                . $custJoin . '
+               LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
               WHERE s.id = ? AND s.tenant_id = ? LIMIT 1',
             [$id, $tenantId]
         );
@@ -452,28 +394,10 @@ class AdminMptvSaleController
         $body     = $request->body();
         $tenantId = Database::tenantId();
 
-        // A sale is to EXACTLY ONE party — an operator or a customer (migration
-        // 174). The client sends party_type with the matching id; an older client
-        // that sends only operator_id still means "operator".
-        $partyType  = strtolower(trim((string)($body['party_type'] ?? 'operator')));
-        $operatorId = (int)($body['operator_id'] ?? 0);
-        $customerId = self::hasCustomerParty() ? (int)($body['customer_id'] ?? 0) : 0;
-        // Reconcile the type with the ids, so a stray id left over from a previous
-        // pick can never ride along as a second party.
-        if ($partyType === 'customer') { $operatorId = 0; }
-        else { $partyType = 'operator'; $customerId = 0; }
-
-        if ($partyType === 'customer') {
-            if (!self::hasCustomerParty()) Response::error('Selling to a customer is not set up yet — run migration 174', 503);
-            if ($customerId <= 0) Response::error('Customer is required', 422);
-            if (!Database::fetch('SELECT id FROM customers WHERE id = ? AND tenant_id = ? LIMIT 1', [$customerId, $tenantId])) {
-                Response::error('Customer not found', 404);
-            }
-        } else {
-            if ($operatorId <= 0) Response::error('Operator is required', 422);
-            if (!Database::fetch('SELECT id FROM operators WHERE id = ? AND tenant_id = ? LIMIT 1', [$operatorId, $tenantId])) {
-                Response::error('Operator not found', 404);
-            }
+        $customerId = (int)($body['customer_id'] ?? 0);
+        if ($customerId <= 0) Response::error('Customer is required', 422);
+        if (!Database::fetch('SELECT id FROM customers WHERE id = ? AND tenant_id = ? LIMIT 1', [$customerId, $tenantId])) {
+            Response::error('Customer not found', 404);
         }
 
         $soldOn = trim((string)($body['sold_on'] ?? ''));
@@ -495,7 +419,7 @@ class AdminMptvSaleController
 
         /*
          * A NEW sales order is a DRAFT. Nothing has left the shelf and nothing
-         * is owed yet — the order just records what an operator is buying. Stock
+         * is owed yet — the order just records what a customer is buying. Stock
          * is consumed and the ledger is posted at CONFIRM (see confirm()), and
          * money is taken against the order after that. This is the change from
          * the old one-shot sale, which did all of it in this one call.
@@ -504,14 +428,13 @@ class AdminMptvSaleController
         try {
             [$saleId, $code] = Mptv::insertWithCode('mptv_sales', 'sale_code', 'SAL', $tenantId, [
                 'tenant_id'    => $tenantId,
-                'operator_id'  => $operatorId ?: null,
+                'customer_id'  => $customerId,
                 'sold_on'      => $soldOn,
                 'payment_mode' => $mode,
                 'status'       => 'draft',
                 'notes'        => trim((string)($body['notes'] ?? '')),
                 'created_by'   => $actor,
             ] + (self::hasCommercialFields() ? ['discount_amount' => $discount] : [])
-              + (self::hasCustomerParty() ? ['customer_id' => $customerId ?: null] : [])
               + self::termsWrite($body));
 
             if (self::hasCommercialFields()) {
@@ -574,27 +497,15 @@ class AdminMptvSaleController
             Response::error('This order is already invoiced, closed or void and can no longer be edited.', 409);
         }
 
-        $partyType  = strtolower(trim((string)($body['party_type'] ?? (!empty($sale['customer_id']) ? 'customer' : 'operator'))));
-        $operatorId = (int)($body['operator_id'] ?? $sale['operator_id'] ?? 0);
-        $customerId = self::hasCustomerParty() ? (int)($body['customer_id'] ?? $sale['customer_id'] ?? 0) : 0;
-        if ($partyType === 'customer') { $operatorId = 0; }
-        else { $partyType = 'operator'; $customerId = 0; }
-
-        if ($partyType === 'customer') {
-            if (!self::hasCustomerParty()) Response::error('Selling to a customer is not set up yet — run migration 174', 503);
-            if ($customerId <= 0 || !Database::fetch('SELECT id FROM customers WHERE id = ? AND tenant_id = ? LIMIT 1', [$customerId, $tenantId])) {
-                Response::error('Customer not found', 404);
-            }
-        } elseif ($operatorId <= 0 || !Database::fetch('SELECT id FROM operators WHERE id = ? AND tenant_id = ? LIMIT 1', [$operatorId, $tenantId])) {
-            Response::error('Operator not found', 404);
+        $customerId = (int)($body['customer_id'] ?? $sale['customer_id'] ?? 0);
+        if ($customerId <= 0 || !Database::fetch('SELECT id FROM customers WHERE id = ? AND tenant_id = ? LIMIT 1', [$customerId, $tenantId])) {
+            Response::error('Customer not found', 404);
         }
 
-        // Moving an already-confirmed debt to another party would rewrite who
+        // Moving an already-confirmed debt to another customer would rewrite who
         // owned the original ledger line. Revert it to draft first for that.
-        if ($status === 'confirmed'
-            && ($operatorId !== (int)($sale['operator_id'] ?? 0)
-                || $customerId !== (int)($sale['customer_id'] ?? 0))) {
-            Response::error('Revert this order to draft before changing the customer or operator.', 409);
+        if ($status === 'confirmed' && $customerId !== (int)($sale['customer_id'] ?? 0)) {
+            Response::error('Revert this order to draft before changing the customer.', 409);
         }
 
         $soldOn = trim((string)($body['sold_on'] ?? $sale['sold_on']));
@@ -638,9 +549,6 @@ class AdminMptvSaleController
                 $unit = Database::fetch('SELECT machine_id, status FROM machines WHERE id = ? AND tenant_id = ? LIMIT 1', [$unitId, $tenantId]);
                 if (!$unit || $unit['status'] !== 'issued') {
                     Response::error(($unit['machine_id'] ?? 'A unit') . ' has moved since confirmation. Revert or correct that inventory history before editing the order.', 409);
-                }
-                if ($this->unitHasReplacementHistory($unitId, $tenantId)) {
-                    Response::error($unit['machine_id'] . ' already has replacement history and this confirmed order can no longer change its units.', 409);
                 }
             }
 
@@ -687,12 +595,11 @@ class AdminMptvSaleController
             }
 
             $updates = [
-                'operator_id'  => $operatorId ?: null,
+                'customer_id'  => $customerId,
                 'sold_on'      => $soldOn,
                 'notes'        => trim((string)($body['notes'] ?? '')),
                 'payment_mode' => $status === 'confirmed' && $newTotal - $paid <= 0.005 ? 'cash' : ($status === 'confirmed' ? 'credit' : 'cash'),
             ] + (self::hasCommercialFields() ? ['discount_amount' => $discount] : [])
-              + (self::hasCustomerParty() ? ['customer_id' => $customerId ?: null] : [])
               + self::termsWrite($body);
             Database::update('mptv_sales', $updates, ['id' => $id, 'tenant_id' => $tenantId]);
 
@@ -768,10 +675,10 @@ class AdminMptvSaleController
      * POST /admin/mptv-sales/{id}/confirm
      *
      * This is where stock actually leaves. Each serialised unit on the order
-     * becomes the operator's (status -> issued) and each catalogue line is drawn
+     * becomes the customer's (status -> issued) and each catalogue line is drawn
      * off the shelf, exactly as the old one-shot sale did in its store() — the
      * whole block moved here unchanged. The full order value posts to the
-     * operator's ledger as owed; payments recorded against the order from now on
+     * customer's ledger as owed; payments recorded against the order from now on
      * credit it back down.
      */
     public function confirm(Request $request): void
@@ -801,7 +708,7 @@ class AdminMptvSaleController
         /*
          * Everything the order needs is worked out — and refused — BEFORE the
          * transaction opens, the same way void() and revert() do it. A confirm
-         * that half-happened would put some of the boxes in the operator's
+         * that half-happened would put some of the boxes in the customer's
          * hands and leave the rest on the shelf against one order.
          *
          * This is also the only place the shelf is checked at all now. Raising
@@ -863,7 +770,7 @@ class AdminMptvSaleController
                      * A line that named the ITEM rather than a box becomes the
                      * boxes that went out. Three GPON modems ordered are the
                      * three actual serials at confirm — same money, and the
-                     * warranty question ("which box does this operator have")
+                     * warranty question ("which box does this customer have")
                      * stays answerable, which is the whole reason this module
                      * tracks units at all.
                      */
@@ -902,7 +809,7 @@ class AdminMptvSaleController
             }
 
             // The whole order posts as owed. Payments credit it back down; the
-            // ledger nets to what is still outstanding on the operator.
+            // ledger nets to what is still outstanding on the customer.
             if ($total > 0.005) {
                 OperatorLedger::post($tenantId, self::partyKeys($sale), 'sale', $total, $soldOn, [
                     'reference'  => $code,
@@ -931,7 +838,7 @@ class AdminMptvSaleController
      *
      * POST /admin/mptv-sales/{id}/invoice   body { kind: 'tax' | 'normal' }
      *
-     * The desk chooses, at this moment, whether the operator gets a TAX invoice
+     * The desk chooses, at this moment, whether the customer gets a TAX invoice
      * or a plain bill. A running number is stamped on the order so the document
      * has one to print.
      */
@@ -1251,13 +1158,9 @@ class AdminMptvSaleController
             ), 'ledger_id')
             : [];
 
-        // Keyed on whichever party the sale is to — a customer sale's settlements
-        // live under customer_id, an operator's under operator_id.
-        $party    = self::partyKeys($sale);
-        $partyCol = isset($party['customer_id']) ? 'customer_id' : 'operator_id';
         $foreignSql = "SELECT COUNT(*) AS c FROM mptv_operator_ledger
-                        WHERE tenant_id = ? AND {$partyCol} = ? AND kind = ? AND reference = ?";
-        $foreignParams = [$tenantId, (int)$party[$partyCol], 'settlement', $sale['sale_code']];
+                        WHERE tenant_id = ? AND customer_id = ? AND kind = ? AND reference = ?";
+        $foreignParams = [$tenantId, (int)($sale['customer_id'] ?? 0), 'settlement', $sale['sale_code']];
         if ($ownLedgerIds !== []) {
             $foreignSql .= ' AND id NOT IN (' . implode(',', array_map('intval', $ownLedgerIds)) . ')';
         }
@@ -1333,7 +1236,7 @@ class AdminMptvSaleController
              * And the payments taken against it.
              *
              * Reversing only the debit would leave the credits standing, and
-             * the operator's balance would end up NEGATIVE by whatever they had
+             * the customer's balance would end up NEGATIVE by whatever they had
              * paid — the system would say MP TV owes money to somebody whose
              * sale was cancelled. Each own settlement gets its own opposite
              * entry, so the pair nets to nothing and both remain on the record.
@@ -1424,7 +1327,7 @@ class AdminMptvSaleController
      *
      * The payment row goes; its ledger line does NOT. It is reversed by an
      * opposite entry, the same way a voided sale is, because a ledger that
-     * forgets is a ledger nobody can audit — and because the operator's balance
+     * forgets is a ledger nobody can audit — and because the customer's balance
      * has to move back either way.
      */
     public function removePayment(Request $request): void
@@ -1449,7 +1352,7 @@ class AdminMptvSaleController
         try {
             if ($payment['ledger_id'] !== null) {
                 // The settlement was negative, so its reversal is positive:
-                // the operator owes it again.
+                // the customer owes it again.
                 OperatorLedger::post($tenantId, self::partyKeys($sale), 'adjustment', abs((float)$payment['amount']), date('Y-m-d'), [
                     'reference'  => (string)$sale['sale_code'],
                     'sale_id'    => $id,
@@ -1498,7 +1401,7 @@ class AdminMptvSaleController
      *
      * `$owesAnything` decides whether a ledger line is written at all. A sale
      * settled in full at the counter never posted a debit, so posting a credit
-     * against it would drive the operator's balance NEGATIVE — the system would
+     * against it would drive the customer's balance NEGATIVE — the system would
      * report MP TV owing money to somebody who had just paid them.
      */
     private function insertPayment(
@@ -1800,20 +1703,6 @@ class AdminMptvSaleController
         );
     }
 
-    private function unitHasReplacementHistory(int $unitId, int $tenantId): bool
-    {
-        try {
-            return (bool)Database::fetch(
-                'SELECT id FROM mptv_box_replacements
-                  WHERE tenant_id = ? AND (old_unit_id = ? OR new_unit_id = ?) LIMIT 1',
-                [$tenantId, $unitId, $unitId]
-            );
-        } catch (Throwable $e) {
-            // A schema before box replacements cannot have replacement history.
-            return false;
-        }
-    }
-
     /**
      * Create the on_order placeholder unit behind a temporary serial.
      *
@@ -2108,7 +1997,7 @@ class AdminMptvSaleController
                 if (!$unit) Response::error('Line ' . ($i + 1) . ': that unit does not exist', 404);
                 $sourceGst = $unit['gst_rate'] ?? null;
                 // 'issued' means it is already with somebody. Selling it again
-                // would put one serial in two operators' hands.
+                // would put one serial in two customers' hands.
                 $isThisConfirmedUnit = $editingSaleId > 0
                     && $unit['status'] === 'issued'
                     && $this->saleHasUnit($editingSaleId, $unitId, $tenantId);
@@ -2161,7 +2050,7 @@ class AdminMptvSaleController
          *
          * It used to be, and that made an order for something out of stock
          * impossible to write down. But an order is a promise, not a delivery:
-         * the operator asks for sixty metres, the desk raises the order, and
+         * the customer asks for sixty metres, the desk raises the order, and
          * the cable is bought against it. Refusing the order was refusing the
          * ordinary way round — the purchase happens BECAUSE of the order.
          *
@@ -2243,46 +2132,19 @@ class AdminMptvSaleController
             'id'            => (int)$row['id'],
             'sale_code'     => $row['sale_code'],
             'bill_number'   => $row['bill_number'] ?? self::billNumberFromCode('SB', (string)$row['sale_code']),
-            'operator_id'   => $row['operator_id'] !== null ? (int)$row['operator_id'] : null,
-            'operator_name' => $row['operator_name'] ?? null,
-            'operator_code' => $row['operator_code'] ?? null,
-            // The TCCL ID — the operator's quoted number, distinct from our
-            // internal OPR-xxxx operator_code. Null on the list read.
-            'operator_tccl' => $row['operator_tccl'] ?? null,
-            // Only on the detail read — the list has no use for them and the
-            // invoice cannot be printed without them.
-            'operator_phone'   => $row['operator_phone'] ?? null,
-            'operator_address' => $row['operator_address'] ?? null,
-            'operator_gstin'   => (string)($row['operator_gstin'] ?? ''),
-            // The customer as a party (migration 174), and a party_* view that
-            // resolves to whichever one the sale is to — what the list badge, the
-            // detail header and the invoice all read, so none of them has to know
-            // which kind it is. A customer has no GSTIN.
-            'customer_id'   => isset($row['customer_id']) && $row['customer_id'] !== null ? (int)$row['customer_id'] : null,
+            // The buyer. The party_* keys are what the list, the detail header
+            // and the invoice read. A customer has no GSTIN.
+            'customer_id'   => isset($row['customer_id']) ? (int)$row['customer_id'] : null,
             'customer_name' => $row['customer_name'] ?? null,
             'customer_code' => $row['customer_code'] ?? null,
-            'party_type'    => (isset($row['customer_id']) && $row['customer_id'] !== null) ? 'customer' : 'operator',
-            'party_name'    => (isset($row['customer_id']) && $row['customer_id'] !== null)
-                                 ? ($row['customer_name'] ?? null) : ($row['operator_name'] ?? null),
-            'party_code'    => (isset($row['customer_id']) && $row['customer_id'] !== null)
-                                 ? (($row['customer_manual_code'] ?? '') !== '' ? $row['customer_manual_code'] : ($row['customer_code'] ?? null)) : ($row['operator_code'] ?? null),
-            // The TCCL ID for an operator sale; a customer has none, so its own
-            // code stands in and the label follows suit on the page.
-            'party_tccl'    => (isset($row['customer_id']) && $row['customer_id'] !== null)
-                                 ? (($row['customer_manual_code'] ?? '') !== '' ? $row['customer_manual_code'] : ($row['customer_code'] ?? null)) : ($row['operator_tccl'] ?? null),
-            'party_phone'   => (isset($row['customer_id']) && $row['customer_id'] !== null)
-                                 ? ($row['customer_phone'] ?? null) : ($row['operator_phone'] ?? null),
-            'party_address' => (isset($row['customer_id']) && $row['customer_id'] !== null)
-                                 ? ($row['customer_address'] ?? null) : ($row['operator_address'] ?? null),
-            'party_gstin'   => (isset($row['customer_id']) && $row['customer_id'] !== null)
-                                 ? '' : (string)($row['operator_gstin'] ?? ''),
-            // Where the buyer is. Present on the list read; a customer sale
-            // has no operator and so no hub, which is why all three are
-            // nullable rather than defaulted to an empty string that would
-            // read as "no area" instead of "not applicable".
-            'operator_area' => $row['operator_area'] ?? null,
-            'hub_name'      => $row['hub_name'] ?? null,
-            'hub_district'  => $row['hub_district'] ?? null,
+            'party_type'    => 'customer',
+            'party_name'    => $row['customer_name'] ?? null,
+            'party_code'    => ($row['customer_manual_code'] ?? '') !== '' ? $row['customer_manual_code'] : ($row['customer_code'] ?? null),
+            // The old key name, kept because the screens read it.
+            'party_tccl'    => ($row['customer_manual_code'] ?? '') !== '' ? $row['customer_manual_code'] : ($row['customer_code'] ?? null),
+            'party_phone'   => $row['customer_phone'] ?? null,
+            'party_address' => $row['customer_address'] ?? null,
+            'party_gstin'   => '',
             'sold_on'       => $row['sold_on'],
             'payment_mode'  => $row['payment_mode'],
             'status'        => $status,

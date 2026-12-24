@@ -150,7 +150,7 @@ class AdminGeoController
             CURLOPT_TIMEOUT        => 6,
             CURLOPT_CONNECTTIMEOUT => 4,
             // Maps serves a different redirect to a bare client.
-            CURLOPT_USERAGENT      => 'Mozilla/5.0 (compatible; MPTV/1.0)',
+            CURLOPT_USERAGENT      => 'Mozilla/5.0 (compatible; VimalaVision/1.0)',
             CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         ]);
         $body   = curl_exec($ch);
@@ -177,7 +177,7 @@ class AdminGeoController
                 'follow_location' => 0,
                 'ignore_errors'   => true,
                 'timeout'         => 6,
-                'user_agent'      => 'Mozilla/5.0 (compatible; MPTV/1.0)',
+                'user_agent'      => 'Mozilla/5.0 (compatible; VimalaVision/1.0)',
             ],
             'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
         ]);

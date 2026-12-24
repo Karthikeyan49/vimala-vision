@@ -9,18 +9,10 @@ declare(strict_types=1);
  *
  * ## Why the API has to say this and not just the form
  *
- * The form is a convenience; this is the rule. A phone number is an identity in
- * MP TV — staff sign in with it (`User::findByPhone`), an operator's record is
- * found by it when they ring in, and `AdminEmployeeController` treats it as the
- * uniqueness key. Two consequences follow, and neither is fixable in the
- * browser:
- *
- *   - A number with an extra digit cannot be dialled. It sat in the database
- *     because nothing ever counted the digits: four operator records carry one.
- *   - `9445012345` and `+91 94450 12345` are the same person, but stored as
- *     typed they are two different rows, and only one of them can log in. The
- *     old rule ACCEPTED both spellings and normalised neither, which is the
- *     part that made it wrong rather than merely loose.
+ * The form is a convenience; this is the rule. A phone number is an identity —
+ * staff sign in with it (`User::findByPhone`) and `AdminEmployeeController`
+ * treats it as the uniqueness key. So a number with an extra digit is refused,
+ * and `9445012345` and `+91 94450 12345` are stored as the same number.
  *
  * The frontend rule is the same one, in `src/lib/phone.ts`, which also explains
  * what the existing data says about landlines (there are none).

@@ -421,12 +421,11 @@ class AdminTicketMaterialController
         $rows = Database::fetchAll(
             "SELECT m.*, p.name AS product_name, p.unit AS product_unit, p.sku AS product_sku,
                     t.ticket_number, t.status AS ticket_status, t.title AS ticket_title,
-                    COALESCE(o.name, c.name) AS ticket_subject,
+                    c.name AS ticket_subject,
                     e.name AS recorded_by_name
                FROM ticket_materials m
                JOIN tickets  t ON t.id = m.ticket_id  AND t.tenant_id = m.tenant_id
                LEFT JOIN products  p ON p.id = m.product_id AND p.tenant_id = m.tenant_id
-               LEFT JOIN operators o ON o.id = t.operator_id AND o.tenant_id = t.tenant_id
                LEFT JOIN customers c ON c.id = t.customer_id AND c.tenant_id = t.tenant_id
                LEFT JOIN employees e ON e.id = m.recorded_by AND e.tenant_id = m.tenant_id
               WHERE m.tenant_id = ? AND m.status = 'pending'

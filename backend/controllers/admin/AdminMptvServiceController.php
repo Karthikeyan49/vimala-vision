@@ -47,7 +47,6 @@ class AdminMptvServiceController
     private const FROM = ' FROM mptv_service_cases sc
                            JOIN machines m ON m.id = sc.unit_id AND m.tenant_id = sc.tenant_id
                       LEFT JOIN customers c ON c.id = sc.customer_id AND c.tenant_id = sc.tenant_id
-                      LEFT JOIN operators o ON o.id = sc.operator_id AND o.tenant_id = sc.tenant_id
                       LEFT JOIN machines rm ON rm.id = sc.replacement_unit_id AND rm.tenant_id = sc.tenant_id
                       LEFT JOIN mptv_sales s ON s.id = sc.sale_id AND s.tenant_id = sc.tenant_id';
 
@@ -55,7 +54,6 @@ class AdminMptvServiceController
                             m.inventory_class AS unit_class,
                             COALESCE(NULLIF(m.name, \'\'), NULLIF(m.item_type, \'\'), m.model) AS item_name,
                             c.name AS customer_name, c.customer_code, c.code AS customer_manual_code,
-                            o.name AS operator_name, COALESCE(NULLIF(o.code, \'\'), o.operator_code) AS operator_tccl,
                             rm.machine_id AS replacement_code, rm.serial_no AS replacement_serial,
                             s.sale_code';
 
@@ -75,7 +73,7 @@ class AdminMptvServiceController
             $sql .= ' AND sc.status = ?';
             $params[] = $status;
         }
-        if (in_array($p = (string)$request->query('party_type', ''), ['customer', 'operator'], true)) {
+        if (in_array($p = (string)$request->query('party_type', ''), ['customer'], true)) {
             $sql .= ' AND sc.party_type = ?';
             $params[] = $p;
         }
@@ -84,9 +82,9 @@ class AdminMptvServiceController
         if ($q = trim((string)$request->query('search', ''))) {
             $sql .= ' AND (sc.case_code LIKE ? OR m.machine_id LIKE ? OR m.serial_no LIKE ?
                            OR sc.issued_serial LIKE ? OR sc.current_serial LIKE ? OR sc.service_centre LIKE ?
-                           OR c.name LIKE ? OR o.name LIKE ? OR o.code LIKE ?)';
+                           OR c.name LIKE ?)';
             $like = '%' . $q . '%';
-            for ($i = 0; $i < 9; $i++) $params[] = $like;
+            for ($i = 0; $i < 7; $i++) $params[] = $like;
         }
 
         [$rows, $pagination] = ListQuery::run(
@@ -162,26 +160,18 @@ class AdminMptvServiceController
                    FROM machines m
                   WHERE m.tenant_id = ? AND m.status IN ('issued', 'active')";
 
-        if (in_array($partyType, ['customer', 'operator'], true) && $partyId > 0) {
-            $col = $partyType === 'customer' ? 'customer_id' : 'operator_id';
+        if ($partyType === 'customer' && $partyId > 0) {
             $active = Mptv::activeSaleLine('li');
-            // Candidates from every way a unit reaches a party; unitHolder()
-            // then decides which of them this party actually holds NOW.
+            // Candidates from every way a unit reaches a customer; unitHolder()
+            // then decides which of them this customer actually holds NOW.
             $sql = $base . " AND (
                        EXISTS (SELECT 1 FROM mptv_sale_items li
                                  JOIN mptv_sales s ON s.id = li.sale_id AND s.tenant_id = m.tenant_id
-                                WHERE li.unit_id = m.id AND s.status <> 'void' AND s.{$col} = ?{$active})
+                                WHERE li.unit_id = m.id AND s.status <> 'void' AND s.customer_id = ?{$active})
                     OR EXISTS (SELECT 1 FROM mptv_service_cases sc
-                                WHERE sc.replacement_unit_id = m.id AND sc.tenant_id = m.tenant_id AND sc.{$col} = ?)"
-                . ($partyType === 'operator'
-                    ? " OR EXISTS (SELECT 1 FROM mptv_box_replacements r
-                                    WHERE r.new_unit_id = m.id AND r.tenant_id = m.tenant_id
-                                      AND r.mode = 'swap' AND r.operator_id = ?)"
-                    : '')
-                . ') ORDER BY m.machine_id ASC LIMIT 500';
-            $params = [$tenantId, $partyId, $partyId];
-            if ($partyType === 'operator') $params[] = $partyId;
-            $rows = Database::fetchAll($sql, $params);
+                                WHERE sc.replacement_unit_id = m.id AND sc.tenant_id = m.tenant_id AND sc.customer_id = ?)
+                    ) ORDER BY m.machine_id ASC LIMIT 500";
+            $rows = Database::fetchAll($sql, [$tenantId, $partyId, $partyId]);
         } elseif ($search !== '') {
             $like = '%' . $search . '%';
             $rows = Database::fetchAll(
@@ -197,7 +187,7 @@ class AdminMptvServiceController
         foreach ($rows as $r) {
             $holder = Mptv::unitHolder((int)$r['id'], $tenantId);
             if ($partyId > 0) {
-                $heldId = $partyType === 'customer' ? ($holder['customer_id'] ?? null) : ($holder['operator_id'] ?? null);
+                $heldId = $holder['customer_id'] ?? null;
                 if (!$holder || $holder['party_type'] !== $partyType || (int)$heldId !== $partyId) continue;
             }
             $out[] = [
@@ -231,7 +221,7 @@ class AdminMptvServiceController
         $problem    = $this->text($body['problem'] ?? '', 2000, 'The problem');
         $notes      = $this->text($body['notes'] ?? '', 2000, 'Notes');
 
-        $party = ['party_type' => null, 'customer_id' => null, 'operator_id' => null, 'sale_id' => null];
+        $party = ['party_type' => null, 'customer_id' => null, 'sale_id' => null];
         if ($source === 'return') {
             if (!in_array($unit['status'], ['issued', 'active'], true)) {
                 Response::error($unit['machine_id'] . ' is not out with anybody (it is ' . $this->statusWord($unit['status'])
@@ -240,31 +230,22 @@ class AdminMptvServiceController
             $holder = Mptv::unitHolder((int)$unit['id'], $tenantId);
             $named  = $this->namedParty($body, $tenantId);
             if ($holder && $named) {
-                $heldId  = $holder['party_type'] === 'customer' ? $holder['customer_id'] : $holder['operator_id'];
-                $namedId = $named['party_type'] === 'customer' ? $named['customer_id'] : $named['operator_id'];
-                if ($holder['party_type'] !== $named['party_type'] || (int)$heldId !== (int)$namedId) {
+                if ((int)$holder['customer_id'] !== (int)$named['customer_id']) {
                     Response::error($unit['machine_id'] . ' is with ' . ($holder['party_name'] ?? 'another party')
                         . ' — record the return from them', 409);
                 }
             }
             $who = $holder ?? $named;
-            if (!$who) Response::error('Who is returning ' . $unit['machine_id'] . '? Pick the customer or operator', 422);
+            if (!$who) Response::error('Who is returning ' . $unit['machine_id'] . '? Pick the customer', 422);
             $party = [
                 'party_type'  => $who['party_type'],
                 'customer_id' => $who['customer_id'],
-                'operator_id' => $who['operator_id'],
                 'sale_id'     => $holder['sale_id'] ?? null,
             ];
         } else {
             if ($unit['status'] !== 'returned') {
                 Response::error($unit['machine_id'] . ' is not in Old stock', 409);
             }
-            // Old stock remembers whose box it was, when a box adjustment says.
-            $swap = Database::fetch(
-                'SELECT operator_id FROM mptv_box_replacements WHERE old_unit_id = ? AND tenant_id = ? ORDER BY id DESC LIMIT 1',
-                [(int)$unit['id'], $tenantId]
-            );
-            if ($swap) $party = ['party_type' => 'operator', 'customer_id' => null, 'operator_id' => (int)$swap['operator_id'], 'sale_id' => null];
         }
 
         // The turn itself. A return is checked against the serial the party was
@@ -292,7 +273,6 @@ class AdminMptvServiceController
                 'source'         => $source,
                 'party_type'     => $party['party_type'],
                 'customer_id'    => $party['customer_id'],
-                'operator_id'    => $party['operator_id'],
                 'sale_id'        => $party['sale_id'],
                 'problem'        => $problem,
                 'status'         => 'received',
@@ -399,7 +379,7 @@ class AdminMptvServiceController
         $tenantId = Database::tenantId();
         $case     = $this->fetchCase((int)$request->param('id'), $tenantId);
         if ($case['status'] === 'closed') Response::error($case['case_code'] . ' is closed', 409);
-        if (!in_array((string)$case['party_type'], ['customer', 'operator'], true)) {
+        if (!(string)$case['party_type'] !== 'customer') {
             Response::error('Nobody is waiting for this unit — there is no one to give a replacement to', 409);
         }
         if (!empty($case['replacement_unit_id'])) {
@@ -463,7 +443,7 @@ class AdminMptvServiceController
 
         $expected = null; $serial = null; $matched = null;
         if ($outcome === 'delivered') {
-            if (!in_array((string)$case['party_type'], ['customer', 'operator'], true) || $case['source'] !== 'return') {
+            if ((string)$case['party_type'] !== 'customer' || $case['source'] !== 'return') {
                 Response::error('This unit came off our own shelf — there is nobody to hand it back to', 409);
             }
             if (!empty($case['replacement_unit_id'])) {
@@ -650,12 +630,7 @@ class AdminMptvServiceController
         if ($type === 'customer' && ($id = (int)($body['customer_id'] ?? 0)) > 0) {
             $row = Database::fetch('SELECT id, name FROM customers WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
             if (!$row) Response::error('Customer not found', 404);
-            return ['party_type' => 'customer', 'customer_id' => $id, 'operator_id' => null, 'party_name' => $row['name'], 'sale_id' => null];
-        }
-        if ($type === 'operator' && ($id = (int)($body['operator_id'] ?? 0)) > 0) {
-            $row = Database::fetch('SELECT id, name FROM operators WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
-            if (!$row) Response::error('Operator not found', 404);
-            return ['party_type' => 'operator', 'customer_id' => null, 'operator_id' => $id, 'party_name' => $row['name'], 'sale_id' => null];
+            return ['party_type' => 'customer', 'customer_id' => $id, 'party_name' => $row['name'], 'sale_id' => null];
         }
         return null;
     }
@@ -685,7 +660,6 @@ class AdminMptvServiceController
 
     private function format(array $r): array
     {
-        $isCustomer = ($r['party_type'] ?? null) === 'customer';
         return [
             'id'                  => (int)$r['id'],
             'case_code'           => (string)$r['case_code'],
@@ -698,9 +672,8 @@ class AdminMptvServiceController
             'source'              => (string)$r['source'],
             'party_type'          => $r['party_type'],
             'customer_id'         => $r['customer_id'] !== null ? (int)$r['customer_id'] : null,
-            'operator_id'         => $r['operator_id'] !== null ? (int)$r['operator_id'] : null,
-            'party_name'          => $isCustomer ? ($r['customer_name'] ?? null) : ($r['operator_name'] ?? null),
-            'party_code'          => $isCustomer ? ((($r['customer_manual_code'] ?? '') !== '') ? $r['customer_manual_code'] : ($r['customer_code'] ?? null)) : ($r['operator_tccl'] ?? null),
+            'party_name'          => $r['customer_name'] ?? null,
+            'party_code'          => (($r['customer_manual_code'] ?? '') !== '') ? $r['customer_manual_code'] : ($r['customer_code'] ?? null),
             'sale_id'             => $r['sale_id'] !== null ? (int)$r['sale_id'] : null,
             'sale_code'           => $r['sale_code'] ?? null,
             'problem'             => $r['problem'],

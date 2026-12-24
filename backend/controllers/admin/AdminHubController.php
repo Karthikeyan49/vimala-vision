@@ -2,15 +2,15 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Admin Hub Controller (req.md §9)
+ * Admin Hub Controller (req.md §9) — people see hubs as "Areas".
  *
- * A Hub is a headend covering a radius (e.g. Ranipet ≈ 20 km). Operators,
- * Customers and Technicians are all mapped to one.
+ * A Hub covers a radius (e.g. Ranipet ≈ 20 km). Customers and Technicians are
+ * mapped to one.
  *
  * GET    /admin/hubs                — list (filters: status, search)
  * GET    /admin/hubs/map            — every hub + live counts, for the map view (§9.4)
  * GET    /admin/hubs/nearest        — hubs ordered by distance from ?lat=&lng= (§9.3)
- * GET    /admin/hubs/{id}           — one hub with its operators/customers/technicians
+ * GET    /admin/hubs/{id}           — one hub with its customers/technicians
  * POST   /admin/hubs                — create
  * PUT    /admin/hubs/{id}           — update
  * DELETE /admin/hubs/{id}           — delete (409 if anything references it)
@@ -69,10 +69,6 @@ class AdminHubController
             "SELECT h.*,
                     (SELECT name FROM employees e
                       WHERE e.id = h.technician_id AND e.tenant_id = h.tenant_id LIMIT 1) AS technician_name,
-                    -- Drafts excluded: a half-filled record that happens to have
-                    -- picked a hub is not yet an operator that hub serves.
-                    (SELECT COUNT(*) FROM operators o WHERE o.hub_id = h.id AND o.tenant_id = h.tenant_id
-                       AND o.status <> 'draft') AS operator_count,
                     (SELECT COUNT(*) FROM customers c WHERE c.hub_id = h.id AND c.tenant_id = h.tenant_id) AS customer_count,
                     (SELECT COUNT(*) FROM employees e WHERE e.hub_id = h.id AND e.tenant_id = h.tenant_id
                        AND e.staff_role = 'field_technician' AND e.status = 'active') AS technician_count,
@@ -86,7 +82,6 @@ class AdminHubController
 
         $hubs = array_map(function (array $r): array {
             $hub = $this->format($r);
-            $hub['operator_count']    = (int)$r['operator_count'];
             $hub['customer_count']    = (int)$r['customer_count'];
             $hub['technician_count']  = (int)$r['technician_count'];
             $hub['open_ticket_count'] = (int)$r['open_ticket_count'];
@@ -99,25 +94,18 @@ class AdminHubController
          * A circle drawn at `radius_km` says how far the hub claims to reach; it
          * cannot show whether anyone is out there. The points below are the
          * answer to the question people actually ask of this map — is there a
-         * gap between two hubs, is this operator on the wrong side of the
+         * gap between two hubs, is this customer on the wrong side of the
          * highway — and none of it is visible from circles alone.
          *
          * Only rows with real coordinates come back. 0,0 is in the Atlantic;
-         * plotting it would put a Tamil Nadu operator off the coast of Africa
+         * plotting it would put a Tamil Nadu customer off the coast of Africa
          * and quietly ruin the fitted view for everything else. The counts
          * beside them say how many were left out, so a thin map reads as
-         * "coordinates missing" rather than "no operators here".
+         * "coordinates missing" rather than "no customers here".
          */
         $withCoords = "latitude IS NOT NULL AND longitude IS NOT NULL
                        AND NOT (latitude = 0 AND longitude = 0)
                        AND status <> 'draft'";
-
-        $operators = Database::fetchAll(
-            "SELECT id, operator_code AS code, name, area, hub_id, status, latitude, longitude
-               FROM operators
-              WHERE tenant_id = ? AND {$withCoords}",
-            [$tenantId]
-        );
 
         $customers = Database::fetchAll(
             "SELECT id, COALESCE(NULLIF(code, ''), customer_code) AS code, name, area, hub_id, status, latitude, longitude
@@ -141,31 +129,15 @@ class AdminHubController
         /*
          * What each hub COVERS, by name rather than by coordinate.
          *
-         * The geographic layer above can only plot the 195 operators that have
-         * a latitude — but every one of the 555 has an AREA, and the area is
-         * what the client actually thinks in ("who covers Mosur?"). Aggregated
-         * here so the coverage drawings can show the whole network instead of
-         * the third of it that has been geocoded.
+         * The geographic layer above can only plot customers that have a
+         * latitude — but more of them have an AREA, and the area is what people
+         * actually think in ("who covers Mosur?"). Aggregated here so the
+         * coverage drawings can show the whole network.
          *
-         * Grouped in SQL rather than in PHP: 555 rows in, ~390 out, and the
-         * page would otherwise re-derive the same counts on every render.
+         * Grouped in SQL rather than in PHP, so the page does not re-derive the
+         * same counts on every render.
          */
         $areas = [];
-        foreach (Database::fetchAll(
-            "SELECT hub_id, TRIM(area) AS area, COUNT(*) AS operator_count
-               FROM operators
-              WHERE tenant_id = ? AND TRIM(COALESCE(area, '')) <> ''
-              GROUP BY hub_id, TRIM(area)",
-            [$tenantId]
-        ) as $r) {
-            $key = $r['hub_id'] . '|' . $r['area'];
-            $areas[$key] = [
-                'hub_id'         => (int)$r['hub_id'],
-                'area'           => $r['area'],
-                'operator_count' => (int)$r['operator_count'],
-                'customer_count' => 0,
-            ];
-        }
         foreach (Database::fetchAll(
             "SELECT hub_id, TRIM(area) AS area, COUNT(*) AS customer_count
                FROM customers
@@ -174,35 +146,22 @@ class AdminHubController
             [$tenantId]
         ) as $r) {
             $key = $r['hub_id'] . '|' . $r['area'];
-            if (isset($areas[$key])) {
-                $areas[$key]['customer_count'] = (int)$r['customer_count'];
-            } else {
-                // An area with customers but no operator is still covered
-                // ground, and leaving it out would understate the hub.
-                $areas[$key] = [
-                    'hub_id'         => (int)$r['hub_id'],
-                    'area'           => $r['area'],
-                    'operator_count' => 0,
-                    'customer_count' => (int)$r['customer_count'],
-                ];
-            }
+            $areas[$key] = [
+                'hub_id'         => (int)$r['hub_id'],
+                'area'           => $r['area'],
+                'customer_count' => (int)$r['customer_count'],
+            ];
         }
 
-        $totalOperators = (int)(Database::fetch(
-            'SELECT COUNT(*) AS c FROM operators WHERE tenant_id = ?', [$tenantId]
-        )['c'] ?? 0);
         $totalCustomers = (int)(Database::fetch(
             'SELECT COUNT(*) AS c FROM customers WHERE tenant_id = ?', [$tenantId]
         )['c'] ?? 0);
 
         Response::success([
             'hubs'      => $hubs,
-            'operators' => array_map(static fn(array $r): array => $point($r, 'operator'), $operators),
             'customers' => array_map(static fn(array $r): array => $point($r, 'customer'), $customers),
             'areas'     => array_values($areas),
             'coverage'  => [
-                'operators_plotted' => count($operators),
-                'operators_total'   => $totalOperators,
                 'customers_plotted' => count($customers),
                 'customers_total'   => $totalCustomers,
             ],
@@ -250,14 +209,9 @@ class AdminHubController
               WHERE h.id = ? AND h.tenant_id = ? LIMIT 1',
             [$id, $tenantId]
         );
-        if (!$row) Response::error('Hub not found', 404);
+        if (!$row) Response::error('Area not found', 404);
 
         $data = $this->format($row);
-        $data['operators'] = Database::fetchAll(
-            'SELECT id, operator_code, code, name, area, phone, status FROM operators
-              WHERE hub_id = ? AND tenant_id = ? ORDER BY name ASC',
-            [$id, $tenantId]
-        );
         $data['technicians'] = Database::fetchAll(
             "SELECT id, name, phone, staff_role, status FROM employees
               WHERE hub_id = ? AND tenant_id = ? AND staff_role = 'field_technician' ORDER BY name ASC",
@@ -278,8 +232,8 @@ class AdminHubController
 
         $name = trim((string)($body['name'] ?? ''));
         $area = trim((string)($body['area'] ?? ''));
-        if ($name === '') Response::error('Hub name is required', 422);
-        if ($area === '') Response::error('Area is required', 422);
+        if ($name === '') Response::error('Area name is required', 422);
+        if ($area === '') Response::error('Locality is required', 422);
 
         $this->validateCoordinates($body);
         [$lat, $lng] = Mptv::requireLatLng($body);
@@ -304,7 +258,7 @@ class AdminHubController
               WHERE h.id = ? LIMIT 1',
             [$id]
         );
-        Response::success($this->format($row), 'Hub created', 201);
+        Response::success($this->format($row), 'Area created', 201);
     }
 
     public function update(Request $request): void
@@ -314,12 +268,12 @@ class AdminHubController
         $body     = $request->body();
 
         $hub = Database::fetch('SELECT * FROM hubs WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
-        if (!$hub) Response::error('Hub not found', 404);
+        if (!$hub) Response::error('Area not found', 404);
 
         $updates = [];
         if (isset($body['name'])) {
             $name = trim((string)$body['name']);
-            if ($name === '') Response::error('Hub name cannot be empty', 422);
+            if ($name === '') Response::error('Area name cannot be empty', 422);
             $updates['name'] = $name;
         }
         if (isset($body['area']))  $updates['area']  = trim((string)$body['area']);
@@ -353,11 +307,11 @@ class AdminHubController
               WHERE h.id = ? LIMIT 1',
             [$id]
         );
-        Response::success($this->format($row), 'Hub updated');
+        Response::success($this->format($row), 'Area updated');
     }
 
     /**
-     * DOMAIN R16 — a hub that still carries operators, customers or technicians
+     * DOMAIN R16 — a hub that still carries customers or technicians
      * cannot be deleted; doing so would orphan records whose hub is mandatory.
      */
     public function destroy(Request $request): void
@@ -366,7 +320,7 @@ class AdminHubController
         $tenantId = Database::tenantId();
 
         $hub = Database::fetch('SELECT id FROM hubs WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
-        if (!$hub) Response::error('Hub not found', 404);
+        if (!$hub) Response::error('Area not found', 404);
 
         /*
          * `technician` counts BOTH ways a technician can belong to this hub.
@@ -391,7 +345,6 @@ class AdminHubController
          */
         $blockers = [];
         $counts = [
-            'operator'   => Database::count('SELECT COUNT(*) AS cnt FROM operators WHERE hub_id = ? AND tenant_id = ?', [$id, $tenantId]),
             'customer'   => Database::count('SELECT COUNT(*) AS cnt FROM customers WHERE hub_id = ? AND tenant_id = ?', [$id, $tenantId]),
             'technician' => Database::count(
                 'SELECT COUNT(*) AS cnt FROM (
@@ -408,11 +361,11 @@ class AdminHubController
             if ($n > 0) $blockers[] = $n . ' ' . $label . ($n > 1 ? 's' : '');
         }
         if ($blockers) {
-            Response::error('Cannot delete this hub — it still has ' . implode(', ', $blockers) . '. Reassign them first.', 409);
+            Response::error('Cannot delete this area — it still has ' . implode(', ', $blockers) . '. Reassign them first.', 409);
         }
 
         Database::execute('DELETE FROM hubs WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
-        Response::success(null, 'Hub deleted');
+        Response::success(null, 'Area deleted');
     }
 
     private function validateCoordinates(array $body, ?array $existing = null): void
@@ -475,7 +428,7 @@ class AdminHubController
 
     /**
      * The hub-sheet fields of migration 126, validated once for both create and
-     * update. Same `$requireAll` contract as the operator controller's: absent
+     * update. Same `$requireAll` contract as the customer controller's: absent
      * means "leave it" on update, "default it" on create.
      */
     private function profileFields(array $body, bool $requireAll, int $tenantId): array
@@ -493,7 +446,7 @@ class AdminHubController
 
         // Both hub numbers are optional, but a number that is given has to be
         // one that dials — see helpers/Phone.php.
-        foreach (['phone' => 'Hub phone', 'landlord_phone' => 'Landlord phone'] as $f => $label) {
+        foreach (['phone' => 'Area phone', 'landlord_phone' => 'Landlord phone'] as $f => $label) {
             if (isset($out[$f])) $out[$f] = Phone::optional($out[$f], $label);
         }
 

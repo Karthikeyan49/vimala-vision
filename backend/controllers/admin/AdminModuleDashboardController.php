@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — per-module and role-wise dashboards.
+ * Per-module and role-wise dashboards.
  *
  * Every panel on every dashboard here is a ReportEngine definition. That is the
  * whole design decision, and it is worth stating plainly: a dashboard tile and
@@ -32,7 +32,7 @@ class AdminModuleDashboardController
     /**
      * The module dashboards.
      *
-     * Six, because these are the six questions MP TV's day is actually made of:
+     * Six, because these are the six questions the day is actually made of:
      * is service holding up, is the field team working, is the money coming in,
      * is the base growing, is the network healthy, is there stock. Each names
      * the StaffAccess modules it reads so access can be resolved before any
@@ -59,13 +59,13 @@ class AdminModuleDashboardController
         ],
         'base' => [
             'label'   => 'Subscriber base',
-            'blurb'   => 'Customers and operators — size, mix, ARPU and growth.',
+            'blurb'   => 'Customers — size, mix, ARPU and growth.',
             'icon'    => 'building',
             'modules' => ['customers'],
         ],
         'network' => [
             'label'   => 'Network',
-            'blurb'   => 'Hub load, coverage gaps and what the patrols found.',
+            'blurb'   => 'Area load and coverage gaps.',
             'icon'    => 'radio',
             'modules' => ['hubs'],
         ],
@@ -216,7 +216,7 @@ class AdminModuleDashboardController
             'field'     => $this->field($section, $windowM, $trend),
             'billing'   => $this->billing($section, $windowM, $trend),
             'base'      => $this->base($section, $trend),
-            'network'   => $this->network($section, $windowM),
+            'network'   => $this->network($section),
             'inventory' => $this->inventory($section, $windowM, $trend),
             default     => $section,
         };
@@ -260,7 +260,7 @@ class AdminModuleDashboardController
             'sla-breaches'
         );
         $s['tables'][] = $this->table(
-            'by_hub', 'Turnaround by hub',
+            'by_hub', 'Turnaround by area',
             'Where the slow fixes are.',
             'mttr-by-hub'
         );
@@ -348,17 +348,10 @@ class AdminModuleDashboardController
             'range'    => 'all_time',
         ]);
 
-        $operators = ReportEngine::aggregate([
-            'dataset'  => 'operators',
-            'measures' => ['count', 'active', 'lines_total', 'stb_total', 'internet_total'],
-            'range'    => 'all_time',
-        ]);
-
         $s['cards'] = [
             $this->card('customers', 'Direct customers', $customers['active'] ?? 0, 'number', ($customers['inactive'] ?? 0) . ' inactive', 'neutral', 'arpu-by-area'),
             $this->card('arpu',      'ARPU',             $customers['arpu'] ?? null, 'money',  'average per active line', 'neutral', 'arpu-by-area'),
             $this->card('mrr',       'Monthly billing',  $customers['monthly_billing'] ?? 0, 'money', 'from the active base', 'good', 'arpu-by-area'),
-            $this->card('operators', 'Operators',        $operators['active'] ?? 0, 'number', ($operators['lines_total'] ?? 0) . ' lines behind them', 'neutral', 'operator-network'),
             $this->card('past_due',  'Customers past due', $customers['overdue_count'] ?? 0, 'number', 'cycle date has passed', ($customers['overdue_count'] ?? 0) > 0 ? 'warn' : 'good', 'long-tenure-at-risk'),
         ];
 
@@ -368,13 +361,13 @@ class AdminModuleDashboardController
             ['dataset' => 'customers', 'group_by' => ['connection_month'], 'measures' => ['count', 'monthly_billing'], 'sort' => 'connection_month', 'dir' => 'asc', 'per_page' => 25, 'date_field' => 'connection_date'] + $trend
         );
 
-        $s['tables'][] = $this->table('arpu', 'ARPU by area', 'Where the valuable base is.',            'arpu-by-area');
+        $s['tables'][] = $this->table('arpu', 'ARPU by locality', 'Where the valuable base is.',            'arpu-by-area');
         $s['tables'][] = $this->table('mix',  'Base mix',     'What the base is actually made of.',     'base-mix');
         return $s;
     }
 
     /** Network: hub load and coverage. */
-    private function network(array $s, array $win): array
+    private function network(array $s): array
     {
         $hubs = ReportEngine::aggregate([
             'dataset'  => 'hubs',
@@ -389,23 +382,14 @@ class AdminModuleDashboardController
             'range'    => 'all_time',
         ]);
 
-        $patrol = ReportEngine::aggregate([
-            'dataset'  => 'patrol_visits',
-            'measures' => ['count', 'reached', 'coverage_rate', 'attention', 'critical'],
-            'date_field' => 'patrol_date',
-        ] + $win);
-
         $s['cards'] = [
-            $this->card('hubs',        'Active hubs',       $hubs['active'] ?? 0,             'number', ($hubs['customers_total'] ?? 0) . ' customers behind them', 'neutral', 'hub-load'),
-            $this->card('technicians', 'Technicians mapped',$hubs['technicians_total'] ?? 0,  'number', 'across all hubs', 'neutral', 'hub-load'),
-            $this->card('gaps',        'Hubs with no cover',$gaps['count'] ?? 0,              'number', ($gaps['open_tickets_total'] ?? 0) . ' open tickets stranded', ($gaps['count'] ?? 0) > 0 ? 'bad' : 'good', 'coverage-gaps'),
-            $this->card('patrol',      'Patrol coverage',   $patrol['coverage_rate'] ?? null, 'percent', ($patrol['reached'] ?? 0) . ' hubs walked this month', 'neutral', 'patrol-coverage'),
-            $this->card('critical',    'Critical findings', $patrol['critical'] ?? 0,         'number', ($patrol['attention'] ?? 0) . ' need attention', ($patrol['critical'] ?? 0) > 0 ? 'bad' : 'good', 'patrol-findings'),
+            $this->card('hubs',        'Active areas',       $hubs['active'] ?? 0,             'number', ($hubs['customers_total'] ?? 0) . ' customers behind them', 'neutral', 'hub-load'),
+            $this->card('technicians', 'Technicians mapped',$hubs['technicians_total'] ?? 0,  'number', 'across all areas', 'neutral', 'hub-load'),
+            $this->card('gaps',        'Areas with no cover',$gaps['count'] ?? 0,              'number', ($gaps['open_tickets_total'] ?? 0) . ' open tickets stranded', ($gaps['count'] ?? 0) > 0 ? 'bad' : 'good', 'coverage-gaps'),
         ];
 
-        $s['tables'][] = $this->table('load',  'Hub load',        'Faults per hundred customers is the fair comparison.', 'hub-load');
+        $s['tables'][] = $this->table('load',  'Area load',        'Faults per hundred customers is the fair comparison.', 'hub-load');
         $s['tables'][] = $this->table('gaps',  'Coverage gaps',   'Open work nobody is mapped to.',                       'coverage-gaps');
-        $s['tables'][] = $this->table('patrol','Patrol findings', 'What the last rounds turned up.',                      'patrol-findings');
         return $s;
     }
 
@@ -526,7 +510,7 @@ class AdminModuleDashboardController
             $this->card('open',      'Open tickets',    $q['count'] ?? 0, 'number', ($q['unassigned'] ?? 0) . ' unassigned', 'neutral', 'ticket-ageing'),
             $this->card('escalated', 'Escalated',       $q['escalated'] ?? 0, 'number', 'past an SLA timer', ($q['escalated'] ?? 0) > 0 ? 'bad' : 'good', 'sla-breaches'),
             $this->card('collected', 'Collected',       $r['collected'] ?? 0, 'money', ($r['collection_rate'] ?? 0) . '% of what was billed', 'good', 'collection-summary'),
-            $this->card('gaps',      'Hubs with no cover', $g['count'] ?? 0, 'number', 'open work, no technician', ($g['count'] ?? 0) > 0 ? 'bad' : 'good', 'coverage-gaps'),
+            $this->card('gaps',      'Areas with no cover', $g['count'] ?? 0, 'number', 'open work, no technician', ($g['count'] ?? 0) > 0 ? 'bad' : 'good', 'coverage-gaps'),
         ];
     }
 
