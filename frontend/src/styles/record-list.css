@@ -27,6 +27,7 @@
  */
 
 .record-list {
+  padding-top: 0.6rem;
   width: 100%;
   min-width: 0;
   padding-bottom: 2rem;
@@ -52,7 +53,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 0.78rem;
   background: hsl(var(--card));
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.025);
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.025);
 }
 
 /*
@@ -90,15 +91,19 @@
  * loud as the label would flatten the difference between them.
  */
 .record-list [data-list-filters] button[role="combobox"] {
-  height: 2.55rem;
+  min-height: 2.55rem;
+  height: auto;
   flex: none;
   justify-content: flex-start;
   gap: 0.45rem;
   background: hsl(var(--background));
   padding-inline: 0.72rem;
+  padding-block: 0.45rem;
   color: hsl(var(--foreground));
   font-size: 0.78rem;
   font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
 
   /*
    * Sized by its label, not by a number somebody guessed.
@@ -114,7 +119,10 @@
    */
   width: auto;
   min-width: 9.5rem;
-  max-width: 18rem;
+  max-width: min(26rem, 100%);
+}
+.record-list [data-list-filters] button[role="combobox"]:hover {
+  border-color: hsl(var(--primary) / 0.6);
 }
 .record-list [data-list-filters] button[role="combobox"] > span {
   color: hsl(var(--foreground));
@@ -160,56 +168,57 @@
  * tab and its table read as one object rather than as a control floating above
  * a panel.
  */
-.record-list [data-list-tabs] {
+[data-list-tabs] {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.6rem;
 }
-.record-list [data-list-tabs] > [role="tablist"] {
-  display: flex;
+[data-list-tabs] > [role="tablist"] {
   width: fit-content;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-bottom: 0;
-  border-radius: 0.6rem 0.6rem 0 0;
+  border-radius: 0.3rem;
   background: hsl(var(--muted) / 0.55);
 }
-.record-list [data-list-tabs] [role="tab"] {
+[data-list-tabs]:has(+ [data-list-card]) > [role="tablist"] { border-bottom: 0; border-radius: 0.3rem 0.3rem 0 0; }
+[data-list-tabs] [role="tab"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-width: 8.5rem;
+  min-width: 0;
+  max-width: 100%;
   border: 0;
   background: transparent;
-  padding: 0.63rem 1rem;
+  padding: 0.5rem 0.95rem;
   color: hsl(var(--muted-foreground));
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
   cursor: pointer;
 }
-.record-list [data-list-tabs] [role="tab"]:hover { color: hsl(var(--foreground)); }
-.record-list [data-list-tabs] [role="tab"][aria-selected="true"] {
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-}
+[data-list-tabs] [data-grouped="true"] [role="tab"] { padding-inline: 0.8rem; }
+[data-list-tab-group] { display: flex; flex-wrap: wrap; max-width: 100%; }
+[data-list-tabs] [role="tab"]:hover { color: hsl(var(--foreground)); }
+[data-list-tabs] [role="tab"]:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+[data-list-tabs] [role="tab"][aria-selected="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 
 /* The count is what decides which tab to open, so it travels with the label. */
-.record-list [data-list-tab-count] {
+[data-list-tab-count] {
   border-radius: 999px;
   background: hsl(var(--foreground) / 0.08);
   padding: 0.07rem 0.42rem;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
 }
-.record-list [role="tab"][aria-selected="true"] [data-list-tab-count] {
-  background: hsl(0 0% 100% / 0.24);
-}
+[data-list-tab-count][data-tone="danger"] { background: hsl(var(--destructive)); color: hsl(var(--destructive-foreground)); }
+[role="tab"][aria-selected="true"] [data-list-tab-count] { background: hsl(var(--primary-foreground) / 0.24); color: hsl(var(--primary-foreground)); }
 
 /* The corner the strip covers. */
-.record-list [data-list-tabs] + [data-list-card] { border-top-left-radius: 0; }
+[data-list-tabs] + [data-list-card] { border-top-left-radius: 0 !important; }
 
 /* ── Rows ─────────────────────────────────────────────────────────────────── */
 
@@ -229,10 +238,10 @@
   white-space: nowrap;
 }
 .record-list thead th,
-.record-list thead th > button {
+.record-list thead th > button:not([role="checkbox"]) {
   padding: 0.7rem 0.85rem;
 }
-.record-list thead th > button {
+.record-list thead th > button:not([role="checkbox"]) {
   font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.035em;
@@ -350,21 +359,10 @@
 
 /* ── Row actions ──────────────────────────────────────────────────────────── */
 
-.record-list [data-list-actions] { width: 4.5rem; text-align: center; }
-.record-list [data-list-actions] > button {
-  display: grid;
-  width: 1.85rem;
-  height: 1.85rem;
-  margin: auto;
-  place-items: center;
-  border: 0;
-  border-radius: 0.42rem;
-  background: transparent;
-  color: hsl(var(--foreground));
-  cursor: pointer;
-}
-.record-list [data-list-actions] > button:hover { background: hsl(var(--muted)); }
-.record-list [data-list-actions] > button svg { width: 0.9rem; height: 0.9rem; }
+.record-list [data-list-actions] { width: 4.5rem; text-align: right; }
+/* The menu is three quiet dots: a box around it on every row drew a column of boxes. */
+.record-list td[data-list-actions] button { border-color: transparent; background: transparent; }
+.record-list td[data-list-actions] button:hover { background: hsl(var(--muted)); }
 
 /* ── Pager ────────────────────────────────────────────────────────────────── */
 
@@ -374,8 +372,8 @@
   border-top: 1px solid hsl(var(--border));
 }
 .record-list [data-list-pager] span { font-size: 0.75rem; }
-.record-list [data-list-pager] button { width: 2.1rem; height: 2.1rem; font-size: 0.75rem; }
-.record-list [data-list-pager] [role="combobox"] { width: auto; height: 2.1rem; font-size: 0.75rem; }
+.record-list [data-list-pager] button { min-width: 2.1rem; width: auto; height: 2.1rem; padding-inline: 0.45rem; font-size: 0.75rem; }
+.record-list [data-list-pager] [role="combobox"] { width: auto; min-height: 2.1rem; height: 2.1rem; font-size: 0.75rem; }
 
 /*
  * The pager is the last thing in the card, so it draws its own top rule and
@@ -386,6 +384,97 @@
 .record-list [data-list-card] > div:has(> [data-list-pager]) { padding: 0; }
 
 @media (max-width: 48rem) {
-  .record-list [data-list-filters] button[role="combobox"] { width: calc(50% - 0.35rem); }
+  .record-list [data-list-filters] button[role="combobox"] { min-width: calc(50% - 0.35rem); width: auto; max-width: 100%; }
   .record-list [data-list-pager] > div { align-items: flex-start; flex-direction: column; }
+}
+
+/* ── Raymond additions ────────────────────────────────────────────────────── */
+
+/* The Operators pill: a dot of its own colour before the label. */
+.record-list tbody td [data-list-status] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.record-list tbody td [data-list-status]::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.record-list tbody td [data-list-status] + [data-list-status],
+.record-list tbody td div:has(> [data-list-status]) + div { margin-top: 0.3rem; }
+
+/* A toggle or date in the filter strip measures like a dropdown beside it. */
+.record-list [data-list-filters] > button:not([role="combobox"]):not([aria-label^="Clear"]) {
+  height: 2.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.record-list [data-list-filters] label { font-size: 0.72rem; font-weight: 500; }
+.record-list [data-list-filters] input[type="date"] { background: hsl(var(--background)); }
+
+.record-list thead th[data-list-actions] { text-align: right; }
+
+/* ── Raymond additions: worksheets on the list skin ───────────────────────────
+ *
+ * The dashboard, reports, the work queue and the outward / inward screens are
+ * registers with panels around them. Their panels take the Operator heading —
+ * a soft gradient and an icon chip — so a worksheet reads like the rest of the
+ * app rather than like the generic card kit.
+ */
+.record-list [data-panel] {
+  overflow: hidden;
+  border-radius: 0.78rem;
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.025);
+}
+.record-list [data-panel-head] {
+  min-height: 3.1rem;
+  padding: 0.6rem 0.9rem;
+  background: linear-gradient(110deg, hsl(var(--muted) / 0.5), hsl(var(--muted) / 0.12));
+  border-bottom-color: hsl(var(--border) / 0.6);
+}
+.record-list [data-panel-head] h2 { font-size: 0.9rem; font-weight: 650; }
+.record-list [data-panel-head] p { font-size: 0.72rem; }
+.record-list [data-panel-icon] { width: 1.85rem; height: 1.85rem; border-radius: 0.55rem; background: hsl(var(--primary) / 0.08); }
+.record-list [data-panel-icon] svg { width: 1.05rem; height: 1.05rem; stroke-width: 2.3; }
+
+/* A table read at a glance — a dashboard section, a side panel — not record by record. */
+.record-list table[data-list-compact] tbody td { height: 2.9rem; padding-block: 0.45rem; }
+/* Side panels are narrow: tighter gutters, and a heading may take two lines rather than clip. */
+.record-list table[data-list-compact] :is(th, td) { padding-inline: 0.6rem; }
+.record-list table[data-list-compact] thead th { white-space: normal; }
+
+/* ── One line of controls ─────────────────────────────────────────────────── */
+
+/* The search field takes what the main dropdown and the "Filters" button leave. */
+.record-list [data-list-filters] [data-more-filters] { gap: 0.45rem; }
+
+/* The filters behind the button: one under the other, each as wide as the box. */
+[data-filter-panel] > *, [data-filter-panel] > * > :is(button[role="combobox"], div) { width: 100% !important; max-width: none !important; min-width: 0; }
+[data-filter-panel] > label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+[data-filter-panel] > label > :is(input:not([type="checkbox"]), div) { flex: 1; width: auto; min-width: 0; }
+
+/* A totals line sits under its columns, so it takes the body's inset rather than a page's own. */
+.record-list tfoot td { padding: 0.5rem 0.75rem; border-top: 1px solid hsl(var(--border)); white-space: nowrap; }
+
+/* A grid of days, one narrow cell per date, cannot afford the register's row. */
+.record-list table[data-dense] thead th { padding: 0.55rem 0.2rem; text-align: center; }
+.record-list table[data-dense] :is(tbody, tfoot) td { height: 2.4rem; padding: 0.35rem 0.2rem; }
+.record-list table[data-dense] tr > :first-child { padding-inline: 0.85rem; text-align: left; }
+
+/* How every order moves (components/erp/StageRow.tsx). */
+[data-stage-row] ol { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+@media (max-width: 640px) {
+  [data-stage-row] ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  [data-stage-row] li { min-width: 0; }
+  [data-stage-row] li > svg { display: none; }
+  [data-stage-row] li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  [data-stage-row] button { padding-block: 0.35rem; }
 }

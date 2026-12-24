@@ -21,7 +21,7 @@
  *
  * The rail and the bar were white sheets with a thin border between them and
  * the page, which is also white — three planes distinguished only by hairlines.
- * Tinting the two shell surfaces a pale blue makes the page itself read as the
+ * Tinting the two shell surfaces a pale navy makes the page itself read as the
  * lit surface you are working on, and ties the frame to the brand without
  * putting saturated colour anywhere near the content.
  *
@@ -61,12 +61,12 @@ html:not(.dark) [data-sidebar="sidebar"] {
     /* The pool, low and to the left, well past the rail's own width so only
        its inner falloff is ever on screen — an edge you can find is an edge
        that reads as a bubble. */
-    radial-gradient(26rem 22rem at 3rem 104%, hsl(213 68% 72% / 0.34), hsl(213 68% 72% / 0.12) 45%, transparent 72%),
+    radial-gradient(26rem 22rem at 3rem 104%, hsl(238 68% 72% / 0.34), hsl(238 68% 72% / 0.12) 45%, transparent 72%),
     /* A wider, fainter bloom above it, so the pool has a soft ceiling rather
        than fading out flat. */
-    radial-gradient(34rem 26rem at 9rem 118%, hsl(212 66% 70% / 0.2), transparent 70%),
-    linear-gradient(180deg, hsl(210 55% 98%) 0%, hsl(212 55% 95.5%) 42%, hsl(214 54% 92%) 100%);
-  border-right-color: hsl(214 40% 88%);
+    radial-gradient(34rem 26rem at 9rem 118%, hsl(238 66% 70% / 0.2), transparent 70%),
+    linear-gradient(180deg, hsl(238 55% 98%) 0%, hsl(238 55% 95.5%) 42%, hsl(238 54% 92%) 100%);
+  border-right-color: hsl(238 40% 88%);
 }
 
 /* The groups scroll; the swell must not scroll with them. */
@@ -76,14 +76,14 @@ html:not(.dark) [data-sidebar="content"] {
 
 /* Rules inside a tinted rail read as scratches at full strength. */
 html:not(.dark) [data-sidebar="sidebar"] .bg-sidebar-border {
-  background-color: hsl(214 40% 88%);
+  background-color: hsl(238 40% 88%);
 }
 
 /* ── The bar ──────────────────────────────────────────────────────────────── */
 
 html:not(.dark) header:has(+ main) {
-  background: linear-gradient(180deg, hsl(210 55% 97.5%) 0%, hsl(213 55% 94.5%) 100%);
-  border-bottom-color: hsl(214 40% 88%);
+  background: linear-gradient(180deg, hsl(238 55% 97.5%) 0%, hsl(238 55% 94.5%) 100%);
+  border-bottom-color: hsl(238 40% 88%);
   box-shadow: none;
 }
 
@@ -97,7 +97,7 @@ html:not(.dark) header:has(+ main) > div {
 }
 
 html:not(.dark) header:has(+ main) > div + div {
-  border-top-color: hsl(214 40% 90%);
+  border-top-color: hsl(238 40% 90%);
 }
 
 /*
@@ -107,7 +107,7 @@ html:not(.dark) header:has(+ main) > div + div {
  */
 html:not(.dark) header:has(+ main) button[aria-label="Search everything"] {
   border-radius: 9999px;
-  border-color: hsl(214 40% 89%);
+  border-color: hsl(238 40% 89%);
   background: hsl(0 0% 100%);
 }
 html:not(.dark) header:has(+ main) button[aria-label="Search everything"]:hover {
@@ -117,5 +117,5 @@ html:not(.dark) header:has(+ main) button[aria-label="Search everything"]:hover 
 /* The module switcher and the avatar keep their own surfaces, but a white chip
    on a tinted bar needs its border back to hold an edge. */
 html:not(.dark) header:has(+ main) button[title^="Switch module"] {
-  border-color: hsl(214 40% 89%);
+  border-color: hsl(238 40% 89%);
 }

@@ -29,17 +29,7 @@
  */
 
 .record-detail {
-  /*
-   * The dark blue. The app runs on a lighter sky (200 70% 52%); a record page
-   * goes deeper and more saturated, which is what separates "reading one thing"
-   * from "browsing a list of them".
-   *
-   * Set as a token rather than as colours, so every `bg-primary`,
-   * `text-primary` and `border-primary` inside a detail page follows it without
-   * a single one of them being rewritten.
-   */
-  --primary: 213 96% 49%;
-  --ring: 213 96% 49%;
+  /* No colour of its own: --primary is the app's navy, the same as the logo, buttons and sidebar. */
 
   width: 100%;
   min-width: 0;
@@ -70,7 +60,7 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  padding-bottom: 1.4rem;
+  padding-bottom: 0.25rem;
 }
 
 .record-detail [data-profile]::before {
@@ -86,8 +76,8 @@
   position: absolute;
   z-index: -1;
   top: -1.8rem;
-  right: 6%;
-  width: 52%;
+  right: -1.5rem; /* through <main>'s margin to the window edge */
+  width: 58%;
   height: 11.875rem;
   stroke: hsl(var(--primary) / 0.08);
   stroke-width: 0.7;
@@ -131,11 +121,13 @@
 }
 .record-detail [data-profile-mark] svg { width: 1.9rem; height: 1.9rem; }
 
-/* The waves are decoration and must never widen the page. */
-.record-detail { overflow-x: clip; }
+/* The waves are decoration and must never widen the page — but the header's wash reaches
+   through the page margin to the edge (1.5rem = <main>'s md:p-6, 1rem = its p-4 on phones). */
+.record-detail { position: relative; overflow: clip; overflow-clip-margin: 1.5rem; }
 
 @media (max-width: 640px) {
-  .record-detail [data-profile-waves] { right: 0; width: 70%; }
+  .record-detail [data-profile-waves] { right: -1rem; width: 75%; }
+  .record-detail { overflow-clip-margin: 1rem; }
   .record-detail [data-profile]::before { inset-inline: -1rem; }
 }
 
@@ -145,9 +137,9 @@
  * what makes a record page recognisable from across the room.
  */
 .record-detail [data-profile-mark] {
-  background: linear-gradient(145deg, hsl(207 100% 75%), hsl(var(--primary)) 80%);
-  color: #fff;
-  box-shadow: inset 0 1px 4px hsl(0 0% 100% / 0.45);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: inset 0 1px 4px hsl(var(--primary-foreground) / 0.45);
 }
 
 .record-detail [data-profile-title] {
@@ -217,19 +209,17 @@
 .record-detail [data-panel-head] p { font-size: 10px; line-height: 1.5; }
 
 /* A panel's own button is a footnote to its heading, never a page action. */
-.record-detail [data-panel-head] button {
+.record-detail [data-panel-head] :is(button, a.rounded-md) {
   height: 26px;
   padding: 0 10px;
-  font-size: 10px;
-  font-weight: 400;
+  font-size: 11px;
+  font-weight: 500;
   gap: 6px;
   border-radius: 5px;
   box-shadow: none;
-  color: hsl(var(--muted-foreground));
-  background: hsl(var(--card));
-  border-color: hsl(var(--border) / 0.7);
+  cursor: pointer;
 }
-.record-detail [data-panel-head] button svg { width: 12px; height: 12px; }
+.record-detail [data-panel-head] :is(button, a.rounded-md) svg { width: 12px; height: 12px; }
 
 .record-detail [data-panel-body] { padding: 12px 16px 18px; }
 /* Tables and lists bring their own padding; forcing ours would double it. */
@@ -306,12 +296,10 @@
  */
 .record-detail [data-panel-body] { container-type: inline-size; }
 
-/* Under 400px there is not room for a label track and a value side by side at
-   all, let alone two of them. One pair per row, and the label goes above the
-   value — the one place stacking beats reading across. */
+/* The side column: one pair per row, the label a little narrower. */
 @container (max-width: 400px) {
   .record-detail [data-field-grid] { grid-template-columns: minmax(0, 1fr); }
-  .record-detail [data-field] { grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
+  .record-detail [data-field] { grid-template-columns: minmax(70px, 38%) minmax(0, 1fr); }
 }
 
 /* The usual sidebar card. One pair per row, still label-beside-value. */
@@ -338,3 +326,122 @@
     animation: none !important;
   }
 }
+
+/* ── Raymond additions: the rest of the Operator page ─────────────────────────
+ *
+ * The profile block above is the shared skin. The Operator
+ * page itself goes further — a 104px avatar, a larger title, flat tinted
+ * figures, an icon tab strip and a main/side workspace — and those live in
+ * `OperatorDetail.css`, which only that page loads. These are the same numbers,
+ * re-scoped to the data hooks our shared components set.
+ */
+
+.record-detail [data-profile-mark][data-mark-size="lg"] {
+  width: 6.5rem;
+  height: 6.5rem;
+  font-size: 2.1rem;
+  font-weight: 600;
+}
+.record-detail [data-profile-mark] { font-size: 1.35rem; font-weight: 600; }
+.record-detail [data-profile-mark] :is(img, [data-photo]) { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.record-detail [data-profile-title] { font-size: clamp(21px, 1.9vw, 29px); font-weight: 700; }
+.record-detail [data-profile-subtitle] svg { width: 15px; height: 15px; color: hsl(var(--primary)); }
+.record-detail [data-profile-state] > div { font-size: 10px; line-height: 18px; padding: 0 8px; }
+/* A link that looks like a button (WhatsApp, Edit) is one of them: one height, one shape. */
+.record-detail [data-profile-actions] :is(button, a, label) { height: 34px; min-height: 34px; padding-block: 0; font-size: 12px; gap: 7px; border-radius: 6px; box-shadow: none; }
+.record-detail [data-profile-actions] :is(button, a, label) svg { width: 15px; height: 15px; }
+.record-detail [data-profile-link] { box-shadow: 0 2px 5px hsl(var(--foreground) / 0.02); }
+
+/* The number cards: white, one row of up to six, two in a row on a phone. */
+.record-detail [data-detail-stats] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+[data-record-body] { container: record / inline-size; }
+@container record (min-width: 46rem) {
+  .record-detail [data-detail-stats] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .record-detail [data-detail-stats][data-count="1"] { grid-template-columns: minmax(0, 20rem); }
+  .record-detail [data-detail-stats][data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-detail [data-detail-stats]:is([data-count="3"], [data-count="6"], [data-count="9"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .record-detail [data-detail-stats][data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container record (min-width: 66rem) {
+  .record-detail [data-detail-stats][data-count="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+/* An odd last card fills its row instead of leaving a hole. */
+@container record (max-width: 45.99rem) {
+  .record-detail [data-detail-stats] > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* The icon tab strip. */
+.record-detail [data-detail-tabs] { min-height: 46px; height: auto; align-items: stretch; border-color: hsl(var(--border) / 0.8); border-radius: 8px; }
+.record-detail [data-detail-tabs] > button { min-height: 44px; gap: 9px; padding: 0 16px; font-size: 11.5px; }
+.record-detail [data-detail-tabs] > button svg { width: 15px; height: 15px; }
+
+/* Tabs and their content beside a narrower column of related panels. */
+.record-detail [data-detail-workspace] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container record (min-width: 56rem) {
+  .record-detail [data-detail-workspace][data-has-side] { grid-template-columns: minmax(0, 2.1fr) minmax(300px, 1fr); }
+}
+.record-detail :is([data-detail-main], [data-record-notes]):empty { display: none; }
+
+/* A panel's heading chip. */
+.record-detail [data-panel-icon] { width: 27px; height: 27px; border-radius: 8px; background: hsl(var(--primary) / 0.055); }
+.record-detail [data-panel-icon] svg { width: 17px; height: 17px; stroke-width: 2.4; }
+
+/* Tables inside a panel (OperatorDetail.css): one furniture everywhere. */
+.record-detail [data-panel] table { width: 100%; border-collapse: collapse; }
+.record-detail [data-panel] table th {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.5);
+  color: hsl(var(--muted-foreground));
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.record-detail [data-panel] table td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  color: hsl(var(--card-foreground));
+  vertical-align: middle;
+}
+.record-detail [data-panel] table tbody tr:last-child td { border-bottom: 0; }
+.record-detail [data-panel] table tbody tr:hover { background: hsl(var(--primary) / 0.03); }
+.record-detail [data-panel] table td[colspan] { text-align: center; color: hsl(var(--muted-foreground)); }
+
+@media (max-width: 640px) {
+  .record-detail [data-profile-mark] { width: 2.9rem; height: 2.9rem; }
+  .record-detail [data-profile-mark] svg { width: 1.35rem; height: 1.35rem; }
+  .record-detail [data-detail-stats] { gap: 10px; }
+}
+
+/* Leave space around the identity on full pages. Keep quick looks and phones compact. */
+.record-detail [data-profile-facts] { padding-top: 0.9rem; }
+@media (min-width: 768px) {
+  .record-detail:not([data-in-drawer]) [data-profile-toolbar] { padding-top: 0.6rem; margin-bottom: 1.2rem; }
+  .record-detail:not([data-in-drawer]) [data-profile-facts] { padding-top: 1.25rem; padding-bottom: 1.5rem; }
+}
+
+/* A panel that holds only a table lets it reach the edges; its rows draw the lines. */
+[data-panel-body]:has(> [data-mini-table]:only-child) { padding: 0 !important; }
+[data-panel-body] > [data-mini-table]:only-child { border: 0; border-radius: 0; }
+[data-panel-body]:has(> [data-mini-empty]:only-child) { padding: 0 !important; }
+[data-panel-body] > [data-mini-empty]:only-child { border: 0; }
+.record-detail [data-mini-totals] { border-top: 1px solid hsl(var(--border)); max-width: none; }
+.record-detail [data-mini-totals] > div { margin-left: auto; max-width: 20rem; }
+/* The same table furniture where it stands on the record by itself. */
+.record-detail [data-mini-table] { background: hsl(var(--card)); overflow: hidden; }
+.record-detail [data-panel] table th:has(> button) { padding: 0; }
+.record-detail [data-panel] table th > button { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.05em; }
+/* Dense line tables need less space between numbers in a two-column record. */
+@container (max-width: 900px) {
+  .record-detail [data-mini-table] table:has(th:nth-child(8)) :is(th, td) { padding-inline: 0.45rem; }
+  .record-detail [data-mini-table] table:has(th:nth-child(8)) th { white-space: normal; }
+}
+.record-detail [data-panel] table td.text-right { white-space: nowrap; }
+
+/* A quick look: the same parts in a panel at the side. */
+.record-detail[data-in-drawer] [data-profile]::before { inset-inline: -1.5rem; inset-block-start: -1.25rem; }
+.record-detail[data-in-drawer] [data-profile-toolbar] { order: 2; margin-bottom: 0; }
+.record-detail[data-in-drawer] [data-profile] { display: flex; flex-direction: column; gap: 0.75rem; }
+.record-detail[data-in-drawer] [data-profile-body] { padding-right: 2rem; }

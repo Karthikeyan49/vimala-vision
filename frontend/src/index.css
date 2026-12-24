@@ -3,20 +3,18 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    /* Raw Kynetropo portfolio color tokens — mirror the marketing site's @theme.
-       Needed because the migrated marketing components reference these via inline
-       style={{ ... var(--color-sky) ... }} (RoiCalculator slider track, ValueCards
-       left-border + icon accents). The Tailwind utilities (bg-sky, text-ink, …) come
-       from tailwind.config.ts; these CSS vars cover the inline-style usages. */
+  /* .paper: a preview of a printed page inside a dark screen keeps the light colours. */
+  :root,
+  .paper {
+    /* Raw colour tokens, for inline styles. */
     --color-ink: #0f1729;
     --color-ink-deep: #0f1729;
-    --color-sky: #2ea0da;
-    --color-sky-dark: #1f7fb3;
-    --color-sky-light: #6cc3ec;
+    --color-sky: #2e3192;
+    --color-sky-dark: #23266f;
+    --color-sky-light: #7b80dd;
     --color-flare: #ff1f5a;
     --color-surface: #ffffff;
-    --color-surface-tint: #f3f8fc;
+    --color-surface-tint: #f5f5fc;
     --color-muted: #f8fafc;
 
     --background: 0 0% 100%;
@@ -28,20 +26,27 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    --primary: 200 70% 52%;
+    --primary: 238 52% 40%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 200 45% 96%;
-    --secondary-foreground: 200 70% 40%;
+    --secondary: 238 45% 96%;
+    --secondary-foreground: 238 56% 36%;
 
     --muted: 210 20% 96%;
     --muted-foreground: 215 15% 50%;
 
-    --accent: 200 45% 96%;
-    --accent-foreground: 200 70% 40%;
+    --accent: 238 45% 96%;
+    --accent-foreground: 238 56% 36%;
 
     --destructive: 344 100% 56%;
     --destructive-foreground: 0 0% 100%;
+
+    /* Dashboard chart series — a pair validated for colour-blind separation on the light and dark surfaces. */
+    --viz-1: #4549b8;
+    --viz-2: #eb6834;
+    /* Third and fourth, always shown with a name and a number beside them. */
+    --viz-3: #1baf7a;
+    --viz-4: #eda100;
 
     /*
      * The system could say "bad" and not "good".
@@ -52,7 +57,7 @@
      * amber half of a warning pair, which left the red half on a token and its
      * sibling raw inside the same control.
      *
-     * Hues match the status-badge map already in src/lib/mptv.ts (emerald-600 /
+     * Hues match the status-badge map in src/components/StatusBadge.tsx (emerald-600 /
      * amber-500), so adding these changes nothing on screen — it gives the
      * existing colours a name.
      */
@@ -60,6 +65,8 @@
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
+    /* Amber is for dots and tints. As words it is 2:1 on white, so text-warning uses this one: 5.8:1 on white, 5.1:1 on its tint. */
+    --warning-text: 32 95% 31%;
 
     --border: 214 20% 90%;
     --input: 214 20% 90%;
@@ -74,14 +81,14 @@
      * Matches --muted, which is already the app's "recessed surface" value.
      */
     --field: 210 20% 96%;
-    --ring: 200 70% 52%;
+    --ring: 238 52% 40%;
 
     --radius: 0.75rem;
 
-    --sidebar-bg: 204 56% 97%;
+    --sidebar-bg: 238 40% 98%;
     --sidebar-fg: 222 47% 11%;
-    --sidebar-active: 200 70% 52%;
-    --sidebar-hover: 200 45% 92%;
+    --sidebar-active: 238 52% 40%;
+    --sidebar-hover: 238 40% 94%;
 
     --status-delivered: 152 60% 40%;
     --status-processing: 45 90% 50%;
@@ -92,68 +99,84 @@
     --status-cancelled: 0 72% 51%;
     --status-returned: 280 55% 52%;
 
-    /* Kynetropo sky/navy sidebar palette (sidebar-scoped tokens only) */
+    /* Sidebar palette (sidebar-scoped tokens only) */
     /* The navy the rail used to be. Kept as its own token because the header
        avatar borrowed the rail's colours: once the rail can go light, reading
        --sidebar-* there would repaint the header too. */
     --brand-ink: 220 44% 12%;
     --brand-ink-foreground: 210 25% 86%;
 
-    --sidebar-background: 204 56% 97%;
+    --sidebar-background: 238 40% 98%;
     --sidebar-foreground: 222 47% 11%;
-    --sidebar-primary: 200 70% 52%;
+    --sidebar-primary: 238 52% 40%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-primary-icon: 0 0% 100%;
     --sidebar-muted: 215 15% 50%;
-    --sidebar-accent: 200 45% 92%;
-    --sidebar-accent-foreground: 200 70% 36%;
-    --sidebar-border: 204 35% 88%;
-    --sidebar-ring: 200 70% 52%;
+    --sidebar-accent: 238 40% 94%;
+    --sidebar-accent-foreground: 238 56% 32%;
+    --sidebar-border: 238 25% 90%;
+    --sidebar-ring: 238 52% 40%;
+
+    /* Every other table row, and the light that sweeps over a loading placeholder. */
+    --stripe: 210 20% 98.6%;
+    --ghost: 210 16% 91%;
   }
 
+  /* Screens only: paper is always white. */
+  @media screen {
   .dark {
+    color-scheme: dark;
+    --stripe: 222 38% 16%;
+    --ghost: 217 28% 26%;
     --background: 222 47% 11%;
     --foreground: 210 40% 98%;
     --card: 222 40% 14%;
     --card-foreground: 210 40% 98%;
     --popover: 222 40% 14%;
     --popover-foreground: 210 40% 98%;
-    --primary: 200 70% 52%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 236 75% 74%;
+    --primary-foreground: 222 47% 9%;
     --secondary: 217 33% 20%;
-    --secondary-foreground: 200 85% 72%;
+    --secondary-foreground: 236 90% 84%;
     --muted: 217 33% 18%;
     --muted-foreground: 215 20% 68%;
     --accent: 217 33% 20%;
-    --accent-foreground: 200 85% 72%;
+    --accent-foreground: 236 90% 84%;
     --destructive: 344 100% 56%;
     --destructive-foreground: 0 0% 100%;
+    /* The same two hues stepped for the dark surface. */
+    --viz-1: #8389f0;
+    --viz-2: #d95926;
+    --viz-3: #199e70;
+    --viz-4: #c98500;
     /* Lifted against the dark surface: emerald-600 and amber-500 sit too close
        to the background at 40%/50% lightness to read as a status. */
     --success: 158 58% 52%;
     --success-foreground: 222 47% 9%;
     --warning: 38 90% 60%;
     --warning-foreground: 222 47% 9%;
+    --warning-text: 38 90% 60%;
     --border: 217 28% 24%;
     --input: 217 28% 24%;
     --field: 217 33% 18%;
-    --ring: 200 70% 52%;
+    --ring: 236 75% 74%;
     --sidebar-bg: 222 47% 9%;
     --sidebar-fg: 210 40% 98%;
-    --sidebar-active: 200 70% 52%;
+    --sidebar-active: 236 75% 74%;
     --sidebar-hover: 217 33% 20%;
     --brand-ink: 222 47% 8%;
     --brand-ink-foreground: 210 40% 92%;
     --sidebar-background: 222 47% 9%;
     --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 200 70% 52%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-primary-icon: 0 0% 100%;
+    --sidebar-primary: 236 75% 74%;
+    --sidebar-primary-foreground: 222 47% 9%;
+    --sidebar-primary-icon: 222 47% 9%;
     --sidebar-muted: 215 15% 50%;
     --sidebar-accent: 217 33% 20%;
-    --sidebar-accent-foreground: 200 85% 72%;
+    --sidebar-accent-foreground: 236 90% 84%;
     --sidebar-border: 217 28% 24%;
-    --sidebar-ring: 200 70% 52%;
+    --sidebar-ring: 236 75% 74%;
+  }
   }
 }
 
@@ -227,3 +250,8 @@
    compare them down the column. Matters most on the recharge follow-up and the
    §10 reports, where amounts stack. */
 .eco-nums { font-variant-numeric: tabular-nums; }
+
+/* Codes and document numbers in the app font with even-width digits, so columns of them line up. */
+@layer utilities {
+  .font-mono { font-variant-numeric: tabular-nums; }
+}

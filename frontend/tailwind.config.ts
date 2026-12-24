@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import { navy, status, statusPlugin } from "./tailwind.status";
 
 export default {
   darkMode: ["class"],
@@ -13,23 +14,32 @@ export default {
       },
     },
     extend: {
+      // Amber, red, green… boxes, their borders and their text: the same class is right in light and dark.
+      backgroundColor: status.background,
+      gradientColorStops: status.background,
+      borderColor: status.border,
+      textColor: { ...status.text, warning: "hsl(var(--warning-text))" },
       fontFamily: {
         sans: ["Inter", "system-ui", "Segoe UI", "Roboto", "sans-serif"],
+        // Document numbers, codes and keys: the same font as the text, not a typewriter one.
+        mono: ["Inter", "system-ui", "Segoe UI", "Roboto", "sans-serif"],
       },
       colors: {
         ink: {
           DEFAULT: "#0f1729",
           deep: "#0f1729",
         },
+        // The brand navy. The numbered steps (bg-sky-50, text-sky-700…) are navy too, so no page shows a sky blue.
         sky: {
-          DEFAULT: "#2ea0da",
-          dark: "#1f7fb3",
-          light: "#6cc3ec",
+          DEFAULT: "#2e3192",
+          dark: "#23266f",
+          light: "#7b80dd",
+          ...navy,
         },
         flare: "#ff1f5a",
         surface: {
           DEFAULT: "#ffffff",
-          tint: "#f3f8fc",
+          tint: "#f5f5fc",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -137,5 +147,5 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [require("tailwindcss-animate"), statusPlugin],
 } satisfies Config;

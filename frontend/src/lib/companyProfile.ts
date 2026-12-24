@@ -9,7 +9,7 @@ export type CompanyProfile = {
   bankName: string; bankAccount: string; bankIfsc: string; bankBranch: string;
   /** Default per-cent used by a tax invoice when a line names no rate. */
   gstRate: number;
-  /** MP TV's own state code — decides CGST+SGST against IGST. Migration 160. */
+  /** The business's own state code — decides CGST+SGST against IGST. Migration 160. */
   placeOfSupply: string;
   /** Default terms printed on sales and purchase documents (migration 207). Each document may override its own. */
   salesTerms: string;
@@ -17,7 +17,7 @@ export type CompanyProfile = {
 };
 
 const FALLBACK: CompanyProfile = {
-  name: "Your Company", subtitle: "", logo: "", primaryColor: "#2ea0da", gstin: "", email: "", phone: "", address: "",
+  name: "Your Company", subtitle: "", logo: "", primaryColor: "#2e3192", gstin: "", email: "", phone: "", address: "",
   bankName: "", bankAccount: "", bankIfsc: "", bankBranch: "",
   gstRate: 18, placeOfSupply: "33", salesTerms: "", purchaseTerms: "",
 };
@@ -35,7 +35,7 @@ export async function loadCompanyProfile(): Promise<CompanyProfile> {
       name: d.company_name || "Your Company",
       subtitle: d.company_subtitle || "",
       logo: d.company_logo || "",
-      primaryColor: d.company_primary_color || "#2ea0da",
+      primaryColor: d.company_primary_color || "#2e3192",
       gstin: d.gstin || "",
       email: d.company_email || "",
       phone: d.company_phone || "",

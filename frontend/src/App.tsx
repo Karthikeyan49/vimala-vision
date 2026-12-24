@@ -1,6 +1,8 @@
 /* The shell's surfaces. Applied from here because the sidebar, the top bar
    and the layout are all on the never-touch list — see the file itself. */
 import "@/styles/app-shell.css";
+import "@/styles/enterprise.css";
+import { applySkin } from "@/lib/uiSkin";
 import { lazy, Suspense, useEffect } from "react";
 import { RouterProvider, createBrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -416,6 +418,9 @@ function LoginRoute() {
  * working exactly as they did; only the router that owns the history changes.
  */
 function AppShell() {
+  const { pathname } = useLocation();
+  useEffect(() => { applySkin(pathname); }, [pathname]);
+
   return (
     <AuthProvider>
       <VersionWatcher />

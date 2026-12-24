@@ -1,0 +1,45 @@
+/*
+ * Print pages (customer card, measurement sheet, bill, purchase order).
+ *
+ * The app shell clamps html/body to the viewport with overflow hidden so <main>
+ * is the only scroll container. A print route has no shell, so on screen the
+ * PrintLayout root scrolls itself, and on paper everything is released to flow
+ * across pages. The @page size is emitted by PrintLayout per document.
+ */
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Toasts and the floating table scrollbar are screen furniture. */
+  [data-sonner-toaster],
+  [data-radix-toast-viewport] {
+    display: none !important;
+  }
+
+  .print-sheet {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+}
+
+/* Keep a block (a garment's measurements, a totals box) on one page. */
+.print-avoid-break {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Start a new sheet (e.g. one measurement sheet per garment). */
+.print-page-break {
+  break-before: page;
+  page-break-before: always;
+}
