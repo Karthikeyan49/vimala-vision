@@ -493,7 +493,7 @@ export default function MachineDetail() {
                   id="asset-maintenance-notes"
                   value={maintenanceNotes}
                   onChange={(event) => setMaintenanceNotes(event.target.value)}
-                  placeholder="Work completed, vendor, reference… (optional)"
+                  placeholder="Work completed, supplier, reference… (optional)"
                 />
               </div>
             </div>

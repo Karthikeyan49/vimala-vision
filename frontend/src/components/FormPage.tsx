@@ -54,6 +54,8 @@ export interface FormPageProps {
   className?: string;
   /** The surrounding EditDialog supplies the title and card treatment. */
   embedded?: boolean;
+  /** A summary beside the form on wide screens, under it on narrow ones. */
+  summary?: ReactNode;
 }
 
 export function FormPage({
@@ -67,6 +69,7 @@ export function FormPage({
   children,
   className,
   embedded = false,
+  summary,
 }: FormPageProps) {
   if (embedded) {
     return (
@@ -111,13 +114,16 @@ export function FormPage({
         {actions && <div className="shrink-0 flex items-center gap-2">{actions}</div>}
       </div>
 
-      <div className={cn("bg-card rounded-xl border shadow-sm", className)}>
-        <div className="p-4 md:p-6">{children}</div>
-        {footer && (
-          <div className="flex items-center justify-start gap-2 px-4 py-3 md:px-6">
-            {footer}
-          </div>
-        )}
+      <div className={cn(summary && "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]")}>
+        <div className={cn("bg-card rounded-xl border shadow-sm", className)}>
+          <div className="p-4 md:p-6">{children}</div>
+          {footer && (
+            <div className="flex items-center justify-start gap-2 px-4 py-3 md:px-6">
+              {footer}
+            </div>
+          )}
+        </div>
+        {summary && <aside className="space-y-4">{summary}</aside>}
       </div>
     </div>
   );

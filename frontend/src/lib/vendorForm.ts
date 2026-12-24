@@ -72,7 +72,7 @@ export function vendorPayload(form: VendorFormValues) {
 
 /** Shared validation, so the page and the dialog reject the same things. */
 export function vendorFormError(form: VendorFormValues): string | null {
-  if (!form.name.trim()) return "Vendor name is required";
+  if (!form.name.trim()) return "Supplier name is required";
   // Optional here — but if one is typed it has to be a number that dials.
   if (form.phone && !isValidPhone(form.phone)) return PHONE_ERROR;
   return null;

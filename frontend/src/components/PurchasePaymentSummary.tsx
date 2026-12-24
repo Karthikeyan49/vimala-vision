@@ -108,7 +108,7 @@ export function PurchasePaymentSummary({ prId, plan, total, hasVendor, readOnly,
           <Button
             variant="outline" size="sm" className="w-full gap-1.5"
             disabled={!hasVendor}
-            title={hasVendor ? undefined : "This purchase has no vendor to pay"}
+            title={hasVendor ? undefined : "This purchase has no supplier to pay"}
             onClick={openDialog}
           >
             <Wallet className="h-4 w-4" /> Record payment

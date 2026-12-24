@@ -70,7 +70,7 @@ export function VendorFormDialog({ open, onOpenChange, vendor, initialName, onSa
         ? await vendorApi.update(vendor.id, payload)
         : await vendorApi.create(payload);
 
-      toast.success(vendor ? "Vendor updated" : `${payload.name} added to the vendor list`);
+      toast.success(vendor ? "Supplier updated" : `${payload.name} added to the supplier list`);
       onOpenChange(false);
       if (res.data) onSaved(res.data);
     } catch (err) {
@@ -110,7 +110,7 @@ export function VendorFields({ form, set }: {
 }) {
   return (
       <FormGrid>
-        <FormRow label="Vendor name" required htmlFor="ven-name">
+        <FormRow label="Supplier name" required htmlFor="ven-name">
           <Input id="ven-name" value={form.name} onChange={(e) => set("name", e.target.value)}
                  placeholder="e.g. Sun Cables" />
         </FormRow>

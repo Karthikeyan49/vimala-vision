@@ -388,7 +388,7 @@
   .record-list [data-list-pager] > div { align-items: flex-start; flex-direction: column; }
 }
 
-/* ── Raymond additions ────────────────────────────────────────────────────── */
+/* ── Page additions ────────────────────────────────────────────────────── */
 
 /* The Operators pill: a dot of its own colour before the label. */
 .record-list tbody td [data-list-status] {
@@ -422,7 +422,7 @@
 
 .record-list thead th[data-list-actions] { text-align: right; }
 
-/* ── Raymond additions: worksheets on the list skin ───────────────────────────
+/* ── Page additions: worksheets on the list skin ───────────────────────────
  *
  * The dashboard, reports, the work queue and the outward / inward screens are
  * registers with panels around them. Their panels take the Operator heading —

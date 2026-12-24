@@ -387,7 +387,7 @@ export function ServiceStepDialog({ open, onOpenChange, step, serviceCase, onDon
                   options={vendors.map((v) => ({ value: String(v.id), label: v.name, hint: v.vendor_code || undefined }))}
                   value={vendorId}
                   onChange={(v) => { setVendorId(v); if (v) setCentre(""); }}
-                  placeholder={vendors.length ? "Pick a vendor…" : "No vendors on record — type the name below"}
+                  placeholder={vendors.length ? "Pick a supplier…" : "No suppliers on record — type the name below"}
                 />
                 <Input value={centre} disabled={!!vendorId} placeholder="…or type the service centre's name"
                        onChange={(e) => { setCentre(e.target.value); if (e.target.value) setVendorId(""); }} />
@@ -561,7 +561,7 @@ export function OldStockServiceDialog({ open, onOpenChange, unit, onDone }: {
               options={vendors.map((v) => ({ value: String(v.id), label: v.name, hint: v.vendor_code || undefined }))}
               value={vendorId}
               onChange={(v) => { setVendorId(v); if (v) setCentre(""); }}
-              placeholder={vendors.length ? "Pick a vendor…" : "No vendors on record — type the name below"}
+              placeholder={vendors.length ? "Pick a supplier…" : "No suppliers on record — type the name below"}
             />
             <Input value={centre} disabled={!!vendorId} placeholder="…or type the service centre's name"
                    onChange={(e) => { setCentre(e.target.value); if (e.target.value) setVendorId(""); }} />

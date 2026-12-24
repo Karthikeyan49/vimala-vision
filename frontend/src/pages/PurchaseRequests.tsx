@@ -67,7 +67,7 @@ export default function PurchaseRequests() {
     /* The fields the matching report offers and this list did not. Already
        on the row; nothing extra is fetched to write them out. */
     { key: "requested_by", label: "Requested by", value: (r) => r.requested_by_name ?? "", offByDefault: true },
-    { key: "vendor",   label: "Vendor",    value: (r) => r.vendor_name ?? r.vendor ?? "", offByDefault: true },
+    { key: "vendor",   label: "Supplier",    value: (r) => r.vendor_name ?? r.vendor ?? "", offByDefault: true },
     { key: "taxable",  label: "Taxable",   value: (r) => String(r.taxable_total ?? 0), offByDefault: true },
     { key: "tax",      label: "Tax",       value: (r) => String(r.tax_total ?? 0), offByDefault: true },
     { key: "notes",    label: "Notes",     value: (r) => r.notes ?? "", offByDefault: true },

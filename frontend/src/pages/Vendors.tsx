@@ -87,7 +87,7 @@ export default function Vendors() {
   };
   const exportColumns: Array<ExportColumn<Vendor>> = [
     { key: "code", label: "Code", value: (r) => r.vendor_code },
-    { key: "vendor", label: "Vendor", value: (r) => r.name },
+    { key: "vendor", label: "Supplier", value: (r) => r.name },
     { key: "contact", label: "Contact person", value: (r) => r.contact_person, offByDefault: true },
     { key: "phone", label: "Phone", value: (r) => r.phone, offByDefault: true },
     { key: "gstin", label: "GSTIN", value: (r) => r.gstin, offByDefault: true },
@@ -116,7 +116,7 @@ export default function Vendors() {
     <RecordListPage>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Vendors</h1>
+          <h1 className="text-2xl font-bold text-foreground">Suppliers</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Who MP TV buys from, what has been bought, and what is still owed.
           </p>
@@ -125,14 +125,14 @@ export default function Vendors() {
           <Button onClick={() => navigate("/vendors/new")}>
             <Plus className="h-4 w-4" /> Add Vendor
           </Button>
-          <ExportMenu onExport={() => setExportOpen(true)} ariaLabel="More vendor actions" />
+          <ExportMenu onExport={() => setExportOpen(true)} ariaLabel="More supplier actions" />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <StatCard title="Vendors" value={String(list.pagination?.total ?? list.rows.length)}
+        <StatCard title="Suppliers" value={String(list.pagination?.total ?? list.rows.length)}
                   subtitle="on the list" icon={Building2} />
-        <StatCard title="Owed to vendors" value={inr(owed)}
+        <StatCard title="Owed to suppliers" value={inr(owed)}
                   subtitle="bills not yet settled" icon={IndianRupee}
                   subtitleColor={owed > 0 ? "primary" : "muted"} />
       </div>
@@ -141,7 +141,7 @@ export default function Vendors() {
       <div data-list-card="" className="bg-card rounded-xl border shadow-sm">
         <div data-list-filters="" className="p-4 border-b flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
           <div>
-            <h2 className="text-base font-semibold text-card-foreground">All vendors</h2>
+            <h2 className="text-base font-semibold text-card-foreground">All suppliers</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {inr(bought)} bought from the vendors on this page
             </p>
@@ -169,7 +169,7 @@ export default function Vendors() {
             <thead>
               <tr className="border-b bg-muted/50">
                 <SortableHeader label="Code"   sortKey="code"   activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
-                <SortableHeader label="Vendor" sortKey="name"   activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
+                <SortableHeader label="Supplier" sortKey="name"   activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">Contact</th>
                 <SortableHeader label="City"   sortKey="city"   activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <th className="text-left py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">GSTIN</th>
@@ -189,7 +189,7 @@ export default function Vendors() {
               ))}
 
               {!list.loading && list.rows.length === 0 && (
-                <EmptyTableRow colSpan={9} message="No vendors yet" />
+                <EmptyTableRow colSpan={9} message="No suppliers yet" />
               )}
 
               {!list.loading && list.rows.map((v) => (
@@ -311,7 +311,7 @@ export default function Vendors() {
         open={exportOpen}
         onOpenChange={setExportOpen}
         reportKey="list-vendors"
-        title="Vendors"
+        title="Suppliers"
         filename={`mptv-vendors-${new Date().toISOString().slice(0, 10)}`}
         columns={exportColumns}
         rows={list.rows}

@@ -62,7 +62,7 @@ export default function VendorDetail() {
       const res = await vendorApi.get(id);
       setVendor(res.data);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Vendor not found");
+      toast.error(err instanceof Error ? err.message : "Supplier not found");
       navigate("/vendors");
     } finally {
       setLoading(false);
@@ -91,7 +91,7 @@ export default function VendorDetail() {
           is due. All four were previously only in the card below. */}
       <RecordProfileHeader
         backTo="/vendors"
-        backLabel="Vendors"
+        backLabel="Suppliers"
         crumb={vendor.vendor_code || vendor.name}
         icon={Factory}
         eyebrow={vendor.vendor_code}
@@ -149,7 +149,7 @@ export default function VendorDetail() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <SectionCard title="Purchases" subtitle="Bills raised against this vendor">
+          <SectionCard title="Purchases" subtitle="Bills raised against this supplier">
             <ScrollableX>
               <table className="w-full text-sm">
                 <thead>
@@ -163,7 +163,7 @@ export default function VendorDetail() {
                 </thead>
                 <tbody>
                   {vendor.purchases.length === 0 && (
-                    <EmptyTableRow colSpan={5} message="Nothing has been bought from this vendor yet" />
+                    <EmptyTableRow colSpan={5} message="Nothing has been bought from this supplier yet" />
                   )}
                   {purchasePaging.rows.map((p) => (
                     <tr key={p.id} className={ROW_OPEN_CLASS}
@@ -204,7 +204,7 @@ export default function VendorDetail() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    {["Date", "Entry", "Method", "Reference", "Purchase / charge", "Payment / credit", "Vendor balance"].map((h, i) => (
+                    {["Date", "Entry", "Method", "Reference", "Purchase / charge", "Payment / credit", "Supplier balance"].map((h, i) => (
                       <th key={h} className={cn(
                         "py-3 px-4 text-xs font-medium uppercase tracking-wider text-muted-foreground whitespace-nowrap",
                         i >= 4 ? "text-right" : "text-left",
@@ -216,7 +216,7 @@ export default function VendorDetail() {
                 </thead>
                 <tbody>
                   {vendor.ledger.length === 0 && (
-                    <EmptyTableRow colSpan={7} message="No money has moved with this vendor yet" />
+                    <EmptyTableRow colSpan={7} message="No money has moved with this supplier yet" />
                   )}
                   {ledgerPaging.rows.map((l) => (
                     <tr key={l.id} className="border-b">
@@ -257,7 +257,7 @@ export default function VendorDetail() {
         </div>
 
         <div className="space-y-6">
-          <SectionCard title="Vendor">
+          <SectionCard title="Supplier">
             <DetailFieldGrid>
               <InlineField label="Code"           value={vendor.vendor_code} />
               <InlineField label="Contact person" value={vendor.contact_person} />

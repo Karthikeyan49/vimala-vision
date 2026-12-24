@@ -89,7 +89,7 @@ export default function VendorForm() {
       const res = isEdit && id
         ? await vendorApi.update(id, payload)
         : await vendorApi.create(payload);
-      toast.success(isEdit ? "Vendor updated" : `${payload.name} added to the vendor list`);
+      toast.success(isEdit ? "Supplier updated" : `${payload.name} added to the supplier list`);
       // The purchase pickers read this list too.
       publishDataChange("vendors", "purchase_requests");
       // markFormSaved before setDirty, not instead of it: the state update is
@@ -111,7 +111,7 @@ export default function VendorForm() {
       title={isEdit ? `Edit ${name || "Vendor"}` : "New Vendor"}
       description={
         isEdit
-          ? "Changes apply everywhere this vendor appears, including purchases already raised."
+          ? "Changes apply everywhere this supplier appears, including purchases already raised."
           : "Add a supplier so purchase lines can be raised against them."
       }
       backLabel={isEdit ? "Vendor" : "Vendors"}
@@ -131,7 +131,7 @@ export default function VendorForm() {
       }
     >
       {loading ? (
-        <div className="space-y-5" aria-label="Loading vendor">
+        <div className="space-y-5" aria-label="Loading supplier">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="grid gap-4 sm:grid-cols-2">
               <Skeleton className="h-9 w-full" />

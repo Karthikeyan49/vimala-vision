@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import {
   Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from "@/components/ui/command";
@@ -36,6 +36,7 @@ export interface ComboOption {
 export function RecordCombobox({
   value, onChange, options, placeholder = "Select…", searchPlaceholder = "Type to search…",
   emptyText = "Nothing matches", disabled = false, id, className, onSearch, loading = false,
+  createLabel, onCreate,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -60,6 +61,12 @@ export function RecordCombobox({
    */
   onSearch?: (term: string) => void;
   loading?: boolean;
+  /**
+   * The "New …" line at the top of the list, e.g. "New supplier". The parent opens the record's
+   * pop-up, saves and selects it, so nothing already typed on the form is lost.
+   */
+  createLabel?: string;
+  onCreate?: (term: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
@@ -142,10 +149,18 @@ export function RecordCombobox({
             ref={searchRef}
             placeholder={searchPlaceholder}
             className="h-10"
-            value={serverSide ? term : undefined}
-            onValueChange={serverSide ? (v) => { setTerm(v); onSearch!(v); } : undefined}
+            value={term}
+            onValueChange={(v) => { setTerm(v); onSearch?.(v); }}
           />
           <CommandList className="max-h-64 overflow-y-auto">
+            {onCreate && createLabel && (
+              <CommandGroup>
+                {/* The typed text is in the value so cmdk's filter never hides this line. */}
+                <CommandItem value={`__new__ ${term}`} onSelect={() => { setOpen(false); onCreate(term.trim()); }} className="gap-2 text-primary">
+                  <Plus className="h-4 w-4 shrink-0" /> {createLabel}
+                </CommandItem>
+              </CommandGroup>
+            )}
             {loading ? (
               <div className="py-6 text-center text-sm text-muted-foreground">Searching…</div>
             ) : (

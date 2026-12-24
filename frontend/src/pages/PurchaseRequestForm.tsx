@@ -553,7 +553,7 @@ export default function PurchaseRequestForm() {
     // An ORDER needs a vendor and a price on every line: a payment posts to the
     // vendor's ledger, and the PO is what the vendor is asked to supply against.
     // A REQUEST needs neither — the purchasing desk fills them in when confirming.
-    if (asOrder && !vendorId) { toast.error("Choose a vendor for this order"); return; }
+    if (asOrder && !vendorId) { toast.error("Choose a supplier for this order"); return; }
 
     const items = buildItems();
     if (items.length === 0) { toast.error("Add at least one item"); return; }
@@ -586,7 +586,7 @@ export default function PurchaseRequestForm() {
         message = `Purchase order ${res.data?.po_number ?? ""} created`.replace("  ", " ");
       } else if (mode === "confirm") {
         const res = await purchaseOrderApi.confirm(id!, payload);
-        message = `Confirmed as ${res.data?.po_number ?? "a purchase order"} — send it to the vendor next`;
+        message = `Confirmed as ${res.data?.po_number ?? "a purchase order"} — send it to the supplier next`;
       } else if (mode === "order-edit") {
         await purchaseOrderApi.update(id!, payload);
         message = "Purchase order updated";
@@ -649,11 +649,11 @@ export default function PurchaseRequestForm() {
 
   const close = () => navigate(editing && id ? `${base}/${id}` : base, { replace: true });
   const HEADING: Record<Mode, { title: string; subtitle: string }> = {
-    "request-new":  { title: "New Purchase Request", subtitle: "What is needed and roughly what it costs. The purchasing desk picks the vendor and confirms it as an order." },
+    "request-new":  { title: "New Purchase Request", subtitle: "What is needed and roughly what it costs. The purchasing desk picks the supplier and confirms it as an order." },
     "request-edit": { title: `Edit ${prNumber}`, subtitle: "Changes go to the purchasing desk when you submit." },
     "order-new":    { title: "New Purchase Order", subtitle: "An order placed directly, without a request. It gets its PO number as soon as it is saved." },
     "confirm":      { title: `Review ${prNumber}`, subtitle: `Raised by ${requestedBy || "—"}. Fix anything that needs fixing, then confirm it as a purchase order.` },
-    "order-edit":   { title: `Edit ${poNumber || prNumber}`, subtitle: "Corrections to a confirmed order. Re-send it to the vendor if what they were sent has changed." },
+    "order-edit":   { title: `Edit ${poNumber || prNumber}`, subtitle: "Corrections to a confirmed order. Re-send it to the supplier if what they were sent has changed." },
   };
   const form = (
     <div className="space-y-6">
@@ -682,7 +682,7 @@ export default function PurchaseRequestForm() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pr-vendor">
-              {asOrder ? <>Vendor <span className="text-destructive">*</span></> : "Preferred vendor (optional)"}
+              {asOrder ? <>Supplier <span className="text-destructive">*</span></> : "Preferred supplier (optional)"}
             </Label>
             <VendorPicker
               id="pr-vendor"
@@ -696,7 +696,7 @@ export default function PurchaseRequestForm() {
           {mode === "order-edit" && (
             <div className="space-y-1.5">
               <Label htmlFor="pr-bill">Supplier bill / invoice number</Label>
-              <Input id="pr-bill" placeholder="From the vendor's bill" value={billNo} onChange={(e) => setBillNo(e.target.value)} />
+              <Input id="pr-bill" placeholder="From the supplier's bill" value={billNo} onChange={(e) => setBillNo(e.target.value)} />
             </div>
           )}
         </div>
@@ -864,7 +864,7 @@ export default function PurchaseRequestForm() {
       )}
 
       {mode === "confirm" && (
-        <SectionCard title="Remark for the requester" subtitle="Optional. Shown on the order, e.g. why a quantity or vendor was changed.">
+        <SectionCard title="Remark for the requester" subtitle="Optional. Shown on the order, e.g. why a quantity or supplier was changed.">
           <Textarea rows={2} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} maxLength={500} />
         </SectionCard>
       )}

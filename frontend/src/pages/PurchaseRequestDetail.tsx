@@ -195,7 +195,7 @@ export default function PurchaseRequestDetail() {
           ? `From request ${pr.pr_number} · ${formatDate(pr.request_date)}`
           : formatDate(pr.request_date)}
         facts={[
-          { icon: Factory, label: "Vendor", value: pr.vendor_name ?? pr.vendor ?? "" },
+          { icon: Factory, label: "Supplier", value: pr.vendor_name ?? pr.vendor ?? "" },
           { icon: Receipt, label: isOrder ? "Supplier bill" : "Needed by",
             value: isOrder ? (pr.bill_no || "") : (pr.needed_by ? formatDate(pr.needed_by) : "") },
           { icon: IndianRupee, label: "Total", value: inr(pr.estimated_total) },
@@ -299,7 +299,7 @@ export default function PurchaseRequestDetail() {
       >
         <p className="text-sm text-muted-foreground">
           {rejectMode === "cancel"
-            ? "The order is closed and its payable is taken off the vendor's ledger. If it was already sent, tell the vendor too."
+            ? "The order is closed and its payable is taken off the supplier's ledger. If it was already sent, tell the supplier too."
             : `It goes back to ${pr.requested_by_name ?? "the requester"} to fix and resubmit.`}
         </p>
         <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500}

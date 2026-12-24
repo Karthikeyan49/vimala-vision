@@ -68,7 +68,7 @@ export default function PurchaseOrders() {
     { key: "po", label: "PO No.", value: (r) => r.po_number ?? "" },
     { key: "pr", label: "Request No.", value: (r) => (r.origin === "order" ? "" : r.pr_number) },
     { key: "date", label: "Date", value: (r) => r.confirmed_at?.slice(0, 10) ?? r.request_date },
-    { key: "vendor", label: "Vendor", value: (r) => r.vendor_name ?? r.vendor ?? "" },
+    { key: "vendor", label: "Supplier", value: (r) => r.vendor_name ?? r.vendor ?? "" },
     { key: "items", label: "Items", value: (r) => r.item_summary ?? String(r.item_count ?? 0) },
     { key: "total", label: "Total", value: (r) => Number(r.estimated_total ?? 0) },
     { key: "status", label: "Status", value: (r) => purchaseStatusLabel(r) },
@@ -163,7 +163,7 @@ export default function PurchaseOrders() {
                   ? <SortableHeader label="PO No." sortKey="po_number" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                   : <SortableHeader label="Request No." sortKey="pr_number" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />}
                 <SortableHeader label={tab === "orders" ? "Raised as" : "Requested by"} />
-                <SortableHeader label="Vendor" />
+                <SortableHeader label="Supplier" />
                 <SortableHeader label="Items" />
                 <SortableHeader label="Total" sortKey="total" activeSort={list.sort} dir={list.dir} onSort={list.toggleSort} />
                 <SortableHeader label={tab === "orders" ? "Status" : "Needed by"} />

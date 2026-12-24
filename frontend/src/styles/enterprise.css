@@ -1,11 +1,10 @@
 /*
- * The enterprise look — dense, flat, square, quiet (SAP / Oracle / NetSuite). Taken as-is from
- * diamond-fencing (frontend/src/styles/enterprise.css), the reference design for this ERP.
+ * The office look: dense, flat, square and quiet.
  *
  * ## The switch
  *
  * Every rule hangs off `html[data-ui="enterprise"]`, set by lib/uiSkin.ts for the ERP
- * screens only — the phone apps (/staff-app, /unit-app, /stall-app) and the sign-in page never
+ * screens only — the phone apps (/tech) and the sign-in page never
  * get the attribute, so they keep the soft phone look. Remove this file's import in App.tsx and the
  * ERP is the soft skin it was before; nothing else was rewritten to get here.
  *
@@ -362,7 +361,7 @@ html[data-ui="enterprise"] [role="tablist"].bg-muted:not([data-segmented]):not([
 }
 html[data-ui="enterprise"] [data-detail-tabs] { border-radius: 0.3rem; }
 
-/* ── RV Clothing additions ────────────────────────────────────────────────── */
+/* ── Page additions ────────────────────────────────────────────────── */
 
 /* The blueprint code chip beside a page title stays a quiet square tag. */
 html[data-ui="enterprise"] main h1 + span.font-mono { border-radius: 0.2rem; }
