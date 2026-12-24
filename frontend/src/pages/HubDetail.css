@@ -2,7 +2,6 @@
 
 /* Hub detail only. The application shell, top bar and navigation are not
    targeted here. This page is an information sheet, not a dashboard. */
-.hub-detail-page { --primary: 213 96% 49%; --ring: 213 96% 49%; }
 .hub-detail-page > header { box-shadow: none; }
 .hub-detail-summary > div { min-height: 6.4rem; padding: 1rem; border-radius: .65rem; box-shadow: 0 1px 2px rgb(15 23 42 / .025); }
 .hub-detail-summary > div p:first-child { font-size: .78rem; }

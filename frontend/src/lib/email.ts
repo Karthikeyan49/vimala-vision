@@ -3,7 +3,7 @@
  *
  * ## Why this file exists at all
  *
- * Every email field in MP TV was a plain `<Input type="email">`, and that is
+ * Every email field in the business was a plain `<Input type="email">`, and that is
  * the whole of the validation that was happening. It is worth being precise
  * about what the browser does with that, because it looks like validation and
  * is not:
@@ -57,7 +57,7 @@ export const EMAIL_ERROR = "Enter a valid email address, like name@company.com";
  *                still on screen, rather than the save failing later.
  *
  * It is not RFC 5322, and nothing in practice is: the RFC permits quoted local
- * parts and bracketed IP literals no MP TV record will ever hold, and a regex
+ * parts and bracketed IP literals no the business record will ever hold, and a regex
  * that admits them admits far more typos.
  */
 const EMAIL_PATTERN =
@@ -76,7 +76,7 @@ export function isValidEmail(value: string | null | undefined): boolean {
 /**
  * Blank is fine, anything else has to be real.
  *
- * Nearly every email field in MP TV is optional — an operator who has never
+ * Nearly every email field in the business is optional — an operator who has never
  * given one is normal — so this is the check a form wants, and "required" is
  * spelt out separately by the handful of forms that mean it.
  */

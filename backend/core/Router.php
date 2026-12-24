@@ -96,7 +96,7 @@ class Router
         }
 
         // The template's 'customer', 'employee', 'platform' and 'dealer' guards
-        // are gone with their portals: MP TV has staff logins only. A route
+        // are gone with their portals: the business has staff logins only. A route
         // still naming one falls through to the refusal below.
         if ($auth === true || $auth === 'auth') {
             AuthMiddleware::handle($request);

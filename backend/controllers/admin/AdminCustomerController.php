@@ -104,7 +104,7 @@ class AdminCustomerController
 
         // §5 — a Field Technician sees the customers they have been sent to, and
         // no others. Without this the role could pull the whole customer master
-        // — every name, phone and address MP TV holds — and the list page's CSV
+        // — every name, phone and address the business holds — and the list page's CSV
         // export would hand it over as a file. Applied before the query filters
         // so no combination of parameters can widen it back out.
         if ($ownId = Mptv::scopeToOwnEmployee($request)) {

@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
  * problem, it does not decide what happens on save.
  *
  * (The Kynetropo template's `PhoneInput`, with its country-code dropdown and a
- * `phone_code` column beside every `phone`, is not what MP TV has: every number
+ * `phone_code` column beside every `phone`, is not what the business has: every number
  * here is Indian and the schema keeps one column. `src/lib/phone.ts` sets out
  * what the existing data says about that.)
  */

@@ -195,7 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   /**
-   * Ask the server which MP TV role this login holds. It cannot come from
+   * Ask the server which the business role this login holds. It cannot come from
    * /auth/login: a staff member's role lives on their employee record, not on
    * `users`, so only /admin/me can resolve it. Stored alongside the session so a
    * page refresh does not briefly draw the full admin sidebar to a technician.
@@ -335,7 +335,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string, signOutSessionId?: number): Promise<LoginResult> => {
     try {
-      // Accept either an email or a phone number as the identifier — MP TV
+      // Accept either an email or a phone number as the identifier — the business
       // field staff frequently have no email at all.
       const identifier = email.trim();
       const credentials = identifier.includes("@")

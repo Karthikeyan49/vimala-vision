@@ -2,7 +2,7 @@ import type jsPDF from "jspdf";
 import type { CompanyProfile } from "@/lib/companyProfile";
 
 /**
- * The parts of an MP TV document that are the same on every PDF: the letterhead
+ * The parts of an the business document that are the same on every PDF: the letterhead
  * (logo with the company's details beside it) and the terms & conditions block.
  *
  * Both the sale invoice and the purchase order draw through here, so the logo

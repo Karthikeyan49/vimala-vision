@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV recharge plans — a name and a monthly amount a customer subscribes to.
+ * the business recharge plans — a name and a monthly amount a customer subscribes to.
  *
  * The plan drives the customer's recharge_amount (see AdminCustomerController),
  * so recording a recharge becomes "renew this customer's plan" rather than

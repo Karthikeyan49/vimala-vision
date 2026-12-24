@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV single company wallet (migration 201).
+ * the business single company wallet (migration 201).
  *
  * GET  /admin/wallet               — the balance plus recent movements
  * POST /admin/wallet/topup         — add funds { amount, notes?, reference? }

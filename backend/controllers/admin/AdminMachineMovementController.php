@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Machine Movement Controller (req.md §6.5)
+ * the business — Machine Movement Controller (req.md §6.5)
  *
  * "When a Field Technician takes a machine out for a problem, log out and in
  *  with the technician name."

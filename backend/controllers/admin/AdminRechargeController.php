@@ -2,17 +2,17 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Recharge Controller (req.md §8)
+ * the business — Recharge Controller (req.md §8)
  *
- * §8.1 originally had MP TV collecting from Operators AND Direct Customers, and
+ * §8.1 originally had the business collecting from Operators AND Direct Customers, and
  * this controller carried a `payer_type` discriminator to tell them apart. The
- * client has since corrected the rule: **MP TV bills customers only. Operators
+ * client has since corrected the rule: **the business bills customers only. Operators
  * are never billed.** Migration 128 dropped `payer_type` and `operator_id` with
  * the distinction, so there is one kind of payer here and no branch to pick it.
  *
  * The customer side was also filtered on `customers.belongs_to = 'direct'`.
  * Migration 116 dropped that column when it severed operators from customers —
- * every customer is MP TV's own now, so the filter is gone rather than restored.
+ * every customer is our own now, so the filter is gone rather than restored.
  *
  * §8.2 — the follow-up report answers one question: for a period, who has
  * recharged and who has not.

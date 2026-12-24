@@ -132,7 +132,7 @@ export default function OperationsDashboard() {
    * ── Keeping the page live ────────────────────────────────────────────────
    *
    * The desk leaves this open all day, so it used to re-download every ticket
-   * MP TV has every twenty seconds — the single heaviest recurring read in the
+   * the business has every twenty seconds — the single heaviest recurring read in the
    * app, and paid for once per open tab.
    *
    * It now asks the server what CHANGED and lays those rows over the ones it is
@@ -188,7 +188,7 @@ export default function OperationsDashboard() {
    * three times would make the parts add up to more than the whole. Escalation
    * wins, because it is the thing that changes what anybody does about it.
    *
-   * Resolved work is deliberately NOT a segment. Every ticket MP TV has ever
+   * Resolved work is deliberately NOT a segment. Every ticket the business has ever
    * closed is in this list, so a "Done" slice is four fifths of the ring on any
    * mature install and grows every week — the four segments the desk can act on
    * were squeezed into the last twenty per cent and the chart said nothing.
@@ -269,7 +269,7 @@ export default function OperationsDashboard() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Operations"
+        title="Tickets overview"
         subtitle="The ticket queue right now — what is open, what nobody has picked up, and what has run late."
         action={(
           <div className="flex flex-wrap items-center gap-3">

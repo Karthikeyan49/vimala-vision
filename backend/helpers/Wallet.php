@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV's single company wallet (migration 201).
+ * our single company wallet (migration 201).
  *
  * One balance per tenant. Staff top it up; every recharge draws it down. The
  * running balance is a cached figure on `mptv_wallet`, kept in step with the

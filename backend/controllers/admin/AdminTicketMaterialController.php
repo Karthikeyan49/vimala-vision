@@ -557,7 +557,7 @@ class AdminTicketMaterialController
     /**
      * The picker's options: assets AND stock, each with what is on the shelf.
      *
-     * Assets only, by type, was migration 175's call — but every unit MP TV
+     * Assets only, by type, was migration 175's call — but every unit the business
      * actually carries is stock (ONTs, switches, cable), so the picker offered
      * nothing at all. Now it offers all three, each marked with its kind:
      *

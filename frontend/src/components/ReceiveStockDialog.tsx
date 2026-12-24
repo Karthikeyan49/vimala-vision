@@ -69,7 +69,7 @@ const blankUnits = (owed: number, model: string, lastMaintenance: string): UnitR
   );
 
 /**
- * The service intervals offered at receiving. `yearly` was added for MP TV's
+ * The service intervals offered at receiving. `yearly` was added for our
  * annual-service kit (migration to Mptv::MAINTENANCE_MONTHS). Blank is a real
  * answer — "no schedule" — and is why it leads the list.
  */

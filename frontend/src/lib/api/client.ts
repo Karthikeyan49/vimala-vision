@@ -4,7 +4,7 @@
  * Auth token (set by Login) is read from localStorage and attached as Bearer.
  *
  * The template's mock mode is gone: its canned data only covered template
- * modules MP TV does not have, so it could never stand in for this API.
+ * modules the business does not have, so it could never stand in for this API.
  */
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 

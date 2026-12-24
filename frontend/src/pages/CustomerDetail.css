@@ -1,9 +1,6 @@
-/* Customer account view — scoped so the existing MP TV navigation stays intact. */
+/* Customer account view — scoped so the existing the business navigation stays intact. */
 
 .customer-detail {
-  /* Operator detail uses this deeper blue locally; inherit it through every
-     Customer control, icon, focus state, and primary button as well. */
-  --primary: 213 96% 49%;
   width: 100%;
   min-width: 0;
   padding-bottom: 2rem;
@@ -117,7 +114,7 @@
   place-items: center;
   border: 0;
   border-radius: 9999px;
-  background: linear-gradient(145deg, hsl(207 100% 75%), hsl(var(--primary)) 80%);
+  background: linear-gradient(145deg, hsl(var(--primary) / 0.65), hsl(var(--primary)) 80%);
   box-shadow: inset 0 1px 4px hsl(0 0% 100% / 0.45);
   color: white;
   font-size: 2rem;
@@ -515,4 +512,9 @@ a.customer-contact-item:hover strong { color: hsl(var(--primary)); }
   .customer-panel-heading { padding: 0.75rem; }
   .customer-detail-groups { padding: 0.1rem 0.75rem 0.75rem; }
   .customer-detail-group dl > div { grid-template-columns: 6.2rem minmax(0, 1fr); }
+}
+
+/* The page padding is 1rem on a phone, so the wash must not reach further than that. */
+@media (max-width: 767px) {
+  .customer-profile-shell::before { inset: -1rem -1rem 0; }
 }

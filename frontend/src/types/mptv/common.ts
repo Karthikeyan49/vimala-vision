@@ -1,5 +1,5 @@
 /**
- * MP TV domain types.
+ * the business domain types.
  * Field names mirror exactly what the PHP controllers return — see
  * client-briefs/BRIEF-MPTV.md for where each one comes from in req.md.
  */

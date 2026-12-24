@@ -294,7 +294,7 @@ function ProtectedRoutes() {
           <Route path="/sales/dues/:id"       element={<CustomerDuesDetail />} />
           <Route path="/sales/:id"            element={<SalesOrderDetail />} />
           <Route path="/purchase-requests"    element={<PurchaseRequests />} />
-          {/* Migration 156 — who MP TV buys from. Both create and edit are
+          {/* Migration 156 — who the business buys from. Both create and edit are
           the same dialog: a vendor is small, and the purchase form opens
               that dialog inline when a bill arrives from somebody new. */}
           <Route path="/vendors"              element={<Vendors />} />

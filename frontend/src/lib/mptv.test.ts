@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currentPeriod, humanise, inr, statusClass } from "@/lib/mptv";
 
-describe("MP TV presentation rules", () => {
+describe("the business presentation rules", () => {
   it("formats money with Indian grouping", () => {
     expect(inr(1254000)).toContain("12,54,000");
   });

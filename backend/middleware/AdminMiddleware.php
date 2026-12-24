@@ -5,28 +5,28 @@ declare(strict_types=1);
  * AdminMiddleware — the guard behind every `admin*` route.
  * Must be run AFTER AuthMiddleware has already attached $request->user.
  *
- * MP TV divergence (req.md §5.1, "role-based access control across all modules").
- * MP TV's staff — Executive Manager, Report Manager, Field Technician — sign in
+ * the business divergence (req.md §5.1, "role-based access control across all modules").
+ * our staff — Executive Manager, Report Manager, Field Technician — sign in
  * with `user_type = 'employee'` and carry their role on `employees.staff_role`,
  * not on `users`. They need the admin app, but only parts of it, so this class
  * now admits them under two rules:
  *
  *   1. A staff login passes ONLY a guard that names its role. A bare 'admin'
  *      guard denies them. That default-deny is deliberate: there are ~200 admin
- *      routes here and only the MP TV block has been reviewed for staff access.
+ *      routes here and only the the business block has been reviewed for staff access.
  *      Forgetting to annotate a route leaves it closed, never open.
- *   2. An `admin` user is unaffected. MP TV role names never constrain an admin,
+ *   2. An `admin` user is unaffected. the business role names never constrain an admin,
  *      so annotating a route for staff cannot lock the owner out of it.
  *
- * This is a template file and the only edit MP TV makes to it. The alternative
- * was a role check inside all 54 MP TV controller methods, where one missed
+ * This is a template file and the only edit the business makes to it. The alternative
+ * was a role check inside all 54 the business controller methods, where one missed
  * method fails open — the opposite of what a permission check should do.
  */
 class AdminMiddleware
 {
     private const STAFF_ROLES = ['owner', 'accountant', 'store_keeper', 'hr', 'sales'];
 
-    /** MP TV roles. These live on `employees.staff_role` — see migration 099. */
+    /** the business roles. These live on `employees.staff_role` — see migration 099. */
     private const MPTV_ROLES = [
         'l1_helpdesk', 'l2_technical', 'l3_lead', 'account_manager', 'field_technician',
     ];
@@ -147,7 +147,7 @@ class AdminMiddleware
     }
 
     /**
-     * The signed-in staff member's MP TV role, read from their employee record.
+     * The signed-in staff member's the business role, read from their employee record.
      * Resolved once per request — the guard and the ticket resolution rules in
      * AdminTicketController both ask for it on the same call.
      */

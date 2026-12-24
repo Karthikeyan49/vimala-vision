@@ -201,7 +201,7 @@ export default function Customers() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {/* The customer master is the most sensitive list MP TV holds — every
+          {/* The customer master is the most sensitive list the business holds — every
               name, phone and address. Reading it on screen is one thing; walking
               out with the file is another, so the export is the owner's and the
               L3 Lead's. The server scopes what each role can read in the first
@@ -263,7 +263,7 @@ export default function Customers() {
           />
           <FilterSelect
             icon={Building2}
-            allLabel="All areas"
+            allLabel="All localities"
             value={list.filters.area}
             onChange={(v) => list.setFilter("area", v)}
             options={areas.map((a) => ({ value: a, label: a }))}

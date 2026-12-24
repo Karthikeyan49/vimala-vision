@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * Shell for the Field Technician portal (req.md §3 / §5.1).
  *
  * Deliberately NOT DashboardLayout, and for a different reason than the Operator
- * portal. An operator is kept out of MP TV's modules because they are a separate
+ * portal. An operator is kept out of our modules because they are a separate
  * company. A technician is staff — they were being kept out by a filtered
  * sidebar, which worked, but left them holding a desktop ERP on a phone at a
  * customer's door: a tab strip, a modules dialog, and nine menu items to reach

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Vendors — who MP TV buys from, and what is still owed to them. Migration 156.
+ * Vendors — who the business buys from, and what is still owed to them. Migration 156.
  *
  * GET    /admin/mptv-vendors               — the master list, with rollups
  * POST   /admin/mptv-vendors               — add one (the inline "+" on a purchase)
@@ -16,8 +16,8 @@ declare(strict_types=1);
  * Copied deliberately from `mptv_operator_ledger` (migration 148), which is how
  * this codebase already answers "what is outstanding with this party":
  *
- *     amount > 0   MP TV owes the vendor more   (a purchase was billed)
- *     amount < 0   MP TV owes the vendor less   (a payment went out)
+ *     amount > 0   the business owes the vendor more   (a purchase was billed)
+ *     amount < 0   the business owes the vendor less   (a payment went out)
  *
  * so `SUM(amount)` IS the balance. **Nothing may take ABS() of it** — that turns
  * money we owe into money we are owed, which is the one arithmetic error in a
@@ -28,7 +28,7 @@ declare(strict_types=1);
  *
  * ## "Credit remaining"
  *
- * `credit_limit` is what the vendor extends to MP TV. Remaining credit is the
+ * `credit_limit` is what the vendor extends to the business. Remaining credit is the
  * limit minus what is currently outstanding. A limit of 0 means *not set*, not
  * a limit of zero, so remaining is reported as null there rather than as a
  * misleading negative number.

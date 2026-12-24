@@ -52,7 +52,7 @@ class AdminMptvSaleController
             : $gross;
     }
 
-    /** GST contained in the net (discounted) value; MP TV records inclusive rates. */
+    /** GST contained in the net (discounted) value; the business records inclusive rates. */
     private static function taxSql(): string
     {
         if (!self::hasLineGst() || !self::hasTaxFields()) return '0';
@@ -1237,7 +1237,7 @@ class AdminMptvSaleController
              *
              * Reversing only the debit would leave the credits standing, and
              * the customer's balance would end up NEGATIVE by whatever they had
-             * paid — the system would say MP TV owes money to somebody whose
+             * paid — the system would say the business owes money to somebody whose
              * sale was cancelled. Each own settlement gets its own opposite
              * entry, so the pair nets to nothing and both remain on the record.
              */
@@ -1402,7 +1402,7 @@ class AdminMptvSaleController
      * `$owesAnything` decides whether a ledger line is written at all. A sale
      * settled in full at the counter never posted a debit, so posting a credit
      * against it would drive the customer's balance NEGATIVE — the system would
-     * report MP TV owing money to somebody who had just paid them.
+     * report the business owing money to somebody who had just paid them.
      */
     private function insertPayment(
         int $tenantId,

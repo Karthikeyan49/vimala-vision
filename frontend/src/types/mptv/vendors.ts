@@ -2,7 +2,7 @@ import type { PurchaseRequestStatus } from "./common";
 
 // ── Vendors (migration 156) ─────────────────────────────────────────────────
 
-/** Who MP TV buys from. */
+/** Who the business buys from. */
 export interface Vendor {
   id: number;
   vendor_code: string;
@@ -17,11 +17,11 @@ export interface Vendor {
   state: string;
   pincode: string;
   payment_terms: string;
-  /** What the vendor extends to MP TV. 0 means NOT SET, not a limit of zero. */
+  /** What the vendor extends to the business. 0 means NOT SET, not a limit of zero. */
   credit_limit: number;
   status: "active" | "inactive";
   notes: string | null;
-  /** SUM of the ledger. Positive = MP TV still owes them. Never stored. */
+  /** SUM of the ledger. Positive = the business still owes them. Never stored. */
   balance: number;
   /** Everything ever billed by this vendor. */
   purchase_total: number;

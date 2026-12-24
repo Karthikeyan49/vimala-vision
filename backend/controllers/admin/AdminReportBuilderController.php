@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — the report builder and the curated report library.
+ * the business — the report builder and the curated report library.
  *
  * The owner asked for two things that sound like alternatives and are not: a
  * builder they can drive themselves, and a set of reports that are already

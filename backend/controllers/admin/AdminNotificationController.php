@@ -5,7 +5,7 @@ declare(strict_types=1);
  * The bell in the top bar. Polled by TopNavbar every 60 seconds.
  *
  * This used to read `invoice_notifications` unconditionally. That table belongs
- * to the Invoice module, which MP TV does not have, so on this deployment every
+ * to the Invoice module, which the business does not have, so on this deployment every
  * poll threw and was written to `api/error_log` — roughly 1,440 identical
  * "Base table or view not found" lines a day for as long as anyone had a tab
  * open. Nothing was broken for the user (TopNavbar swallows the failure and
@@ -17,7 +17,7 @@ declare(strict_types=1);
  *     was. This controller is shared with other clients and none of them should
  *     notice this change.
  *
- *   - Where it does not, the bell falls back to what MP TV actually needs to be
+ *   - Where it does not, the bell falls back to what the business actually needs to be
  *     told about: tickets that have crossed an escalation timer (req.md §2.5)
  *     and tickets nobody has opened yet. The alternative — returning an empty
  *     list — would stop the error but leave a permanently dead bell, which is
@@ -143,7 +143,7 @@ class AdminNotificationController
     }
 
     /**
-     * MP TV's own alerts, shaped like the notifications the bell already renders.
+     * our own alerts, shaped like the notifications the bell already renders.
      *
      * Escalated first — an escalation is the thing somebody is supposed to act
      * on — then tickets still waiting to be looked at. Both are derived on read

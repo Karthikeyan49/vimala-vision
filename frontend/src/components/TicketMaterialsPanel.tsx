@@ -202,7 +202,7 @@ export function TicketMaterialsPanel({ ticketId, canApprove, canRecord, classNam
  * Choose the item and say how much.
  *
  * Assets AND stock (migration 207). Assets alone was migration 175's call, but
- * every unit MP TV actually carries is stock — ONTs, switches, cable — so the
+ * every unit the business actually carries is stock — ONTs, switches, cable — so the
  * picker offered nothing. Each option says which kind it is, because the kind
  * decides the quantity: a unit (an asset, a serialised ONT) is counted whole,
  * cable is measured.

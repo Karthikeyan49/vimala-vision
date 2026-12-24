@@ -180,7 +180,7 @@ export default function Hubs() {
     <RecordListPage className="hubs-page">
       <nav className="hubs-breadcrumb" aria-label="Breadcrumb">
         <MapPin className="h-3.5 w-3.5" />
-        <span>Operations</span><span aria-hidden>›</span><strong>Areas</strong>
+        <span>Tickets</span><span aria-hidden>›</span><strong>Areas</strong>
       </nav>
 
       <header className="hubs-page-header">

@@ -31,15 +31,15 @@ import { ExportMenu } from "@/components/ExportMenu";
 import type { ExportColumn } from "@/lib/exportCsv";
 
 /**
- * Vendors — who MP TV buys from, and what is still owed to them. Migration 156.
+ * Vendors — who the business buys from, and what is still owed to them. Migration 156.
  *
  * The supplier used to be free text on the purchase request, which is why
  * "Sun Cables" and "SUN CABLES " were two suppliers and nobody could be asked
  * what had been bought from either, or what was still owed.
  *
  * THE SIGN IS THE MEANING, exactly as on Customer dues:
- *   positive  MP TV still owes the vendor
- *   negative  the vendor is in credit with MP TV — usually an overpayment
+ *   positive  the business still owes the vendor
+ *   negative  the vendor is in credit with the business — usually an overpayment
  *
  * Every balance is summed from the ledger on read. Nothing is stored, so a
  * corrected line corrects the total and the two cannot drift apart.
@@ -114,7 +114,7 @@ export default function Vendors() {
 
   return (
     <RecordListPage>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Suppliers</h1>
           <p className="text-sm text-muted-foreground mt-1">

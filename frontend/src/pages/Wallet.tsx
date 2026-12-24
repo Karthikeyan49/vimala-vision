@@ -27,7 +27,7 @@ const KIND_LABEL: Record<string, string> = {
 /**
  * The single company wallet (req.md — the wallet page).
  *
- * One balance for MP TV: staff top it up here, and every recharge draws it down
+ * One balance for the business: staff top it up here, and every recharge draws it down
  * automatically (AdminRechargeController posts the debit). The ledger below is
  * the running record of both, so the balance can always be explained.
  */

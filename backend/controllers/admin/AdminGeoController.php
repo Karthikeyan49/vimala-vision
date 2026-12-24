@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — resolving a shortened map link.
+ * the business — resolving a shortened map link.
  *
  * A maps.app.goo.gl link carries no coordinates. It carries a redirect to a
  * long URL that does, and the browser cannot follow it: the request is

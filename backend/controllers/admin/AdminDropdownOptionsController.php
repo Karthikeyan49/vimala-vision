@@ -127,7 +127,7 @@ class AdminDropdownOptionsController
     }
 
     /**
-     * The initial MP TV migration used `dropdown_{key}` while this controller
+     * The initial the business migration used `dropdown_{key}` while this controller
      * later wrote `dropdown_options_{key}`. Reading and mirroring both keeps
      * previously saved values and makes the seeded lists visible again.
      */

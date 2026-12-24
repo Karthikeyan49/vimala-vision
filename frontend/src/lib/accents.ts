@@ -101,7 +101,7 @@ export const SUBJECT: Record<string, Accent> = {
   derived: "violet",
   /** Reference data with no business direction of its own. */
   neutral: "slate",
-  /** MP TV additions — the subjects this business actually counts. */
+  /** the business additions — the subjects this business actually counts. */
   /** Recharge collected (§8). Same emerald as any money coming in. */
   collection: "emerald",
   /** Faults raised. Not "bad" — volume, not health, so it stays decorative. */
@@ -122,11 +122,11 @@ export const MODULE: Record<string, Accent> = {
   CRM: "violet",
   /** Tickets and Hubs — the fault-handling spine (§2, §9). */
   Operations: "sky",
-  /** Stock, assets, vehicles and their movements — what MP TV HOLDS (§6). */
+  /** Stock, assets, vehicles and their movements — what the business HOLDS (§6). */
   Inventory: "teal",
-  /** Items, vendors and purchase orders — what MP TV is BUYING (§6). */
+  /** Items, vendors and purchase orders — what the business is BUYING (§6). */
   Purchase: "orange",
-  /** Recharge only — MP TV has no Finance module (§8). */
+  /** Recharge only — the business has no Finance module (§8). */
   Billing: "amber",
   /** Technicians and their proof-of-visit sessions (§3.1). */
   "Field Team": "emerald",

@@ -53,7 +53,7 @@ class AuthController
                 }
             }
     
-            // MP TV has staff logins only. Customer and dealer accounts were the
+            // the business has staff logins only. Customer and dealer accounts were the
             // template's portals, which this app does not have.
             if (!in_array((string)($user['user_type'] ?? ''), ['admin', 'employee'], true)) {
                 Response::error('This account cannot sign in here.', 403);

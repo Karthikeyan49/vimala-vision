@@ -1,5 +1,5 @@
 /**
- * MP TV — report builder, curated reports and module dashboards.
+ * the business — report builder, curated reports and module dashboards.
  *
  * These mirror api/helpers/ReportCatalog.php and ReportEngine.php exactly. When
  * a field is added to a dataset there is nothing to change here: the engine

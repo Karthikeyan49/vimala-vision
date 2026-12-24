@@ -62,7 +62,7 @@ export default function TicketWorkspace() {
   /*
    * ── Keeping the board live ───────────────────────────────────────────────
    *
-   * This screen used to re-download every ticket MP TV has, seven joins and
+   * This screen used to re-download every ticket the business has, seven joins and
    * all, every twenty seconds, for every tab left open on it. On Hostinger
    * shared hosting that is the load, not the feature.
    *

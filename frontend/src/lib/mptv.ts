@@ -1,10 +1,10 @@
 /**
- * MP TV shared UI helpers.
+ * the business shared UI helpers.
  * Status badge classes follow the statusStyles map in CLAUDE.md — never invent
  * new colours here, and never hardcode a hex value.
  */
 
-/** The full MP TV status map. Anything not listed falls back to muted. */
+/** The full the business status map. Anything not listed falls back to muted. */
 const statusStyles: Record<string, string> = {
   // Generic
   active:   "bg-emerald-50 text-emerald-700 border-emerald-200",

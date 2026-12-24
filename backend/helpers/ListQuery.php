@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Paging, sorting and counting for list endpoints.
  *
- * Every MP TV `index()` used to return its whole table and let the browser
+ * Every the business `index()` used to return its whole table and let the browser
  * filter it. That was survivable at 40 operators and is not at 555 — and the
  * sheet import takes it past 800. Rather than write the same LIMIT/OFFSET and
  * the same COUNT twenty times, each with its own subtly different idea of what
@@ -40,7 +40,7 @@ class ListQuery
     /**
      * The ceiling on `per_page=all`. Exports and record pickers need every
      * matching row in one call; they do not need an unbounded one. 5000 covers
-     * every MP TV table with room to spare and still refuses to stream a
+     * every the business table with room to spare and still refuses to stream a
      * runaway join into memory.
      */
     public const MAX_ALL = 5000;

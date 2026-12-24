@@ -41,8 +41,8 @@ import type { VendorDetail as VendorDetailType } from "@/types/mptv/vendors";
  * One vendor: what has been bought from them, what is owed, and every movement.
  *
  * THE SIGN IS THE MEANING (migration 156, same convention as the operator
- * ledger): positive means MP TV still owes them, negative means they are in
- * credit with MP TV. Nothing here may take ABS() of a balance to make it look
+ * ledger): positive means the business still owes them, negative means they are in
+ * credit with the business. Nothing here may take ABS() of a balance to make it look
  * tidy — that turns money we owe into money we are owed.
  *
  * The running balance beside each ledger line is computed on the server, not

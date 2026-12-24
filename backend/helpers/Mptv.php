@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV shared domain helpers.
+ * the business shared domain helpers.
  *
  * Everything in here is used by more than one controller. Keeping it in one
  * place is what stops the hub-distance maths and the belongs_to rule from
@@ -103,7 +103,7 @@ class Mptv
      *   monthly_date  a fixed day each month, e.g. always the 5th
      *   rolling_30    30 days from the last cycle, so the date drifts
      *
-     * Only these two. "Quarterly" and the rest are not offered because MP TV
+     * Only these two. "Quarterly" and the rest are not offered because the business
      * does not sell them, and an option nobody uses is an option somebody
      * eventually picks by accident.
      */
@@ -172,7 +172,7 @@ class Mptv
     // ── v2 §2.6 — the ticket raising window ──────────────────────────────────
 
     /**
-     * Is `now` inside the hours MP TV expects tickets to be raised in?
+     * Is `now` inside the hours the business expects tickets to be raised in?
      *
      * §2.6 originally said a ticket outside the window was still ACCEPTED and
      * merely excluded from the KPI, and this helper was written to be a verdict
@@ -261,7 +261,7 @@ class Mptv
             /*
              * A hub must have real coordinates before it can judge anything.
              *
-             * 21 of MP TV's 43 hubs have none. Without this guard the distance
+             * 21 of our 43 hubs have none. Without this guard the distance
              * is measured to (0, 0) — a point in the Atlantic, some 1,500 km
              * away — which is outside any radius, so the technician is told they
              * are not at their hub and LOCKED OUT OF ATTENDANCE ENTIRELY. So
@@ -379,7 +379,7 @@ class Mptv
 
     // ── Document numbers ─────────────────────────────────────────────────────
     // Deliberately NOT NumberSequence::next(): that needs a per-prefix config in
-    // `settings` plus the document_sequences table, and MP TV's codes are simple
+    // `settings` plus the document_sequences table, and our codes are simple
     // per-tenant running numbers. Same approach the existing ticket numbering uses.
 
     /**
@@ -885,7 +885,7 @@ class Mptv
     // ── Audit trail ──────────────────────────────────────────────────────────
 
     /**
-     * Appends a note to a ticket's timeline. This is the activity log for MP TV —
+     * Appends a note to a ticket's timeline. This is the activity log for the business —
      * `ticket_notes` already exists and is rendered on the ticket detail page, so
      * cascades write here rather than to a second, invisible table.
      * Never throws: an audit failure must not roll back the business action.

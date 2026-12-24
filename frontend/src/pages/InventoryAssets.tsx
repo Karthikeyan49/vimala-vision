@@ -37,7 +37,7 @@ import { ROW_OPEN_CLASS, rowOpenProps } from "@/lib/rowNav";
 import { EmptyTableRow } from "@/components/EmptyTableRow";
 
 /**
- * Assets — the kit MP TV owns and keeps.
+ * Assets — the kit the business owns and keeps.
  *
  * Half of it never moves: OLTs, switches, EDFAs, transmitters, splitters,
  * batteries, UPSs and QAMs sit in a hub and get asked about by location. The
@@ -234,7 +234,7 @@ export default function InventoryAssets() {
    * menu-click from Edit.
    *
    * `scrapped` is the retirement this schema already has, and it is what
-   * "inactive" means here: MP TV still has the record, the unit is simply no
+   * "inactive" means here: the business still has the record, the unit is simply no
    * longer in service. Reactivating puts it back in store.
    *
    * The server owns the hard rule — a unit that is checked out cannot change

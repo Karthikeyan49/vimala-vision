@@ -2,13 +2,13 @@
 declare(strict_types=1);
 
 /**
- * The one way to write to mptv_vendor_ledger — what MP TV owes each vendor
+ * The one way to write to mptv_vendor_ledger — what the business owes each vendor
  * (migration 156).
  *
  * Purchases, phase payments, allocated payments and hand-made adjustments all
  * post here instead of writing the table themselves, so its rules live in one
  * file: which kinds exist, which columns a caller may set, and the sign
- * convention (positive = MP TV owes more, negative = owes less).
+ * convention (positive = the business owes more, negative = owes less).
  *
  * Like OperatorLedger and unlike Wallet, it takes no lock and opens no
  * transaction: callers post inside the transaction that changes the purchase

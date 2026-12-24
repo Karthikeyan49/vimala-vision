@@ -6,7 +6,7 @@ import { type ApiEnvelope, DEFAULT_PAGE_SIZE, type PaginationMeta, type SortDir 
 /**
  * One list page's server-side state: page, page size, sort, search and filters.
  *
- * Every MP TV list used to fetch its whole table and filter it in the browser.
+ * Every the business list used to fetch its whole table and filter it in the browser.
  * That is fine at forty rows and wrong at eight hundred, and it also meant the
  * filter you were looking at existed only in component state — reload, or press
  * Back, and it was gone. This hook moves all of it to the server and mirrors it
@@ -109,7 +109,7 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
   // discarded the option entirely: on a clean URL every list asked the server
   // for ASCENDING order no matter what the page had configured. Six pages
   // declared `defaultDir: "desc"` and every one of them was quietly serving
-  // oldest-first — the ticket board opened on the oldest ticket MP TV had.
+  // oldest-first — the ticket board opened on the oldest ticket the business had.
   // Only an explicit ?dir= in the URL had any effect, which is why clicking a
   // column header "fixed" it and a fresh navigation broke it again.
   const dirParam  = params.get("dir");

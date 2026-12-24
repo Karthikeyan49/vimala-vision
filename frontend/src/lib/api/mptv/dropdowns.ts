@@ -1,8 +1,8 @@
 // ── Dropdown options — req.md §1.10 / §1.11 "Custom Add, saved for reuse" ────
 // The transport already exists as `dropdownOptionsApi` and the UI as
-// <CreatableCombobox>; only the key names are MP TV's.
+// <CreatableCombobox>; only the key names are our.
 
-/** The dropdown keys MP TV uses. Namespaced so they never collide. */
+/** The dropdown keys the business uses. Namespaced so they never collide. */
 export const DROPDOWN_KEYS = {
   customerType:    "mptv_customer_type",
   customerSubType: "mptv_customer_sub_type",
@@ -10,7 +10,7 @@ export const DROPDOWN_KEYS = {
   machineCategory: "mptv_machine_category",
   machineMake:     "mptv_machine_make",
   // v2 — seeded by migration 124; "Custom Add, saved for reuse" comes free
-  // because these lists live in `settings` like every other MP TV dropdown.
+  // because these lists live in `settings` like every other the business dropdown.
   defectCategory:  "mptv_defect_category",
   itemType:        "mptv_item_type",
   // The Asset and Stock pages keep separate type lists (migration 146). They

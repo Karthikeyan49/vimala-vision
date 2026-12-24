@@ -13,7 +13,7 @@ const KYNETROPO_LOGO = "/kynetropo-logo.png";
 /**
  * Who to contact about the software itself.
  *
- * Distinct from Settings → Company, which holds MP TV's own details for
+ * Distinct from Settings → Company, which holds our own details for
  * printing on quotations and invoices. These are Kynetropo's — the people who
  * built and maintain this system — so the two must not be wired together: a
  * client editing their invoice header should never change who support goes to.

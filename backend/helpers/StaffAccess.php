@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  * The module for a request is derived from its PATH rather than declared on each
  * of the ~200 routes. That is the whole reason this is a small change instead of
- * a large one, and it holds because MP TV's admin API is already grouped by
+ * a large one, and it holds because our admin API is already grouped by
  * resource — /admin/customers/* is the customer module by construction. The cost
  * is that a new endpoint under an existing prefix inherits that module silently,
  * which is the safe direction: it lands inside an existing permission rather

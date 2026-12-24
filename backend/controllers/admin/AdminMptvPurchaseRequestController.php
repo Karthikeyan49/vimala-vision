@@ -1087,7 +1087,7 @@ class AdminMptvPurchaseRequestController
      * taxes a tax document shows is not an option.
      *
      * Falls back to intra-state when either GSTIN is missing — an unregistered
-     * local supplier is the ordinary case, and CGST + SGST is what MP TV's own
+     * local supplier is the ordinary case, and CGST + SGST is what our own
      * purchases have always carried.
      */
     private static function isInterState(int $vendorId, int $tenantId): bool

@@ -41,9 +41,9 @@ class StaffRole
         // The template's own admin vocabulary, used by AdminMiddleware for
         // `user_type = 'admin'` logins. A custom role colliding with one of
         // these would be read as a template role in one branch of the
-        // middleware and an MP TV role in the other.
+        // middleware and an the business role in the other.
         'owner', 'accountant', 'store_keeper', 'hr', 'sales',
-        // Retired MP TV roles. Rows in `staff_role_modules` still carry these
+        // Retired the business roles. Rows in `staff_role_modules` still carry these
         // keys from migration 113's seed, so reusing the name would silently
         // adopt a permission set nobody chose in this screen.
         'executive_manager', 'report_manager',

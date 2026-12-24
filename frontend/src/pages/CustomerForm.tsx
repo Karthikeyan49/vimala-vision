@@ -72,7 +72,7 @@ const EMPTY = {
 /**
  * Customer form (req.md §1.10 / §1.11).
  *
- * Every customer is served by MP TV directly. The "Belongs To" choice and the
+ * Every customer is served by the business directly. The "Belongs To" choice and the
  * operator picker that went with it were removed when operators were severed
  * from customers — see migration 116. §1.6's "exactly one operator or direct"
  * rule no longer has two sides to keep apart.

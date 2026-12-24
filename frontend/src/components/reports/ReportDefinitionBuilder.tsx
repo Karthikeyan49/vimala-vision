@@ -241,7 +241,7 @@ export function ReportDefinitionBuilder({
         </div>
       </FormRow>
 
-      <FormRow label="Date window" hint="The server resolves named windows in MP TV's timezone.">
+      <FormRow label="Date window" hint="The server resolves named windows in Indian time.">
         <div className="flex flex-wrap gap-2">
           <Select value={definition.date_field ?? dataset.default_date} onValueChange={(value) => set("date_field", value)}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>

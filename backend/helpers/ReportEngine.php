@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — compiles a report definition into SQL and runs it.
+ * the business — compiles a report definition into SQL and runs it.
  *
  * ─────────────────────────────────────────────────────────────────────────────
  * THE SAFETY ARGUMENT, in full, because this is the one class in the app that
@@ -555,7 +555,7 @@ class ReportEngine
     /**
      * Which date column the window applies to, and the two dates.
      *
-     * Resolved server-side from a named range so "this month" is MP TV's month
+     * Resolved server-side from a named range so "this month" is our month
      * and not the browser's — a technician's phone set to a different timezone
      * was otherwise able to produce a different report from the same button.
      */

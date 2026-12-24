@@ -25,7 +25,7 @@ import { dropdownOptionsApi, type DropdownOption } from "@/lib/api/dropdownOptio
 const BUILT_IN_FALLBACKS: Record<string, string[]> = {
   marketplace:              ["amazon", "flipkart", "meesho", "other"],
   /*
-   * MP TV's own places, seeded from the spellings already on the hub records.
+   * our own places, seeded from the spellings already on the hub records.
    *
    * These lists exist because the free-text versions had drifted: the same
    * taluk is on file as "Arakkonam" and "ARAKKONAM", the same district as
@@ -70,14 +70,14 @@ const BUILT_IN_FALLBACKS: Record<string, string[]> = {
   inventory_unit:           ["pcs", "kg", "g", "L", "mL", "box", "pair", "set", "roll", "sheet",
                               "mt", "ft", "cm", "dozen", "bag", "carton"],
   invoice_payment_status:   ["paid", "unpaid", "partial", "overdue", "refunded"],
-  // MP TV (req.md §1.10, §1.11, §7.1, §6.7). Namespaced mptv_* so they never
+  // the business (req.md §1.10, §1.11, §7.1, §6.7). Namespaced mptv_* so they never
   // collide with the invoice module's own `customer_type` (b2b/b2c) above.
   mptv_customer_type:       ["Cable", "Internet", "Others"],
   // Asked only of an Internet customer, so the internet lines lead. Kept in
   // step with AdminDropdownOptionsController::builtInMap() — this list is only
   // what shows before the API answers.
   mptv_customer_sub_type:   ["RailWire", "BSNL", "TIC", "TCCL"],
-  mptv_sales_item:          ["MP TV Set-top Box", "Modem", "Cable"],
+  mptv_sales_item:          ["Set-top Box", "Modem", "Cable"],
   mptv_machine_category:    ["Set-top Box", "Modem", "Amplifier", "Node",
                               "Optical Receiver", "Router", "Switch", "Other"],
   mptv_machine_make:        ["Sunrise", "Skyworth", "Catvision", "DEN",

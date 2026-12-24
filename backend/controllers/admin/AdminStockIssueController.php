@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV v2 §7.3 — "Return Item: field technician takes the item out and brings it back in."
+ * v2 §7.3 — "Return Item: field technician takes the item out and brings it back in."
  *
  * The serialised half of this is `machine_movements` — one unit, out and back,
  * matched on its serial (§6.5). This is the other half: cable by the metre,

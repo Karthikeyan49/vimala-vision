@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — HR attendance (the daily register).
+ * the business — HR attendance (the daily register).
  *
  * Distinct from AdminAttendanceLogController, which records §3.1 proof-of-visit
  * sessions against a ticket. This is "was this person at work today", one row

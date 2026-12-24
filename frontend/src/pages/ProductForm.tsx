@@ -43,7 +43,7 @@ const EMPTY = {
 };
 
 /**
- * Units MP TV actually buys in. Free text let the same thing be entered as
+ * Units the business actually buys in. Free text let the same thing be entered as
  * "Piece", "piece", "pcs" and "Nos", which then read as four different units on
  * a purchase request.
  */
@@ -199,7 +199,7 @@ export default function ProductForm() {
                        placeholder="e.g. STB-001" />
               </div>
               <div className="space-y-1.5">
-                {/* §7.1 — MP TV Set-top Box, Modem, Cable, and Custom Add. Anything
+                {/* §7.1 — the business Set-top Box, Modem, Cable, and Custom Add. Anything
                     the user types is saved and offered again next time. */}
                 <Label>Item Type</Label>
                 <CreatableCombobox

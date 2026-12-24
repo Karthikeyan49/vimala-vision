@@ -24,7 +24,7 @@ import { ROW_OPEN_CLASS, rowOpenProps } from "@/lib/rowNav";
 import { EmptyTableRow } from "@/components/EmptyTableRow";
 
 /**
- * MP TV common dashboard (req.md §4).
+ * the business common dashboard (req.md §4).
  *
  * §4.2 — any pending follow-up for today is shown with a flashing highlight in
  *        danger style. That is the `animate-pulse` block below; it is the first
@@ -143,7 +143,7 @@ export default function Dashboard() {
       blurb: "Tickets waiting on a diagnosis, and what is assigned to you.",
     },
     l3_lead: {
-      title: "Operations",
+      title: "Tickets",
       blurb: "What has escalated, what is unassigned, and this month's collection.",
     },
     account_manager: {

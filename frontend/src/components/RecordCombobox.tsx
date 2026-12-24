@@ -52,7 +52,7 @@ export function RecordCombobox({
    *
    * Without this the parent must load every candidate up front and cmdk filters
    * the lot on each keystroke. At forty records that is invisible; at the eight
-   * hundred operators MP TV has it is a frozen list, which reads as "the
+   * hundred operators the business has it is a frozen list, which reads as "the
    * dropdown doesn't scroll" rather than as "the dropdown is busy".
    *
    * When supplied, cmdk's own filtering is switched OFF — otherwise it would

@@ -8,7 +8,7 @@
  *
  * ## Why that rule
  *
- * Every phone field in MP TV took as many digits as anyone cared to type. The
+ * Every phone field in the business took as many digits as anyone cared to type. The
  * data bears out what the rule should be: of the 606 numbers on record —
  * operators, customers, staff and login accounts — 602 are already plain
  * 10-digit mobiles starting 6-9, and there is not one landline among them. The
@@ -23,7 +23,7 @@
  * different people.
  *
  * The 6-9 check is the mobile prefix range the Indian numbering plan reserves.
- * A landline is the one thing this rule turns away, and if MP TV ever records
+ * A landline is the one thing this rule turns away, and if the business ever records
  * one, this is the single place that decides it.
  *
  * `api/helpers/Phone.php` is the same rule on the server, because a form is a

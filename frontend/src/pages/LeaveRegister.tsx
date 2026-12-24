@@ -28,7 +28,7 @@ import type { ExportColumn } from "@/lib/exportCsv";
  * It used to lead with leave ACCOUNTING: four summary tiles and a paginated
  * eight-column table of opening balance, accrued, adjusted, taken, pending and
  * closing, one row per person per leave type. That is a payroll instrument, and
- * MP TV does not run leave that way — the tables behind it were empty, so the
+ * the business does not run leave that way — the tables behind it were empty, so the
  * first thing the page said was "No leave types or employees are set up for
  * this year" above a wall of columns of zeroes, and the actual working list was
  * below the fold underneath it.
@@ -88,7 +88,7 @@ export default function LeaveRegister() {
   /*
    * Making a leave type without leaving the form you needed it in.
    *
-   * A fresh MP TV has one type — Permission, seeded so an hours-off request
+   * A fresh the business has one type — Permission, seeded so an hours-off request
    * has something to point at — and no Casual, Sick or Earned, because what a
    * company calls its leave and how many days it gives are decisions nobody
    * can make on their behalf. So the first person to file a whole day's leave

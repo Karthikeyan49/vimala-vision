@@ -1382,7 +1382,7 @@ class ReportCatalog
     // cannot — which is what stops the two from drifting apart.
     //
     // `why` is shown in the UI. A report nobody can explain is a report nobody
-    // acts on, and MP TV's complaint was precisely that the existing four were
+    // acts on, and our complaint was precisely that the existing four were
     // "too generalized".
     // ─────────────────────────────────────────────────────────────────────────
 

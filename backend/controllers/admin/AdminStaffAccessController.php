@@ -27,7 +27,7 @@ declare(strict_types=1);
 class AdminStaffAccessController
 {
     /**
-     * A role may only ever be one MP TV actually has.
+     * A role may only ever be one the business actually has.
      *
      * It is written straight onto `employees.staff_role`, which is the field
      * AdminMiddleware reads to decide what an account may do, so an invented

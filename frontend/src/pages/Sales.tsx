@@ -333,7 +333,7 @@ export function SaleStageBadge({ status }: { status: string }) {
  *
  * Getting it backwards changes every figure on the document by the GST rate,
  * and the answer is a property of how this office quotes rather than of this
- * sale — the same for every invoice MP TV will ever print. It used to be a
+ * sale — the same for every invoice the business will ever print. It used to be a
  * checkbox on this dialog, remembered in the clerk's own browser, which meant
  * two desks could print the same tax invoice with two different totals and
  * neither would know. It is one company-wide setting now, and this dialog

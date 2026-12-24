@@ -62,13 +62,13 @@ class AdminSettingsController
         'attendance_cutoff_time',
         'attendance_checkout_cutoff_time',
         'attendance_working_days',
-        // MP TV — ticket escalation timers (req.md §2.5), valid range 30–60 min.
+        // the business — ticket escalation timers (req.md §2.5), valid range 30–60 min.
         'escalation_timer_1_minutes',
         'escalation_timer_2_minutes',
         // v2 §2.6 — the hours tickets are expected to be raised in.
         'ticket_window_start_minutes',
         'ticket_window_end_minutes',
-        // Do MP TV's listed prices already have GST in them?
+        // Do our listed prices already have GST in them?
         //
         // This decides whether tax is worked back OUT of a line or ADDED on top
         // of it, which changes every figure on a tax invoice by the GST rate.
@@ -84,7 +84,7 @@ class AdminSettingsController
         'hr_day_start_minutes',
         'hr_day_end_minutes',
         'hr_grace_minutes',
-        // Migration 160 — MP TV's own state code, which decides whether a tax
+        // Migration 160 — our own state code, which decides whether a tax
         // invoice shows CGST + SGST or IGST. Only consulted when the company
         // GSTIN is blank; the GSTIN's first two digits win when it is not.
         'mptv_place_of_supply',
@@ -148,7 +148,7 @@ class AdminSettingsController
             // Working days — CSV of weekday numbers (0=Sun … 6=Sat); auto-absent skips other days
             'attendance_working_days'         => $map['attendance_working_days']         ?? Attendance::DEFAULT_WORKING_DAYS,
 
-            // MP TV — ticket escalation (req.md §2.5). Clamped to 30–60 on read as
+            // the business — ticket escalation (req.md §2.5). Clamped to 30–60 on read as
             // well as on write, so a hand-edited settings row can't disable the sweep.
             'escalation_timer_1_minutes' => max(30, min(60, (int)($map['escalation_timer_1_minutes'] ?? 30))),
             'escalation_timer_2_minutes' => max(30, min(60, (int)($map['escalation_timer_2_minutes'] ?? 60))),
@@ -237,7 +237,7 @@ class AdminSettingsController
                 ($raw === true || $raw === 1 || $raw === '1' || $raw === 'true') ? '1' : '0';
         }
 
-        // MP TV §2.5 — the client specified a 30–60 minute range. Reject anything
+        // the business §2.5 — the client specified a 30–60 minute range. Reject anything
         // outside it rather than silently clamping: an escalation window the user
         // did not choose is worse than an error message.
         foreach (['escalation_timer_1_minutes', 'escalation_timer_2_minutes'] as $timerKey) {

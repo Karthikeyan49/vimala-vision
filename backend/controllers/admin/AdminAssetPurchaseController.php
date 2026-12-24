@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — Asset Purchases: the client's "PRECIOUS MATERAILS" register.
+ * the business — Asset Purchases: the client's "PRECIOUS MATERAILS" register.
  *
  * Capital equipment bought against a supplier bill — OFC cable by the kilometre,
  * stay wire, connectors — recorded after the fact from the bill itself. This is

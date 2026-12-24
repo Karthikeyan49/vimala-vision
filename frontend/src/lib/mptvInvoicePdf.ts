@@ -22,7 +22,7 @@ import type { Sale, SaleItem } from "@/types/mptv/sales";
  *
  * ## Inclusive or exclusive, and why it is asked rather than assumed
  *
- * MP TV types the figure the operator actually hands over, so a price is
+ * the business types the figure the operator actually hands over, so a price is
  * normally GST-inclusive and the tax has to be backed OUT of it:
  *
  *     taxable = amount ÷ (1 + rate/100)

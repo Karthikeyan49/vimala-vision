@@ -48,8 +48,8 @@ import "./Recharges.css";
 /**
  * Recharge (req.md §8).
  *
- * §8.1 — MP TV collects from Direct Customers ONLY. An Operator's own customers
- * are never billed by MP TV and never appear here. The customer picker on the
+ * §8.1 — the business collects from Direct Customers ONLY. An Operator's own customers
+ * are never billed by the business and never appear here. The customer picker on the
  * form only offers Direct customers, and the server rejects anything else.
  *
  * §8.2 — this page answers the one question the client asked: for a month, who
@@ -752,7 +752,7 @@ function RechargeForm({ open, onOpenChange, item, prefill, defaultPeriod, onSucc
 
   useEffect(() => {
     if (!open) return;
-    // `belongs_to` went with migration 116 — every customer is MP TV's own, and
+    // `belongs_to` went with migration 116 — every customer is our own, and
     // every one of them is billable.
     customerApi.list({ status: "active", per_page: "all" })
       .then((r) => setCustomers(r.data ?? []))

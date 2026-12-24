@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MP TV — GPS Attendance Controller (req.md §3.1)
+ * the business — GPS Attendance Controller (req.md §3.1)
  *
  * The flow this exists to record:
  *   Technician reaches the customer location → GPS attendance ON

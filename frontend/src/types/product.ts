@@ -21,8 +21,8 @@ export interface Product {
    */
   on_hand?: number | null;
   /**
-   * MP TV §6.8 — received as machines with serial numbers rather than as a
-   * stock quantity. Optional because the field only exists once the MP TV
+   * the business §6.8 — received as machines with serial numbers rather than as a
+   * stock quantity. Optional because the field only exists once the the business
    * migration has run, and the shared Products page reads this same type.
    */
   is_serialised?: boolean;
