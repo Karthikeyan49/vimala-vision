@@ -121,7 +121,7 @@ export default function Sales() {
                   icon={IndianRupee} accent="emerald" />
         <StatCard title="Still owed" value={inr(owed)}
                   subtitle={owed > 0 ? "on the customers' dues" : "nothing outstanding here"}
-                  icon={Wallet} accent="amber" subtitleColor={owed > 0 ? "primary" : "muted"} />
+                  icon={Wallet} accent="amber" />
       </div>
 
       <PrintInvoiceDialog

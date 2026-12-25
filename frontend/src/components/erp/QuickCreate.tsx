@@ -1,83 +1,54 @@
 import { createContext, lazy, Suspense, useContext } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import type { PermissionRequirement } from "@/lib/permissions";
-import type { ItemType, LocationType } from "@/types/common";
+import type { Params } from "@/lib/api/admin";
 import { useInForm } from "./formSurface";
 import { useFormTouch } from "./useTouchedForm";
+import type { LookupOption } from "./Pickers";
 
 /**
- * "+ New …" inside a picker (docs/UI-COMPONENT-GUIDE.md §7): when the record you need is missing while filling a
- * form, add it in a pop-up without leaving the form. The pop-up is the SAME full form the record's own screen uses
- * (a new supplier asks everything Vendors → Add vendor asks), and the new record is chosen in the picker at once.
- * Pickers offer it automatically inside a form (never in a filter bar) to people allowed to create that record.
+ * "New …" inside a dropdown: the record is missing while a form is being filled, so it is added in a popup without
+ * leaving the form. The popup has the same fields as the record's own page. It is offered only inside a form, and
+ * only to a login that may add that record.
  */
-export type QuickKind = "supplier" | "job_worker" | "customer" | "institution" | "contact" | "school" | "student" | "item" | "size" | "location" | "staff" | "pattern";
+export type QuickKind = "connection" | "customer" | "area" | "plan" | "supplier" | "item";
 
-export const QUICK: Record<QuickKind, { label: string; perm: PermissionRequirement }> = {
-  supplier: { label: "New supplier", perm: ["contacts.manage", "masters.manage"] },
-  job_worker: { label: "New job worker", perm: ["contacts.manage", "masters.manage"] },
-  customer: { label: "New customer", perm: ["contacts.manage", "masters.manage"] },
-  institution: { label: "New hospital / B2B customer", perm: ["contacts.manage", "masters.manage"] },
-  // A picker that takes any contact: the full contact form, the person ticks what the contact is.
-  contact: { label: "New contact", perm: ["contacts.manage", "masters.manage"] },
-  school: { label: "New school", perm: "masters.manage" },
-  student: { label: "New student / customer", perm: "students.manage" },
-  item: { label: "New item", perm: "masters.manage" },
-  // One more size of the item already chosen.
-  size: { label: "New size", perm: "masters.manage" },
-  location: { label: "New location", perm: "masters.manage" },
-  staff: { label: "New staff member", perm: "staff.manage" },
-  pattern: { label: "New pattern", perm: ["production.manage", "cutting.manage"] },
+export const QUICK: Record<QuickKind, { label: string; module: string }> = {
+  connection: { label: "New customer", module: "customers" },
+  customer: { label: "New customer", module: "customers" },
+  area: { label: "New area", module: "hubs" },
+  plan: { label: "New plan", module: "plans" },
+  supplier: { label: "New supplier", module: "vendors" },
+  item: { label: "New item", module: "products" },
 };
 
-/** Contacts of every role are one kind of record: a new supplier's form must not offer "+ New customer" either. */
-const FAMILY: Partial<Record<QuickKind, string>> = { supplier: "party", job_worker: "party", customer: "party", institution: "party", contact: "party" };
-const familyOf = (k: QuickKind) => FAMILY[k] ?? k;
+/** The popups open around this point: a new customer's form must not offer "New customer" again. */
+const OpenKinds = createContext<string[]>([]);
 
-/**
- * The kinds of record whose "+ New …" pop-ups are open around this point. Inside a new location's pop-up, its
- * "Parent / region" picker must not offer "+ New location" again — that would open a pop-up in a pop-up without end.
- */
-const OpenQuickKinds = createContext<string[]>([]);
-
-/** True when a picker should offer "+ New …" for `kind`: inside a form, allowed, not switched off, and not already inside a new record of that kind. */
 export function useQuickCreate(kind: QuickKind | null, off = false): boolean {
   const inForm = useInForm();
-  const { can } = useAuth();
-  const open = useContext(OpenQuickKinds);
-  return !!kind && !off && inForm && can(QUICK[kind].perm) && !open.includes(familyOf(kind));
+  const { canEdit } = useAuth();
+  const open = useContext(OpenKinds);
+  return !!kind && !off && inForm && canEdit(QUICK[kind].module) && !open.includes(QUICK[kind].module);
 }
-
-/** What the saved record hands back: at least its id (and name). */
-export type QuickRecord = { id: number; name?: string } & Record<string, unknown>;
 
 export interface QuickCreateProps {
   kind: QuickKind;
-  /** What was typed in the picker: the new record's name. */
+  /** What was typed in the dropdown: the new record's name. */
   typed: string;
-  /** item: the item types the picker allows (the first is preset). */
-  itemTypes?: ItemType[];
-  /** size: the item it belongs to. */
-  item?: { id: number; sku: string; item_type: string; colour?: string | null };
-  /** pattern: the garment the form already chose. */
-  garmentId?: number | null;
-  /** student, pattern: the school the form already chose. */
-  schoolId?: number | null;
-  /** location: the location types the picker allows (the first is preset). `unit`: a job-work unit. */
-  locationTypes?: LocationType[];
+  params?: Params;
   onClose: () => void;
-  onCreated: (rec: QuickRecord) => void;
+  onCreated: (option: LookupOption) => void;
 }
 
-// The forms live in the screens' own files; loading them on demand keeps the pickers free of import cycles.
+// The forms are in the pages' own files; loading them on demand keeps the pickers free of import cycles.
 const Forms = lazy(() => import("./quickCreateForms"));
 
 export function QuickCreateDialog(props: QuickCreateProps) {
-  const open = useContext(OpenQuickKinds);
+  const open = useContext(OpenKinds);
   const touchParent = useFormTouch();
   return (
-    <OpenQuickKinds.Provider value={[...open, familyOf(props.kind)]}>
-      <Suspense fallback={null}><Forms {...props} onCreated={(record) => { touchParent(); props.onCreated(record); }} /></Suspense>
-    </OpenQuickKinds.Provider>
+    <OpenKinds.Provider value={[...open, QUICK[props.kind].module]}>
+      <Suspense fallback={null}><Forms {...props} onCreated={(o) => { touchParent(); props.onCreated(o); }} /></Suspense>
+    </OpenKinds.Provider>
   );
 }

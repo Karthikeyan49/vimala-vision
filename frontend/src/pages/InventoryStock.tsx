@@ -322,18 +322,18 @@ export default function InventoryStock() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard title="In stock" value={availableUnits.length.toLocaleString("en-IN")}
                   subtitle="available to sell"
-                  icon={PackageCheck} subtitleColor={availableUnits.length > 0 ? "primary" : "muted"} />
+                  icon={PackageCheck} />
         <StatCard title="Sold" value={soldCount.toLocaleString("en-IN")}
                   subtitle="issued to customers"
-                  icon={ShoppingCart} subtitleColor={soldCount > 0 ? "primary" : "muted"} />
+                  icon={ShoppingCart} />
         {/* Old stock and service are counted apart from the shelf: a used box
             waiting to be dealt with is not something that can be sold. */}
         <StatCard title="Old stock" value={oldStock.length.toLocaleString("en-IN")}
                   subtitle="returned boxes held aside"
-                  icon={PackageX} accent="amber" subtitleColor={oldStock.length > 0 ? "primary" : "muted"} />
+                  icon={PackageX} accent="amber" />
         <StatCard title="In service" value={inServiceCount.toLocaleString("en-IN")}
                   subtitle="on Returns & Service"
-                  icon={Wrench} accent="violet" subtitleColor={inServiceCount > 0 ? "primary" : "muted"} />
+                  icon={Wrench} accent="violet" />
         <StatCard title="Stock value" value={inr(stockValue)} subtitle="current sellable stock" icon={Boxes} />
       </div>
 

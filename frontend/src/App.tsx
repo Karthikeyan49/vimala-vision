@@ -20,7 +20,7 @@ import NotFound from "./pages/NotFound";
 import { NotBuilt } from "@/components/NotBuilt";
 
 // Core
-const Dashboard    = lazy(() => import("./pages/Dashboard"));
+const Dashboard    = lazy(() => import("./pages/dashboard/Dashboard"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const Login        = lazy(() => import("./pages/Login"));
 // Reached from the Headset icon in the header, not from a module.
@@ -28,13 +28,14 @@ const Contact      = lazy(() => import("./pages/Contact"));
 const MyProfile    = lazy(() => import("./pages/MyProfile"));
 
 // CRM — req.md §1
-const Customers      = lazy(() => import("./pages/Customers"));
-const CustomerForm   = lazy(() => import("./pages/CustomerForm"));
-const CustomerDetail = lazy(() => import("./pages/CustomerDetail"));
+const Customers      = lazy(() => import("./pages/customers/Customers"));
+const InactiveCustomers = lazy(() => import("./pages/customers/InactiveCustomers"));
+const CustomerForm   = lazy(() => import("./pages/customers/CustomerForm"));
+const CustomerDetail = lazy(() => import("./pages/customers/CustomerDetail"));
 
 // Operations — req.md §2, §9
-const Tickets      = lazy(() => import("./pages/Tickets"));
-const TicketDetail = lazy(() => import("./pages/TicketDetail"));
+const Tickets      = lazy(() => import("./pages/tickets/Tickets"));
+const TicketDetail = lazy(() => import("./pages/tickets/TicketDetail"));
 const InventoryItemsPage = lazy(() => import("./pages/InventoryItemsPage"));
 const InventoryItemForm = lazy(() => import("./pages/InventoryItemForm"));
 const MachineFormPage = lazy(() => import("./pages/MachineFormPage"));
@@ -49,11 +50,11 @@ const SalesOrderForm = lazy(() => import("./pages/SalesOrderForm"));
 const CustomerDues   = lazy(() => import("./pages/CustomerDues"));
 const CustomerDuesDetail = lazy(() => import("./pages/CustomerDuesDetail"));
 const LeaveRegister  = lazy(() => import("./pages/LeaveRegister"));
-const TicketWorkspace = lazy(() => import("./pages/TicketWorkspace"));
-const TicketFormPage = lazy(() => import("./pages/TicketForm"));
-const Hubs         = lazy(() => import("./pages/Hubs"));
-const HubDetail    = lazy(() => import("./pages/HubDetail"));
-const HubForm      = lazy(() => import("./pages/HubForm"));
+const WorkBoard = lazy(() => import("./pages/tickets/WorkBoard"));
+const TicketFormPage = lazy(() => import("./pages/tickets/TicketForm"));
+const Areas        = lazy(() => import("./pages/areas/Areas"));
+const AreaDetail   = lazy(() => import("./pages/areas/Areas").then((m) => ({ default: m.AreaDetailPage })));
+const AreaForm     = lazy(() => import("./pages/areas/Areas").then((m) => ({ default: m.AreaFormPage })));
 
 // Inventory — req.md §6, §7
 // The Machines list page is gone — it split into Assets and Stock. The module
@@ -73,11 +74,9 @@ const Products         = lazy(() => import("./pages/Products"));
 const ProductForm      = lazy(() => import("./pages/ProductForm"));
 const ProductDetail    = lazy(() => import("./pages/ProductDetail"));
 
-// Billing — req.md §8 (recharge tracking only; there is no Finance module)
-const Recharges = lazy(() => import("./pages/Recharges"));
-const RechargeFormPage = lazy(() => import("./pages/Recharges").then((m) => ({ default: m.RechargeFormPage })));
-const Wallet = lazy(() => import("./pages/Wallet"));
-const RechargeDetail = lazy(() => import("./pages/RechargeDetail"));
+// Recharge
+const Plans = lazy(() => import("./pages/recharge/Plans"));
+const Lists = lazy(() => import("./pages/settings/Lists"));
 
 // Field Team — req.md §3
 const Employees  = lazy(() => import("./pages/Employees"));
@@ -98,7 +97,6 @@ const Reports = lazy(() => import("./pages/Reports"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
 
 // Field Technician portal — req.md §3 / §5.1
-const OperationsDashboard = lazy(() => import("./pages/OperationsDashboard"));
 const TechJobs      = lazy(() => import("./pages/tech/TechJobs"));
 const TechJobDetail = lazy(() => import("./pages/tech/TechJobDetail"));
 const TechMachines  = lazy(() => import("./pages/tech/TechMachines"));
@@ -223,31 +221,26 @@ function ProtectedRoutes() {
           <Route path="/"                     element={<Dashboard />} />
           {/* CRM — §1 */}
           <Route path="/customers"            element={<Customers />} />
+          <Route path="/inactive-customers"   element={<InactiveCustomers />} />
           {/* /new before /:id — otherwise "new" is captured as an id. */}
           <Route path="/customers/new"        element={<CustomerForm />} />
           <Route path="/customers/:id/edit"   element={<CustomerForm />} />
           <Route path="/customers/:id"        element={<CustomerDetail />} />
           {/* Operations — §2 / §9 */}
-          {/* The Operations module's front page — see OperationsDashboard. */}
-          <Route path="/operations" element={<OperationsDashboard />} />
           <Route path="/tickets"              element={<Tickets />} />
-          {/* §6 — raising and resolving are two jobs done by two people, so
-              they are two pages. Both sit under /tickets, so the permission
-              module resolves the same way for each. */}
-          <Route path="/tickets/workspace"    element={<TicketWorkspace />} />
+          <Route path="/work-board"           element={<WorkBoard />} />
           {/* Job material waiting for the inventory manager (migration 208).
               The old Operations path forwards, for bookmarks. */}
           <Route path="/inventory/material-approvals" element={<MaterialApprovals />} />
           <Route path="/tickets/materials"    element={<Navigate to="/inventory/material-approvals" replace />} />
           {/* /new before /:id — otherwise "new" is captured as a ticket id. */}
           <Route path="/tickets/new"          element={<TicketFormPage />} />
+          <Route path="/tickets/:id/edit"     element={<TicketFormPage />} />
           <Route path="/tickets/:id"          element={<TicketDetail />} />
-          <Route path="/areas"                 element={<Hubs />} />
-          {/* §6.1 — a hub is a record, so creating and editing one is a
-              route with an address, not a popup over the list. */}
-          <Route path="/areas/new"             element={<HubForm />} />
-          <Route path="/areas/:id/edit"        element={<HubForm />} />
-          <Route path="/areas/:id"             element={<HubDetail />} />
+          <Route path="/areas"                element={<Areas />} />
+          <Route path="/areas/new"            element={<AreaForm />} />
+          <Route path="/areas/:id/edit"       element={<AreaForm />} />
+          <Route path="/areas/:id"            element={<AreaDetail />} />
           {/* Inventory — §6 / §7 */}
           {/* Kept as a redirect rather than deleted: the dashboard, the tab
               strip and anybody's bookmarks still point here, and a 404 is a
@@ -312,13 +305,8 @@ function ProtectedRoutes() {
           <Route path="/products/new"         element={<ProductForm />} />
           <Route path="/products/:id/edit"    element={<ProductForm />} />
           <Route path="/products/:id"         element={<ProductDetail />} />
-          {/* Billing — §8 */}
-          <Route path="/recharges"            element={<Recharges />} />
-          {/* /new above /:id — "new" would otherwise be read as an id. */}
-          <Route path="/recharges/new"        element={<RechargeFormPage />} />
-          <Route path="/recharges/:id/edit"   element={<RechargeFormPage />} />
-          <Route path="/recharges/:id"        element={<RechargeDetail />} />
-          <Route path="/wallet"               element={<Wallet />} />
+          <Route path="/plans"                element={<Plans />} />
+          <Route path="/lists"                element={<Lists />} />
           {/* Field Team — §3 */}
           <Route path="/employees"            element={<Employees />} />
           <Route path="/employees/new"        element={<EmployeeFormPage />} />
@@ -343,7 +331,7 @@ function ProtectedRoutes() {
           <Route path="/contact"              element={<Contact />} />
           {/* On the menu, not built yet. */}
           {sections.flatMap((s) => s.items).filter((i) => i.notBuilt).map((i) => (
-            <Route key={i.url} path={i.url} element={<NotBuilt title={i.title} />} />
+            <Route key={i.url} path={`${i.url}/*`} element={<NotBuilt title={i.title} />} />
           ))}
           {/* Your own account. Outside the module map on purpose — everybody
               signed in has exactly one, including somebody granted nothing. */}

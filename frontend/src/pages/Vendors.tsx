@@ -133,8 +133,7 @@ export default function Vendors() {
         <StatCard title="Suppliers" value={String(list.pagination?.total ?? list.rows.length)}
                   subtitle="on the list" icon={Building2} />
         <StatCard title="Owed to suppliers" value={inr(owed)}
-                  subtitle="bills not yet settled" icon={IndianRupee}
-                  subtitleColor={owed > 0 ? "primary" : "muted"} />
+                  subtitle="bills not yet settled" icon={IndianRupee} />
       </div>
 
 

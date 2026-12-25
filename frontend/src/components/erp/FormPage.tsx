@@ -15,7 +15,7 @@ import { pageIcon } from "./sectionIcon";
 import { FormTouchContext, useTouchedForm } from "./useTouchedForm";
 import "@/styles/record-form.css";
 
-const WARNING_CODES = new Set(["duplicate_warning", "promise_warning", "fabric_mismatch_warning"]);
+const WARNING_CODES = new Set(["please_confirm"]);
 
 /**
  * A "New …" form on its own page instead of a dialog (a PO with many lines needs the room). Same rules as

@@ -6,6 +6,7 @@ import { RelatedTabs } from "@/components/RelatedTabs";
 import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard";
 import { TopNavbar } from "@/components/TopNavbar";
 import { ModulesDialog } from "@/components/ModulesDialog";
+import { DialogHost } from "@/components/erp/DialogHost";
 
 interface DashboardLayoutContextType {
   modulesDialogOpen: boolean;
@@ -74,6 +75,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               with useUnsavedChanges() and call useDiscardConfirm() at their
               exits; with nothing dirty this renders nothing and costs nothing. */}
           <UnsavedChangesGuard />
+          <DialogHost />
           <KeyboardProvider />
         </DashboardLayoutContext.Provider>
       </SidebarProvider>

@@ -120,13 +120,13 @@ export default function ServiceCases() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Received" value={String(summary.received ?? 0)} subtitle="in inventory, to send out"
-                  icon={PackageOpen} accent="amber" subtitleColor={(summary.received ?? 0) > 0 ? "primary" : "muted"} />
+                  icon={PackageOpen} accent="amber" />
         <StatCard title="At service centre" value={String(summary.at_service ?? 0)} subtitle="waiting to come back"
                   icon={Truck} accent="violet" />
         <StatCard title="Back from service" value={String(summary.serviced ?? 0)} subtitle="to hand back or decide"
-                  icon={Undo2} accent="sky" subtitleColor={(summary.serviced ?? 0) > 0 ? "primary" : "muted"} />
+                  icon={Undo2} accent="sky" />
         <StatCard title="Serial mismatches" value={String(summary.mismatch_open ?? 0)} subtitle="on open cases"
-                  icon={AlertTriangle} accent="rose" subtitleColor={(summary.mismatch_open ?? 0) > 0 ? "primary" : "muted"} />
+                  icon={AlertTriangle} accent="rose" />
       </div>
 
       <div data-list-card="" className="bg-card rounded-xl border shadow-sm">

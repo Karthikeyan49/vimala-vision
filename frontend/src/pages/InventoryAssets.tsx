@@ -392,7 +392,7 @@ export default function InventoryAssets() {
                   subtitle={withTechs
                     ? list.isFiltered ? "among matching assets" : "issued and not yet returned"
                     : list.isFiltered ? "none among matching assets" : "everything issued has come back"}
-                  icon={Wrench} subtitleColor={withTechs ? "primary" : "muted"} />
+                  icon={Wrench} />
         <StatCard title="On a service schedule" value={String(maintenance)}
                   subtitle={list.isFiltered ? "among matching assets" : "across all assets"} icon={Wrench} />
       </div>

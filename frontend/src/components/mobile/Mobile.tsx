@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /*
- * The phone apps' building blocks (from diamond-fencing's branch app), laid out the way everyday
+ * The phone apps' building blocks, laid out the way everyday
  * apps are: a coloured bar on top with a back arrow, plain full-width lists, filter chips, a round
  * search box, one big "+" button for the main action, and the page's buttons at the end of the screen.
  * Used by every page under /staff-app, /unit-app and /stall-app (lib/phoneApps.ts).

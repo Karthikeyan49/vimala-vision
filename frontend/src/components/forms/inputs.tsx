@@ -1,8 +1,9 @@
 import { type CSSProperties, type ReactNode } from "react";
 import { CheckCircle2, Clock, Percent, Phone } from "lucide-react";
+import { NativeSelect } from "@/components/list/Field";
 import { DateBox } from "@/components/ui/date-box";
 import { Input } from "@/components/ui/input";
-import { isValidGstin } from "@/lib/gst";
+const isValidGstin = (v: string) => /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v);
 import { addDaysIso, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FIELD_WIDTH, IN_CELL } from "./widths";
@@ -111,32 +112,20 @@ export function DateRangeInput({ from, to, onChange, presets = ["today", "week",
   );
 }
 
-/** A month (YYYY-MM): payroll, GST returns, reconciliation. "This month" / "Last month" under it. */
-export function MonthInput({ value, onChange, id, disabled, className, max, quick = true, "aria-label": ariaLabel }: {
-  value: string | null | undefined; onChange: (v: string) => void; id?: string; disabled?: boolean; className?: string; max?: string; quick?: boolean;
-  /** For a box with no Field around it (a cell of a table). */
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2026-12" → "December 2026". */
+export const monthLabel = (m: string) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(0, 4)}`;
+
+/** A month (YYYY-MM): attendance, GST, Profit & Loss. The same list in every browser, newest first. */
+export function MonthInput({ value, onChange, id, disabled, className, back = 36, "aria-label": ariaLabel }: {
+  value: string | null | undefined; onChange: (v: string) => void; id?: string; disabled?: boolean; className?: string; back?: number;
+  /** For a box with no Field around it. */
   "aria-label"?: string;
 }) {
-  const now = todayIso().slice(0, 7);
-  const d = new Date();
-  const last = `${new Date(d.getFullYear(), d.getMonth() - 1, 1).getFullYear()}-${String(new Date(d.getFullYear(), d.getMonth() - 1, 1).getMonth() + 1).padStart(2, "0")}`;
-  return (
-    <div className={cn("space-y-1", className)}>
-      <Input id={id} aria-label={ariaLabel} type="month" disabled={disabled} max={max} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className="w-44 tabular-nums" />
-      {quick && (
-        <div className="flex gap-1">
-          {([["This month", now], ["Last month", last]] as const).map(([l, v]) => {
-            const off = Boolean(disabled || (max !== undefined && v > max));
-            const reason = disabled ? "Month cannot be changed" : max !== undefined && v > max ? `After latest month (${max})` : undefined;
-            return (
-              <button data-form-edit="" key={l} type="button" disabled={off} title={off ? reason : undefined} onClick={() => onChange(v)}
-                className={presetChipClass(value === v, off)}>{l}</button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+  const now = new Date();
+  const months = Array.from({ length: back }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
+  if (value && !months.includes(value)) months.push(value);
+  return <NativeSelect id={id} aria-label={ariaLabel ?? "Month"} disabled={disabled} className={cn("w-48", className)} value={value} onChange={onChange} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} />;
 }
 
 /** A date and time together (YYYY-MM-DDTHH:MM): a call-back, a pickup slot. "Now" fills the present minute. */

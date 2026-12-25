@@ -6,7 +6,7 @@ Customer, recharge, ticket, store and accounts system for a cable and internet c
 - How it should look: [docs/VIMALA-VISION-UI-PROMPT.md](docs/VIMALA-VISION-UI-PROMPT.md)
 - Rules for working on it: [CLAUDE.md](CLAUDE.md)
 
-**Private project. Keep this repository private.**
+This repository is public. Never commit customer data, portal files, passwords or keys.
 
 ## State
 

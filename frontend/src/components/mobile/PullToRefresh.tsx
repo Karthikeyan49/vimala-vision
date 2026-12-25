@@ -7,7 +7,7 @@ const PULL = 70;
 /**
  * Pull down at the top of a phone-app screen to reload it (an installed app has no browser
  * refresh). Only a downward drag that starts at the very top counts, so lists, sideways swipes and
- * inner scrollers work as before. From diamond-fencing's branch app.
+ * inner scrollers work as before.
  */
 export function usePullToRefresh(ref: RefObject<HTMLElement | null>, onRefresh?: () => void): { pull: number; busy: boolean } {
   const [pull, setPull] = useState(0);

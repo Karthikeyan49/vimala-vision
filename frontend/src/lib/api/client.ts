@@ -56,9 +56,12 @@ export type ApiInit = RequestInit & { skipCache?: boolean };
 export class ApiError extends Error {
   /** Field-level messages from a 422, one per field. */
   readonly errors: Record<string, string>;
+  /** The server's own word for the problem: "please_confirm" asks to look again and continue. */
+  readonly code: string;
   constructor(message: string, readonly status: number, readonly body: unknown) {
     super(message);
     this.name = "ApiError";
+    this.code = String((body as { code?: unknown } | null)?.code ?? "");
     const raw = (body as { errors?: unknown } | null)?.errors;
     this.errors = {};
     if (raw && typeof raw === "object" && !Array.isArray(raw)) {

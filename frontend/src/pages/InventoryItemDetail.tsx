@@ -365,7 +365,7 @@ export default function InventoryItemDetail() {
                     subtitle="owned, not scrapped" icon={HardDrive} />
           <StatCard title="With technicians" value={String(withTechs)}
                     subtitle={withTechs ? "issued and not back" : "all returned"}
-                    icon={Wrench} subtitleColor={withTechs ? "primary" : "muted"} />
+                    icon={Wrench} />
           <StatCard title="In areas" value={String(inHubs)}
                     subtitle="based in an area" icon={Warehouse} />
           <StatCard title="On the shelf" value={String(inStock)}
@@ -375,7 +375,7 @@ export default function InventoryItemDetail() {
       {itemKind === "asset" && overdue > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard title="Service overdue" value={String(overdue)}
-                    subtitle="past the due date" icon={AlertTriangle} subtitleColor="primary" />
+                    subtitle="past the due date" icon={AlertTriangle} />
         </div>
       )}
 
@@ -386,7 +386,7 @@ export default function InventoryItemDetail() {
                     subtitle={ser ? "units on the shelf" : "on hand"} icon={Boxes} />
           <StatCard title="Sold" value={String(stockSold)}
                     subtitle={ser ? "gone to a buyer" : "counted stock is not unit-tracked"}
-                    icon={ShoppingCart} subtitleColor={stockSold ? "primary" : "muted"} />
+                    icon={ShoppingCart} />
           <StatCard title="Ever received" value={String(product?.stock_qty ?? 0)}
                     subtitle="all time" icon={PackageCheck} />
         </div>

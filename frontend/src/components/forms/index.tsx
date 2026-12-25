@@ -376,5 +376,6 @@ export function FieldGroup({ title, hint, icon, action, children, className, col
   );
 }
 
-export { CodeInput, DateInput, DateRangeInput, DateTimeInput, MonthInput, PercentInput, PhoneInput, ReadonlyValue, TimeInput } from "./inputs";
+export { CodeInput, DateInput, DateRangeInput, DateTimeInput, MonthInput, monthLabel, PercentInput, PhoneInput, ReadonlyValue, TimeInput } from "./inputs";
 export { SuggestSelect, type Suggestion } from "./SuggestSelect";
+export { LocationInput, mapsLink, type Place } from "./LocationInput";

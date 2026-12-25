@@ -153,24 +153,21 @@ export default function CustomerDuesDetail() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard
-          surface="tint" accent="sky"
+        <StatCard accent="sky"
           title="Sold to them"
           value={inr(bought)}
           subtitle={`${live.length} order${live.length === 1 ? "" : "s"} confirmed`}
           icon={Receipt}
         />
-        <StatCard surface="tint" accent="violet" title="Paid" value={inr(paid)}
+        <StatCard accent="violet" title="Paid" value={inr(paid)}
                   subtitle="received to date" icon={IndianRupee} />
-        <StatCard
-          surface="tint" accent="emerald"
+        <StatCard accent="emerald"
           title={ledger.balance > 0 ? "They owe" : ledger.balance < 0 ? "We owe them" : "Balance"}
           value={ledger.balance === 0 ? "—" : inr(Math.abs(ledger.balance))}
           subtitle={ledger.balance > 0
             ? "still outstanding"
             : ledger.balance < 0 ? "paid ahead, or cash promised" : "nothing outstanding"}
           icon={Wallet}
-          subtitleColor={ledger.balance !== 0 ? "primary" : "muted"}
         />
       </div>
 

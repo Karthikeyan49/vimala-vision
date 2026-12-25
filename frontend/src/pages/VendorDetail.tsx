@@ -129,21 +129,18 @@ export default function VendorDetail() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard
-          surface="tint" accent="sky"
+        <StatCard accent="sky"
           title="Purchases done"
           value={inr(vendor.purchase_total)}
           subtitle={`${vendor.purchase_count} bill${vendor.purchase_count === 1 ? "" : "s"}`}
           icon={Receipt}
         />
-        <StatCard surface="tint" accent="violet" title="Paid" value={inr(vendor.paid_total)} subtitle="settled to date" icon={IndianRupee} />
-        <StatCard
-          surface="tint" accent="emerald"
+        <StatCard accent="violet" title="Paid" value={inr(vendor.paid_total)} subtitle="settled to date" icon={IndianRupee} />
+        <StatCard accent="emerald"
           title={owes ? "We owe" : vendor.balance < 0 ? "In credit" : "Balance"}
           value={vendor.balance === 0 ? "—" : inr(Math.abs(vendor.balance))}
           subtitle={owes ? "still outstanding" : vendor.balance < 0 ? "paid ahead of the bills" : "nothing outstanding"}
           icon={Wallet}
-          subtitleColor={vendor.balance !== 0 ? "primary" : "muted"}
         />
       </div>
 

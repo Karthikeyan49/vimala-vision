@@ -332,12 +332,10 @@ export default function LeaveRegister() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard title="Awaiting a decision" value={String(pending.length)}
                   subtitle={pending.length ? "somebody is waiting to hear" : "nothing waiting"}
-                  icon={Clock} accent="amber"
-                  subtitleColor={pending.length ? "primary" : "muted"} />
+                  icon={Clock} accent="amber" />
         <StatCard title="Accepted" value={String(accepted.length)}
                   subtitle={`${approvedDays.toLocaleString("en-IN")} day${approvedDays === 1 ? "" : "s"} this year`}
-                  icon={CheckCircle2} accent="emerald"
-                  subtitleColor={accepted.length ? "primary" : "muted"} />
+                  icon={CheckCircle2} accent="emerald" />
         <StatCard title="People who asked" value={String(peopleWhoAsked)}
                   subtitle={`${requests.length} request${requests.length === 1 ? "" : "s"} in ${register?.year ?? year}`}
                   icon={CalendarDays} accent="sky" />

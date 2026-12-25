@@ -128,20 +128,19 @@ export default function ProductDetail() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard surface="tint" accent="sky"
+        <StatCard accent="sky"
           title="In stock"
           value={`${inStock.toLocaleString("en-IN")} ${unit}`.trim()}
           subtitle="on the shelf, not counting stock out with staff"
           icon={Boxes}
         />
-        <StatCard surface="tint" accent="violet"
+        <StatCard accent="violet"
           title={ser ? "Sold" : "Out with technicians"}
           value={`${out.toLocaleString("en-IN")} ${unit}`.trim()}
           subtitle={ser ? "gone to customers" : "issued and not accounted for"}
           icon={PackageOpen}
-          subtitleColor={out > 0 ? "primary" : "muted"}
         />
-        <StatCard surface="tint" accent="emerald"
+        <StatCard accent="emerald"
           title="Unit price"
           value={inr(product.unit_price)}
           subtitle={`per ${product.unit ?? "unit"}`}

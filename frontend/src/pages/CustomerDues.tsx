@@ -86,11 +86,10 @@ export default function CustomerDues() {
                   value={String(list.rows.length)}
                   subtitle="on this page" icon={Wallet} />
         <StatCard title="Owed to us" value={inr(owedToUs)}
-                  subtitle="credit sales not yet settled" icon={IndianRupee}
-                  subtitleColor={owedToUs > 0 ? "primary" : "muted"} />
+                  subtitle="credit sales not yet settled" icon={IndianRupee} />
         <StatCard title="We owe" value={inr(Math.abs(owedByUs))}
                   subtitle={owedByUs < 0 ? "paid ahead or credit" : "nothing outstanding"}
-                  icon={IndianRupee} subtitleColor={owedByUs < 0 ? "primary" : "muted"} />
+                  icon={IndianRupee} />
       </div>
 
       <div data-list-card="" className="bg-card rounded-xl border shadow-sm">

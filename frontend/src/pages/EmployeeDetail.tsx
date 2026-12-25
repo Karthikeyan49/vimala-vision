@@ -160,7 +160,6 @@ function EmployeeTimeOffPanel({ employeeKey }: { employeeKey: string }) {
           value={loading ? "…" : String(pending)}
           subtitle={pending > 0 ? "not counted above" : "nothing outstanding"}
           icon={Loader2}
-          subtitleColor={pending > 0 ? "primary" : "muted"}
         />
       </div>
 
@@ -445,26 +444,24 @@ export default function EmployeeDetail() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard surface="tint" accent="sky"
+        <StatCard accent="sky"
           title="Open tickets"
           value={String(employee.open_tickets)}
           subtitle="assigned and unresolved"
           icon={TicketIcon}
-          subtitleColor={employee.open_tickets > 0 ? "primary" : "muted"}
         />
-        <StatCard surface="tint" accent="violet"
+        <StatCard accent="violet"
           title="Resolved" value={String(employee.resolved_tickets)} subtitle="all time" icon={CheckCircle2} />
-        <StatCard surface="tint" accent="emerald"
+        <StatCard accent="emerald"
           title="Assets held"
           value={String(machinesOut.length)}
           subtitle={machinesOut.length ? "signed out, so out of store" : "nothing signed out"}
           icon={HardDrive}
-          subtitleColor={machinesOut.length > 0 ? "primary" : "muted"}
         />
-        <StatCard surface="tint" accent="amber"
+        <StatCard accent="amber"
           title="Bank on file" value={employee.bank_account_no ? "Yes" : "No"}
                   subtitle={employee.bank_name || "no account recorded"}
-                  icon={Wallet} subtitleColor="muted" />
+                  icon={Wallet} />
       </div>
 
       {/* The technician half of the page.
@@ -482,24 +479,21 @@ export default function EmployeeDetail() {
           <StatCard title="Average fix time"
                     value={fieldWork.avg_fix_hours !== null ? `${fieldWork.avg_fix_hours} h` : "—"}
                     subtitle="raised to resolved, all time"
-                    icon={Timer} accent="violet" subtitleColor="muted" />
+                    icon={Timer} accent="violet" />
           <StatCard title="Jobs in 30 days"
                     value={String(fieldWork.visits_30d)}
                     subtitle="tickets they resolved"
-                    icon={CheckCircle2} accent="emerald"
-                    subtitleColor={fieldWork.visits_30d > 0 ? "primary" : "muted"} />
+                    icon={CheckCircle2} accent="emerald" />
           <StatCard title="Stock on their van"
                     value={String(fieldWork.stock_outstanding.length)}
                     subtitle={fieldWork.stock_outstanding.length
                       ? "items drawn and not accounted for"
                       : "nothing outstanding"}
-                    icon={PackageMinus} accent="amber"
-                    subtitleColor={fieldWork.stock_outstanding.length ? "primary" : "muted"} />
+                    icon={PackageMinus} accent="amber" />
           <StatCard title="Material used"
                     value={inr(fieldWork.materials_30d.value)}
                     subtitle={`${fieldWork.materials_30d.lines} approved line${fieldWork.materials_30d.lines === 1 ? "" : "s"} in 30 days`}
-                    icon={Boxes} accent="teal"
-                    subtitleColor={fieldWork.materials_30d.lines ? "primary" : "muted"} />
+                    icon={Boxes} accent="teal" />
         </div>
       )}
 

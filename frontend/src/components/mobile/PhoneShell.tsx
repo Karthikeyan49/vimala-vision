@@ -8,7 +8,7 @@ import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard";
 import { DutyLocationTracker } from "@/pages/teams/DutyLocationTracker";
 
 /**
- * The frame of a phone app, laid out like a phone app (diamond-fencing BranchAppShell): the
+ * The frame of a phone app, laid out like a phone app: the
  * app's tabs at the bottom on the main screens only (an opened record or a form has its back
  * arrow instead), every new screen starts at the top, and pulling down at the top reloads.
  */

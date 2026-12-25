@@ -2,7 +2,7 @@ import { useId, useMemo, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { SortableHeader } from "@/components/SortableHeader";
 import { sortDirLabel, sortKindOf } from "@/components/list/listSortHelpers";
-import { useClientSort, type ClientSortValue } from "@/hooks/useClientSort";
+import { useTableSort, type ClientSortValue } from "@/hooks/useTableSort";
 import { useTableCards } from "@/hooks/useTableCards";
 import { FieldLabelContext } from "@/lib/fieldLabel";
 import { ROW_OPEN_CLASS, rowOpenProps } from "@/lib/rowNav";
@@ -45,7 +45,7 @@ export function MiniTable<T>({ rows, columns, empty = "Nothing yet", onRowClick,
     for (const c of columns) if (c.sortKey && c.sortValue) map[c.sortKey] = c.sortValue;
     return map;
   }, [columns]);
-  const { rows: sorted, sort, dir, toggleSort } = useClientSort(rows, { defaultSort, defaultDir, accessors, tieBreaker });
+  const { rows: sorted, sort, dir, toggleSort } = useTableSort(rows, { defaultSort, defaultDir, accessors, tieBreaker });
   const { box, cards } = useTableCards(`${rows.length}|${columns.map((c) => c.label).join("|")}`);
   if (!rows.length) return <p data-mini-empty="" className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{empty}</p>;
 

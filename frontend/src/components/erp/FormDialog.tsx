@@ -13,7 +13,7 @@ import { useUnsavedChanges } from "@/components/UnsavedChangesGuard";
 import { FormTouchContext, useTouchedForm } from "./useTouchedForm";
 
 /** Server answers that ask "are you sure?" rather than refuse (duplicate GSTIN, an early promise date). */
-const WARNING_CODES = new Set(["duplicate_warning", "promise_warning", "fabric_mismatch_warning"]);
+const WARNING_CODES = new Set(["please_confirm"]);
 
 export interface SubmitContext {
   idempotencyKey: string;
@@ -25,7 +25,7 @@ export type ConfirmSubmit = false | ConfirmRequest | ((ctx: SubmitContext) => Co
 /**
  * The "New … — form" / action dialog of every screen.
  *
- * Built on chennis-raymondshop's ActionDialog rules: ONE idempotency key per
+ * ONE idempotency key per
  * opening (reused when the user retries after an error), closing is blocked
  * while the request runs, and the server's refusal shows inline. Added: a
  * server confirmation warning (409) shows the message
