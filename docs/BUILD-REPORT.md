@@ -7,7 +7,7 @@ Branch: `claude/step-1-base`. Nothing is merged, nothing is deployed, no pull re
 | A. Finish step 1 | Done, except Attendance, Leave and the technician's phone (they come new in steps 4 and 8) |
 | Step 3. Customers, upload | Done with made-up files. Not tried with a real portal file |
 | Step 4. Tickets, phone app | Done in the browser. Not tried on a real phone |
-| Step 5. Recharge, collection | Not started |
+| Step 5. Recharge, collection | Done |
 | Step 6. Store, returns, recovery | Items, stock, purchases, indents, approvals done. Returns and recovery not started |
 | Step 7. Accounts, GST | Not started |
 | Step 8. Staff, messages, clean-up | Not started |
@@ -105,3 +105,31 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 
 - A real phone, a real camera, real GPS, and new-job notifications (they need keys on the server).
 - Android app. Step 2 was left out as asked.
+
+## Step 5: recharge, collection, bill, cash handover
+
+### Finished
+
+- **Due and expired:** the morning call list (ends today, ends tomorrow, ended yesterday), everybody expired, and every unpaid month. BSNL customers are never in it.
+- **Call result:** will pay online, send someone (makes a Collection ticket), will pay next month with a reason, not reachable.
+- **Next month:** the month is given and stays unpaid. Both months show at the next visit.
+- **Collect payment:** every unpaid month with a tick box, the amount in the navy box, Cash, Google Pay or Online, Save only or Save and print. Part payment is allowed.
+- **Bill:** prints on an 80 mm roll or A4. On the phone it can be shared by the technician. Nothing is sent by itself.
+- **Cash handover:** cash a technician collected is in their name until the office counts it. The counted cash must match the ticked bills.
+- **Plans** were finished in part A.
+- A wrong bill is cancelled with a reason: the months are unpaid again and the money leaves the cash book. Nothing is deleted.
+
+### Tested
+
+- API: 35 checks on unpaid months, part payment, two months in one bill, cancelling, the call list and the handover.
+- Browser at 1440 as office: call with "send someone" and "next month", collect two months, bill, handover with a wrong count (refused) and the right count, cancel a bill. The pages were opened at 390.
+
+### Not tested
+
+- Printing on a real printer.
+
+### Choices made
+
+- An early recharge starts the day after the plan ends. A late one starts on the day it is paid. Please check this with the client.
+- When a customer pays at the office, the open Collection ticket closes by itself.
+- Google Pay and Online go to the bank account, office cash to the cash account.
