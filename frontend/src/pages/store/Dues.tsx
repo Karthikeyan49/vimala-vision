@@ -16,6 +16,7 @@ import { useRecord } from "@/hooks/useRecord";
 import { useServerList } from "@/hooks/useServerList";
 import { api, listFetcher } from "@/lib/api/admin";
 import { formatDate, inr, todayIso } from "@/lib/format";
+import { PAY_METHODS } from "./Suppliers";
 import type { CustomerDueRow, CustomerLedger } from "@/types/mptv/sales";
 
 const fetchDues = listFetcher<CustomerDueRow>("/admin/operator-dues");
@@ -56,12 +57,13 @@ export function CustomerDuesDetail() {
 }
 
 function EntryDialog({ id, balance, onClose, onSaved }: { id: number; balance: number; onClose: () => void; onSaved: (d: CustomerLedger) => void }) {
-  const [form, setForm] = useState({ kind: "settlement" as "settlement" | "adjustment", amount: balance > 0 ? String(balance) : "", entry_date: todayIso(), reference: "", notes: "" });
+  const [form, setForm] = useState({ kind: "settlement" as "settlement" | "adjustment", amount: balance > 0 ? String(balance) : "", entry_date: todayIso(), method: "Cash" as string, reference: "", notes: "" });
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
   return (
     <FormDialog open onOpenChange={(o) => !o && onClose()} title="Add entry" submitLabel="Save entry" size="md" onSubmit={async ({ idempotencyKey }) => { const r = await api.post<CustomerLedger>(`/admin/operator-dues/${id}/entries`, { ...form, amount: Number(form.amount) }, { idempotencyKey }); onSaved(r.data); return { ...r, message: "Entry saved" }; }}>
       <FieldGroup><Field label="Entry" required className="sm:col-span-2"><SegmentedControl ariaLabel="Entry" value={form.kind} onChange={(kind) => set({ kind })} options={[{ value: "settlement", label: "Payment" }, { value: "adjustment", label: "Correction" }]} /></Field>
         <Field label="Amount" required hint={form.kind === "adjustment" ? "Minus makes the balance smaller" : undefined}><MoneyInput autoFocus value={form.amount} allowNegative={form.kind === "adjustment"} onChange={(amount) => set({ amount })} /></Field><Field label="Date" required><DateInput value={form.entry_date} onChange={(entry_date) => set({ entry_date })} max={todayIso()} /></Field>
+        {form.kind === "settlement" && <Field label="Paid by" required className="sm:col-span-2"><SegmentedControl ariaLabel="Paid by" value={form.method} onChange={(method) => set({ method })} options={[...PAY_METHODS]} /></Field>}
         <Field label="Reference"><Input value={form.reference} onChange={(e) => set({ reference: e.target.value })} /></Field><Field label="Note" required={form.kind === "adjustment"}><Input value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field></FieldGroup>
     </FormDialog>
   );

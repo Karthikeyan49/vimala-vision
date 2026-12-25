@@ -1248,6 +1248,7 @@ class AdminMptvSaleController
                     [$id, $tenantId]
                 );
                 foreach ($ownPayments as $pm) {
+                    Money::reverse($request, 'sale_payment', (int)$pm['id'], 'Sale ' . $sale['sale_code'] . ' voided');
                     if ($pm['ledger_id'] === null) continue;
                     // The settlement was negative; its reversal is positive.
                     OperatorLedger::post($tenantId, self::partyKeys($sale), 'adjustment', abs((float)$pm['amount']), date('Y-m-d'), [
@@ -1307,8 +1308,7 @@ class AdminMptvSaleController
 
         Database::beginTransaction();
         try {
-            $this->insertPayment(
-                $tenantId, $id, self::partyKeys($sale), (string)$sale['sale_code'],
+            $this->insertPayment($request, $tenantId, $id, self::partyKeys($sale), (string)$sale['sale_code'],
                 $payment, $actor, true
             );
             Database::commit();
@@ -1361,6 +1361,7 @@ class AdminMptvSaleController
                     'created_by' => $actor,
                 ]);
             }
+            Money::reverse($request, 'sale_payment', $paymentId, 'Payment removed from ' . $sale['sale_code']);
             Database::execute(
                 'DELETE FROM mptv_sale_payments WHERE id = ? AND sale_id = ? AND tenant_id = ?',
                 [$paymentId, $id, $tenantId]
@@ -1405,6 +1406,7 @@ class AdminMptvSaleController
      * report the business owing money to somebody who had just paid them.
      */
     private function insertPayment(
+        Request $request,
         int $tenantId,
         int $saleId,
         array $party,
@@ -1424,7 +1426,7 @@ class AdminMptvSaleController
             ]);
         }
 
-        Database::insert('mptv_sale_payments', [
+        $paymentId = Database::insert('mptv_sale_payments', [
             'tenant_id'  => $tenantId,
             'sale_id'    => $saleId,
             'paid_on'    => $payment['paid_on'],
@@ -1435,6 +1437,8 @@ class AdminMptvSaleController
             'notes'      => $payment['notes'],
             'created_by' => $actor,
         ]);
+        $who = Database::fetch('SELECT name FROM customers WHERE id = ?', [(int)($party['customer_id'] ?? 0)]);
+        Money::post($request, Money::accountForWords((string)$payment['method']), (string)$payment['paid_on'], 'in', (float)$payment['amount'], 'sale_payment', $paymentId, $saleCode, (string)($who['name'] ?? ''), (string)$payment['reference']);
     }
 
     /**

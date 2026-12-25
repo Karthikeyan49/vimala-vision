@@ -47,11 +47,23 @@ final class Money
         }
     }
 
-    /** Money in an account at the end of a day. */
+    /** Money in an account at the end of a day. The opening balance already holds everything before its own date. */
     public static function balance(int $account, ?string $on = null): float
     {
-        $a = Vv::find('money_accounts', $account, 'Account');
-        $row = Database::fetch("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS v FROM money_entries WHERE tenant_id = ? AND account_id = ?" . ($on ? ' AND entry_on <= ?' : ''), $on ? [Vv::tenant(), $account, $on] : [Vv::tenant(), $account]);
+        $a = Vv::find('money_accounts', $account, 'Account'); $w = ''; $p = [Vv::tenant(), $account];
+        if ($on) { $w .= ' AND entry_on <= ?'; $p[] = $on; }
+        if ($a['opening_on']) { $w .= ' AND entry_on >= ?'; $p[] = $a['opening_on']; }
+        $row = Database::fetch("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS v FROM money_entries WHERE tenant_id = ? AND account_id = ?$w", $p);
         return round((float)$a['opening'] + (float)$row['v'], 2);
     }
+
+    /** More cash than there is cannot be paid out: asked about once more, because the opening balance may be missing. */
+    public static function enough(array $b, int $account, float $amount): void
+    {
+        $a = Vv::find('money_accounts', $account, 'Account');
+        if ($a['kind'] === 'cash' && $amount > ($have = self::balance($account)) + 0.004) Vv::warn($b, "{$a['name']} has only " . Vv::inr($have) . ' in the book.');
+    }
+
+    /** The account behind the words of the older forms: "Cash", "Google Pay", "Bank". */
+    public static function accountForWords(string $method): int { return self::accountFor(strtolower(trim($method)) === 'cash' ? 'cash' : 'online'); }
 }

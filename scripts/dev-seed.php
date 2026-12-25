@@ -67,6 +67,8 @@ for ($i = 0; $i < 60; $i++) {
         $m = $i % 3 ? 'cash' : 'gpay';
         $b = $ins('collections', ['receipt_no' => sprintf('BILL-%04d', count($conns)), 'customer_id' => $c, 'connection_id' => $k, 'service' => $svc, 'amount' => $pl['amount'], 'method' => $m, 'collected_on' => $paidOn, 'employee_id' => $paid === 'staff' ? $staff['tech' . (1 + $i % 3)] : null, 'with_staff' => $paid === 'staff' && $m === 'cash' && $i % 4 === 1 ? 1 : 0]);
         $ins('collection_lines', ['collection_id' => $b, 'recharge_id' => $rc, 'description' => $pl['name'], 'amount' => $pl['amount']]);
+        // Money the office has is in the cash and bank book, as the app writes it. Cash a technician still holds is not.
+        if (!($paid === 'staff' && $m === 'cash' && $i % 4 === 1)) $ins('money_entries', ['account_id' => $db->query("SELECT id FROM money_accounts WHERE kind = '" . ($m === 'cash' ? 'cash' : 'bank') . "' ORDER BY id LIMIT 1")->fetchColumn(), 'entry_on' => $paidOn, 'direction' => 'in', 'amount' => $pl['amount'], 'source' => 'collection', 'source_id' => $b, 'ref' => sprintf('BILL-%04d', count($conns)), 'party' => $name, 'note' => $m === 'cash' ? 'Cash' : 'Google Pay']);
     }
 }
 // One customer with two connections.

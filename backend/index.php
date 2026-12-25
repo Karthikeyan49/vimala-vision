@@ -357,6 +357,34 @@ $router->get('/admin/products',                    [AdminProductsController::cla
 $router->post('/admin/products',                   [AdminProductsController::class, 'store'],   'admin');
 $router->get('/admin/products/units',      [AdminProductsController::class, 'units'],    'admin');
 $router->post('/admin/products/{id}/stock', [AdminProductsController::class, 'addStock'], 'admin');
+// Accounts
+$router->get('/admin/cash-bank', [AdminCashBankController::class, 'index'], 'admin');
+$router->post('/admin/cash-bank/accounts', [AdminCashBankController::class, 'saveAccount'], 'admin');
+$router->put('/admin/cash-bank/accounts/{id}', [AdminCashBankController::class, 'saveAccount'], 'admin');
+$router->post('/admin/cash-bank/transfer', [AdminCashBankController::class, 'transfer'], 'admin');
+$router->post('/admin/cash-bank/transfer/{id}/cancel', [AdminCashBankController::class, 'cancelTransfer'], 'admin');
+$router->get('/admin/expenses', [AdminExpenseController::class, 'index'], 'admin');
+$router->post('/admin/expenses', [AdminExpenseController::class, 'store'], 'admin');
+$router->get('/admin/expenses/{id}', [AdminExpenseController::class, 'show'], 'admin');
+$router->post('/admin/expenses/{id}/cancel', [AdminExpenseController::class, 'cancel'], 'admin');
+$router->post('/admin/expenses/{id}/photo', [AdminExpenseController::class, 'addPhoto'], 'admin');
+$router->get('/admin/expenses/{id}/photo/{photo_id}', [AdminExpenseController::class, 'photo'], 'admin');
+$router->get('/admin/other-income', [AdminExpenseController::class, 'incomes'], 'admin');
+$router->post('/admin/other-income', [AdminExpenseController::class, 'storeIncome'], 'admin');
+$router->get('/admin/other-income/{id}', [AdminExpenseController::class, 'income'], 'admin');
+$router->post('/admin/other-income/{id}/cancel', [AdminExpenseController::class, 'cancelIncome'], 'admin');
+$router->get('/admin/provider-share', [AdminProviderShareController::class, 'index'], 'admin');
+$router->post('/admin/provider-share', [AdminProviderShareController::class, 'setShare'], 'admin');
+$router->delete('/admin/provider-share/{id}', [AdminProviderShareController::class, 'removeShare'], 'admin');
+$router->post('/admin/provider-share/payments', [AdminProviderShareController::class, 'pay'], 'admin');
+$router->post('/admin/provider-share/payments/{id}/cancel', [AdminProviderShareController::class, 'cancel'], 'admin');
+$router->get('/admin/supplier-payments', [AdminAccountsController::class, 'suppliers'], 'admin');
+$router->post('/admin/supplier-payments/{id}/cancel', [AdminAccountsController::class, 'cancelPayment'], 'admin');
+$router->get('/admin/supplier-payments/{id}', [AdminAccountsController::class, 'supplier'], 'admin');
+$router->post('/admin/supplier-payments/{id}/pay', [AdminMptvVendorController::class, 'storeEntry'], 'admin');
+$router->get('/admin/gst', [AdminAccountsController::class, 'gst'], 'admin');
+$router->get('/admin/profit-loss', [AdminAccountsController::class, 'profit'], 'admin');
+
 // Returns, recovery, and one ONT or router by its MAC
 $router->get('/admin/returns', [AdminReturnController::class, 'index'], 'admin');
 $router->post('/admin/returns', [AdminReturnController::class, 'store'], 'admin');

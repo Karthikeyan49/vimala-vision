@@ -79,6 +79,13 @@ export function downloadXlsx<T>(
   XLSX.writeFile(buildWorkbook(sheetName, columns, rows), withExtension(filename, ".xlsx"));
 }
 
+/** One file with several sheets, for the auditor. */
+export function downloadSheets(filename: string, sheets: { name: string; columns: Array<ExportColumn<any>>; rows: any[] }[]): void {
+  const book = XLSX.utils.book_new();
+  for (const s of sheets) { const one = buildWorkbook(s.name, s.columns, s.rows); XLSX.utils.book_append_sheet(book, one.Sheets[one.SheetNames[0]], one.SheetNames[0]); }
+  XLSX.writeFile(book, withExtension(filename, ".xlsx"));
+}
+
 /**
  * The same workbook, encrypted with a password.
  *

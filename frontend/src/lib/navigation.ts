@@ -74,13 +74,13 @@ export const sections: MenuSection[] = [
   {
     label: "Accounts",
     items: [
-      { title: "Cash and bank", url: "/cash-bank", icon: BookOpen, module: "cash_bank", notBuilt: true },
-      { title: "Expenses", url: "/expenses", icon: ReceiptText, module: "expenses", notBuilt: true },
-      { title: "Other income", url: "/other-income", icon: FilePlus2, module: "other_income", notBuilt: true },
-      { title: "Provider share", url: "/provider-share", icon: Building2, module: "provider_share", notBuilt: true },
-      { title: "Supplier payments", url: "/supplier-payments", icon: BadgeIndianRupee, module: "supplier_payments", notBuilt: true },
-      { title: "GST", url: "/gst", icon: FileSpreadsheet, module: "gst", notBuilt: true },
-      { title: "Profit & Loss", url: "/profit-loss", icon: BarChart3, module: "profit_loss", notBuilt: true },
+      { title: "Cash and bank", url: "/cash-bank", icon: BookOpen, module: "cash_bank" },
+      { title: "Expenses", url: "/expenses", icon: ReceiptText, module: "expenses" },
+      { title: "Other income", url: "/other-income", icon: FilePlus2, module: "other_income" },
+      { title: "Provider share", url: "/provider-share", icon: Building2, module: "provider_share" },
+      { title: "Supplier payments", url: "/supplier-payments", icon: BadgeIndianRupee, module: "supplier_payments" },
+      { title: "GST", url: "/gst", icon: FileSpreadsheet, module: "gst" },
+      { title: "Profit & Loss", url: "/profit-loss", icon: BarChart3, module: "profit_loss" },
     ],
   },
   {

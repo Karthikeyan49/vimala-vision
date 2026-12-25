@@ -71,6 +71,17 @@ const ItemDetail = page(() => import("./pages/store/Items"), "ItemDetailPage");
 const Indents = page(() => import("./pages/store/Indents"));
 const IndentForm = page(() => import("./pages/store/Indents"), "IndentForm");
 const IndentPage = page(() => import("./pages/store/Indents"), "IndentPage");
+const CashBank = page(() => import("./pages/accounts/CashBank"));
+const Expenses = page(() => import("./pages/accounts/Expenses"));
+const ExpenseForm = page(() => import("./pages/accounts/Expenses"), "ExpenseForm");
+const ExpensePage = page(() => import("./pages/accounts/Expenses"), "ExpensePage");
+const OtherIncome = page(() => import("./pages/accounts/Expenses"), "OtherIncome");
+const IncomeForm = page(() => import("./pages/accounts/Expenses"), "IncomeForm");
+const IncomePage = page(() => import("./pages/accounts/Expenses"), "IncomePage");
+const ProviderShare = page(() => import("./pages/accounts/ProviderShare"));
+const SupplierPayments = page(() => import("./pages/accounts/SupplierPayments"));
+const Gst = page(() => import("./pages/accounts/Gst"));
+const ProfitLoss = page(() => import("./pages/accounts/ProfitLoss"));
 const Returns = page(() => import("./pages/store/Returns"));
 const ReturnForm = page(() => import("./pages/store/Returns"), "ReturnForm");
 const ReturnPage = page(() => import("./pages/store/Returns"), "ReturnPage");
@@ -170,7 +181,8 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/areas", Areas], ["/areas/new", AreaForm], ["/areas/:id/edit", AreaForm], ["/areas/:id", AreaDetail],
   ["/due", Due], ["/collections", Collections], ["/collections/new", CollectForm], ["/collections/:id", BillPage], ["/cash-handover", Handovers], ["/cash-handover/new", HandoverForm], ["/cash-handover/:id", HandoverPage], ["/plans", Plans],
   ["/inventory/items", Items], ["/inventory/items/new", ItemForm], ["/inventory/items/:id/edit", ItemForm], ["/inventory/items/:id", ItemDetail],
-  ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage], ["/returns", Returns], ["/returns/new", ReturnForm], ["/returns/:id", ReturnPage],
+  ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage], ["/returns", Returns], ["/cash-bank", CashBank], ["/expenses", Expenses], ["/expenses/new", ExpenseForm], ["/expenses/:id", ExpensePage], ["/other-income", OtherIncome], ["/other-income/new", IncomeForm], ["/other-income/:id", IncomePage],
+  ["/provider-share", ProviderShare], ["/supplier-payments", SupplierPayments], ["/gst", Gst], ["/profit-loss", ProfitLoss], ["/returns/new", ReturnForm], ["/returns/:id", ReturnPage],
   ["/inventory/stock", Stock], ["/inventory/dashboard", StoreOverview], ["/inventory/material-approvals", MaterialApprovals],
   ["/inventory/assets", Assets], ["/inventory/assets/new", AssetForm], ["/inventory/assets/:id/edit", AssetForm], ["/machines/:id", AssetDetail],
   ["/inventory/purchases", PurchaseOrders], ["/inventory/purchases/new", PurchaseForm], ["/inventory/purchases/:id/edit", PurchaseForm], ["/inventory/purchases/:id/confirm", PurchaseForm], ["/inventory/purchases/:id", PurchaseDetail],

@@ -9,7 +9,7 @@ Branch: `claude/step-1-base`. Nothing is merged, nothing is deployed, no pull re
 | Step 4. Tickets, phone app | Done in the browser. Not tried on a real phone |
 | Step 5. Recharge, collection | Done |
 | Step 6. Store, returns, recovery | Done |
-| Step 7. Accounts, GST | Not started |
+| Step 7. Accounts, expenses, GST, Profit & Loss | Done, but two settings must be filled in first |
 | Step 8. Staff, messages, clean-up | Not started |
 
 A page that is not finished still says "This page is not built yet."
@@ -159,3 +159,37 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - "Exchange at half price" offers half the buying price and puts it on the supplier's account. The amount can be changed.
 - An ONT from before this system has no record in the store. When it comes back, the store says which item it is, and it gets its record by its MAC.
 - A service charge is written under Expenses, not on the return.
+
+## Step 7: accounts
+
+### Finished
+
+- **Cash and bank:** one book. Bills, cash handovers, expenses, other income, provider payments, supplier payments, sales and customer dues write themselves into it. Opening balance with its day, more than one bank, and transfers. A cancelled entry gets an opposite line on the day it is cancelled.
+- **Expenses** with type, amount, date, paid from, bill photo and the GST inside. **Other income** works the same way.
+- **Provider share:** our percent for each service, from a day on. Every bill is split by the share of its own day. The page shows what each provider still has to get, and the payments.
+- **Supplier payments:** whom we owe, and what was paid. A payment can be cancelled.
+- **GST:** monthly totals, sales register, purchase register, HSN summary, and one Excel file with all four sheets.
+- **Profit & Loss** for any dates and by month, with only our share as income.
+
+### What must be set before the figures can be used
+
+- **Our share for RailWire, TIC and TCCL.** Until then the pages say "Share not set" and show no profit.
+- **What the recharge bill covers for GST** (full recharge or only our share). Until then no GST on sales is shown.
+- The opening balance of cash and bank, our GSTIN, and the SAC number for recharges.
+
+### Tested
+
+- API: 63 checks. One month (made-up) was worked out by hand first: income 2,906, costs 3,770, loss 864. The page gives the same. GST was worked out by hand for both choices, the full recharge and only our share.
+- A payment and its cancelling put cash and bank back exactly. The same bill typed twice, and more cash than there is, are asked about first.
+- Browser at 1440 and 390 as accounts person; office, store and technician are refused.
+- **Not tested:** the figures with the auditor, and the Excel file in the real Excel program.
+
+### Choices made
+
+- **BSNL:** customers pay BSNL themselves, so there is nothing to split. The share BSNL pays us is written down as "Money received" and is our income.
+- **Installation charges** are fully our income.
+- **Profit & Loss amounts have their GST in them.** Items bought count in the month of the order, not when they are used.
+- The purchase register takes an order on the day its last goods came. An order that is only partly here is not counted, and the page says so.
+- All sales are CGST and SGST, because the service is given in Tamil Nadu.
+- **Only accounts and the owner can pay suppliers.** The store could do it before.
+- If the GST rate or a share for old days is changed, the old months are worked out again. The page asks first for a share.

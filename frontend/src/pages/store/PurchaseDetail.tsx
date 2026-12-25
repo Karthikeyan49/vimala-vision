@@ -32,6 +32,7 @@ export default function PurchaseDetail() {
   const { data: p, loading, error, reload } = useRecord<PurchaseRequestDetail>(base, id);
   const [pay, setPay] = useState(false);
   const mayOrder = canEdit("purchase_orders");
+  const mayPay = canEdit("supplier_payments");
   const act = async (work: Promise<{ message?: string }>, then?: () => void) => { try { const r = await work; if (r.message) toast.success(r.message); if (then) then(); else await reload(); } catch (e) { toast.error(errorMessage(e)); } };
 
   if (!p) return <RecordRoute backTo={asOrder ? "/inventory/purchases" : "/purchase-requests"} backLabel={asOrder ? "Purchase orders" : "Purchase requests"}><RecordDrawer open onOpenChange={() => undefined} title="Purchase" loading={loading} error={error} icon={ClipboardList} /></RecordRoute>;
@@ -50,7 +51,7 @@ export default function PurchaseDetail() {
       ? <NextStepBanner step={{ title: "Someone else has to confirm it", detail: "You asked for these goods yourself.", action: null }} />
       : <NextStepBanner step={{ title: "Confirm it as an order", detail: "Choose the supplier and check the rates.", action: null }} action={<><Button size="sm" onClick={() => navigate(`/inventory/purchases/${id}/confirm`)}>Confirm order</Button><Button size="sm" variant="outline" onClick={() => void sendBack()}>Send back</Button></>} />)
     : ["approved", "partially_received"].includes(p.status) && canEdit("goods_receipt") ? <NextStepBanner step={{ title: "Receive the goods", detail: p.status === "approved" ? "Count what came and note the MAC of each ONT and router." : "Some goods are still to come.", action: null }} action={<Button size="sm" onClick={() => navigate(`/goods-receipt/new?order=${id}`)}><PackageCheck className="h-4 w-4" /> Receive goods</Button>} />
-    : p.status === "purchased" && left > 0 && mayOrder ? <NextStepBanner step={{ title: `${inr(left)} left to pay`, detail: "All goods are here.", action: null }} action={<Button size="sm" onClick={() => setPay(true)}>Pay supplier</Button>} />
+    : p.status === "purchased" && left > 0 && mayPay ? <NextStepBanner step={{ title: `${inr(left)} left to pay`, detail: "All goods are here.", action: null }} action={<Button size="sm" onClick={() => setPay(true)}>Pay supplier</Button>} />
     : null;
 
   return (
@@ -63,7 +64,7 @@ export default function PurchaseDetail() {
           {isOrder && p.status === "approved" && mayOrder && <Button variant="outline" onClick={() => void sendBack()}>Cancel order</Button>}
           {!isOrder && canEdit("purchase_requests") && p.status === "draft" && <Button variant="outline" onClick={async () => { if (await confirmAction({ title: `Delete ${p.pr_number}?`, confirmLabel: "Delete", destructive: true })) void act(api.delete(`/admin/mptv-purchase-requests/${id}`), () => navigate("/purchase-requests")); }}>Delete</Button>}
           {(isOrder ? mayOrder && p.status !== "purchased" && p.status !== "rejected" : canEdit("purchase_requests") && ["draft", "submitted", "rejected"].includes(p.status)) && <Button variant="outline" onClick={() => navigate(`${asOrder && isOrder ? "/inventory/purchases" : "/purchase-requests"}/${id}/edit`)}><Pencil className="h-4 w-4" /> Edit</Button>}
-          {isOrder && left > 0 && p.vendor_id && mayOrder && <Button onClick={() => setPay(true)}>Pay supplier</Button>}
+          {isOrder && left > 0 && p.vendor_id && mayPay && <Button onClick={() => setPay(true)}>Pay supplier</Button>}
         </>}
         figures={[
           { label: "Total", value: inr(p.estimated_total), sub: `${inr(p.tax_total ?? 0)} GST inside` },
@@ -99,7 +100,7 @@ function PayOrderDialog({ id, left, onClose, onSaved }: { id: number; left: numb
   const [form, setForm] = useState({ amount: String(left), payment_method: "Bank" as string, reference: "", paid_on: todayIso() });
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Pay supplier" submitLabel="Save payment" size="md" onSubmit={async ({ idempotencyKey }) => { const r = await api.post(`/admin/mptv-purchase-orders/${id}/pay`, form, { idempotencyKey }); onSaved(); return { ...r, message: "Payment saved" }; }}>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Pay supplier" submitLabel="Save payment" size="md" onSubmit={async ({ idempotencyKey, confirmed }) => { const r = await api.post(`/admin/mptv-purchase-orders/${id}/pay`, { ...form, confirm: confirmed }, { idempotencyKey }); onSaved(); return { ...r, message: "Payment saved" }; }}>
       <FieldGroup>
         <Field label="Amount" required hint={`${inr(left)} left on this order`}><MoneyInput autoFocus value={form.amount} max={left} onChange={(amount) => set({ amount })} /></Field>
         <Field label="Date" required><DateInput value={form.paid_on} onChange={(paid_on) => set({ paid_on })} max={todayIso()} presets={["today", "yesterday"]} /></Field>

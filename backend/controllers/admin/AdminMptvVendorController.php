@@ -321,6 +321,9 @@ class AdminMptvVendorController
             Response::error('Only a payment or an adjustment can be posted by hand', 422);
         }
 
+        // Paying is the accounts' work, wherever the button stands.
+        if (!Vv::may($request, 'supplier_payments', 'edit')) Response::error('Your role cannot pay suppliers', 403);
+
         $raw = $body['amount'] ?? 0;
         if (!is_numeric($raw)) Response::error('Amount must be a number', 422);
         $amount = (float)$raw;
@@ -345,6 +348,8 @@ class AdminMptvVendorController
         $entryDate = date('Y-m-d', strtotime($date));
         $reference = mb_substr(trim((string)($body['reference'] ?? '')), 0, 60);
         $createdBy = (int)($request->user['user_id'] ?? 0) ?: null;
+        $account = null;
+        if ($kind === 'payment') { $account = !empty($body['account_id']) ? Money::readAccount($body) : Money::accountForWords($method); Money::enough($body, $account, abs($amount)); }
 
         // A payment can be split across the purchases it settles. Each portion is
         // one ledger row carrying its purchase_request_id, which is the exact link
@@ -404,17 +409,22 @@ class AdminMptvVendorController
                 $total     += $amt;
             }
 
+            if ($total > abs($amount) + 0.004) Response::error('The orders come to more than the payment', 422, ['amount' => 'The orders come to more than the payment']);
+
             Database::beginTransaction();
             try {
                 foreach ($prepared as $row) {
-                    VendorLedger::post($tenantId, $id, 'payment', round(-$row['amount'], 2), $entryDate, [
+                    VendorLedger::pay($request, $id, $row['amount'], $entryDate, [
                         'payment_method'      => mb_substr($method, 0, 30),
                         'reference'           => $reference,
                         'purchase_request_id' => $row['pr_id'],
                         'notes'               => $notes !== '' ? $notes : ('Payment against ' . $row['label']),
                         'created_by'          => $createdBy,
-                    ]);
+                    ], $account);
                 }
+                // What is more than the chosen orders is an advance: it is paid too, so the book shows what really left.
+                $rest = round(abs($amount) - $total, 2);
+                if ($rest > 0.004) VendorLedger::pay($request, $id, $rest, $entryDate, ['payment_method' => mb_substr($method, 0, 30), 'reference' => $reference, 'notes' => $notes !== '' ? $notes : 'Advance', 'created_by' => $createdBy], $account);
                 Database::commit();
             } catch (\Throwable $e) {
                 Database::rollBack();
@@ -433,12 +443,14 @@ class AdminMptvVendorController
 
         // No allocation: a general payment or an adjustment, unconnected to a
         // specific purchase — kept for corrections and opening balances.
-        VendorLedger::post($tenantId, $id, $kind, round($amount, 2), $entryDate, [
+        $links = [
             'payment_method' => mb_substr($method, 0, 30),
             'reference'      => $reference,
             'notes'          => $notes !== '' ? $notes : null,
             'created_by'     => $createdBy,
-        ]);
+        ];
+        if ($kind === 'payment') VendorLedger::pay($request, $id, round(abs($amount), 2), $entryDate, $links, $account);
+        else VendorLedger::post($tenantId, $id, $kind, round($amount, 2), $entryDate, $links);
 
         Response::success(null, $kind === 'payment' ? 'Payment recorded' : 'Adjustment recorded', 201);
     }

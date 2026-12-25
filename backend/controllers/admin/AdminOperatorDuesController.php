@@ -219,11 +219,16 @@ class AdminOperatorDuesController
             Response::error('An adjustment needs a note saying why', 422);
         }
 
-        OperatorLedger::post($tenantId, ['customer_id' => $partyId], $kind, round($amount, 2), $date, [
-            'reference'  => trim((string)($body['reference'] ?? '')),
-            'notes'      => $notes,
-            'created_by' => (int)($request->user['user_id'] ?? 0) ?: null,
-        ]);
+        if ($kind === 'settlement' && $date > date('Y-m-d')) Response::error('Date cannot be after today', 422, ['entry_date' => 'Date cannot be after today']);
+        Vv::save(function () use ($request, $tenantId, $partyId, $who, $kind, $amount, $date, $body, $notes): void {
+            $entry = OperatorLedger::post($tenantId, ['customer_id' => $partyId], $kind, round($amount, 2), $date, [
+                'reference'  => trim((string)($body['reference'] ?? '')),
+                'notes'      => $notes,
+                'created_by' => (int)($request->user['user_id'] ?? 0) ?: null,
+            ]);
+            // Money that came in belongs in the cash and bank book as well. An adjustment moves no money.
+            if ($kind === 'settlement') Money::post($request, Money::accountForWords((string)($body['method'] ?? 'Cash')), $date, 'in', abs($amount), 'dues', $entry, trim((string)($body['reference'] ?? '')), $who['name'], $notes);
+        });
 
         $this->show($request);
     }

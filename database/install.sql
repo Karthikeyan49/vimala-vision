@@ -2408,7 +2408,7 @@ INSERT INTO `list_options` (`tenant_id`, `list_key`, `label`, `sort`) VALUES
   (1,'expense_type','Repairs',6),
   (1,'expense_type','Office items',7),
   (1,'expense_type','Other',8),
-  (1,'income_type','New connection',1),
+  (1,'income_type','Scrap sale',1),
   (1,'income_type','Other',2);
 
 INSERT INTO `money_accounts` (`tenant_id`, `name`, `kind`, `sort`) VALUES (1,'Cash','cash',1),(1,'Bank','bank',2);

@@ -194,7 +194,8 @@ class ListQuery
     {
         $key = (string)$request->query('sort', '');
         if (!isset($sortable[$key])) {
-            $key = $defaultSort;
+            // The direction belongs to its column: without one, both are the list's own.
+            return [$defaultSort, $defaultDir];
         }
 
         $dir = strtolower((string)$request->query('dir', $defaultDir));

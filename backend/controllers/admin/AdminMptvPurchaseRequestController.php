@@ -381,6 +381,8 @@ class AdminMptvPurchaseRequestController
      */
     public function settlePhase(Request $request): void
     {
+        // Paying is the accounts' work, wherever the button stands.
+        if (!Vv::may($request, 'supplier_payments', 'edit')) Response::error('Your role cannot pay suppliers', 403);
         $id       = (int)$request->param('id');
         $phaseId  = (int)$request->param('phase_id');
         $tenantId = Database::tenantId();
@@ -415,7 +417,7 @@ class AdminMptvPurchaseRequestController
         Database::beginTransaction();
         try {
             // Negative: a payment REDUCES what the company owes (see mptv_vendor_ledger).
-            $entryId = VendorLedger::post($tenantId, $vendorId, 'payment', -abs($amount), $paidOn, [
+            $entryId = VendorLedger::pay($request, $vendorId, $amount, $paidOn, [
                 'payment_method'      => $method,
                 'reference'           => trim((string)$request->input('reference', '')),
                 'purchase_request_id' => $id,
@@ -453,6 +455,8 @@ class AdminMptvPurchaseRequestController
      */
     public function recordPayment(Request $request): void
     {
+        // Paying is the accounts' work, wherever the button stands.
+        if (!Vv::may($request, 'supplier_payments', 'edit')) Response::error('Your role cannot pay suppliers', 403);
         $id       = (int)$request->param('id');
         $tenantId = Database::tenantId();
 
@@ -483,13 +487,14 @@ class AdminMptvPurchaseRequestController
                 . ' still outstanding on this purchase', 422);
         }
 
-        VendorLedger::post($tenantId, $vendorId, 'payment', -abs($amount), $paidOn, [
+        Money::enough($request->body(), $account = Money::accountForWords($method), $amount);
+        VendorLedger::pay($request, $vendorId, $amount, $paidOn, [
             'payment_method'      => $method,
             'reference'           => trim((string)$request->input('reference', '')),
             'purchase_request_id' => $id,
             'notes'               => 'Payment against ' . ($pr['pr_number'] ?? ('purchase #' . $id)),
             'created_by'          => (int)($request->user['user_id'] ?? 0) ?: null,
-        ]);
+        ], $account);
 
         Response::success($this->phases($id, $tenantId), 'Payment recorded');
     }
