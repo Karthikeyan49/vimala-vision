@@ -103,7 +103,7 @@ class AdminNotificationController
     private function ticketAlerts(int $tid, int $limit): array
     {
         $rows = Database::fetchAll(
-            "SELECT t.id, t.ticket_number, t.title, t.status, t.temp_fix, t.temp_date, t.temp_reason, t.created_at, c.name AS customer, h.name AS area
+            "SELECT t.id, t.ticket_number, t.kind, t.title, t.status, t.temp_fix, t.temp_date, t.temp_reason, t.created_at, c.name AS customer, h.name AS area
                FROM tickets t LEFT JOIN customers c ON c.id = t.customer_id LEFT JOIN hubs h ON h.id = t.hub_id
               WHERE t.tenant_id = ? AND ((t.status = 'new') OR (t.temp_fix = 1 AND t.status IN " . Tickets::OPEN . "
                     AND (t.temp_date < CURDATE() OR (t.temp_date = CURDATE() AND HOUR(NOW()) >= 18))))
@@ -111,7 +111,7 @@ class AdminNotificationController
         return array_map(static fn(array $r): array => [
             'id' => (int)$r['id'], 'type' => $r['temp_fix'] ? 'escalation' : 'ticket',
             'key' => $r['temp_fix'] ? 'temporary:' . $r['id'] . ':' . $r['temp_date'] : 'ticket:' . $r['id'],
-            'title' => $r['temp_fix'] ? $r['ticket_number'] . ': temporary fix still open' : $r['ticket_number'] . ' is not given to anyone',
+            'title' => $r['temp_fix'] ? $r['ticket_number'] . ': temporary fix still open' : $r['ticket_number'] . ($r['kind'] === 'recharge' ? ' is to be recharged in the portal' : ' is not given to anyone'),
             'message' => implode(' · ', array_filter([$r['temp_fix'] ? $r['temp_reason'] : $r['title'], $r['customer'], $r['area']])),
             'link' => '/tickets/' . $r['id'], 'is_read' => false, 'created_at' => $r['created_at'],
         ], $rows);

@@ -221,6 +221,8 @@ final class Jobs
             $end = Vv::addDays(Vv::addMonths($start, $months), -1);
             $rid = Recharges::give($r, $k, $amount, $months, $start, ['period_start' => $start, 'period_end' => $end, 'source' => 'new']);
             self::useAdvance($id, $rid, $amount);
+            // BSNL customers pay BSNL themselves. Without this the first month would stay unpaid for ever: nobody may collect it.
+            if ($k['service'] === 'BSNL' && (float)Vv::find('recharges', $rid, 'Month')['paid_amount'] <= 0) { Database::update('recharges', ['note' => 'Paid online'], ['id' => $rid]); Recharges::paid($rid, $amount, min($start, date('Y-m-d')), 'online'); }
             Database::update('connection_jobs', ['status' => 'active', 'active_at' => date('Y-m-d H:i:s')], ['id' => $id]);
             self::log($id, "Active. $ref, plan " . Vv::show($start) . ' to ' . Vv::show($end), Vv::userName($r));
             Connections::note((int)$j['customer_id'], (int)$k['id'], 'added', "{$k['service']} $ref is active", Vv::userName($r));

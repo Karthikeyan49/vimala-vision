@@ -4,16 +4,17 @@ declare(strict_types=1);
 /**
  * Tickets: the rules both the office screens and the phone app follow.
  *
- * Kinds: issue, collection, recovery, office. One or two people work on a ticket; both see it and both count in the
- * performance report. `assigned_employee_id` is the first of them, `ticket_technicians` holds them all.
+ * Kinds: issue, collection, recovery, office, recharge. One or two people work on a ticket; both see it and both count in
+ * the performance report. `assigned_employee_id` is the first of them, `ticket_technicians` holds them all.
+ * Recharge ("recharge now, I pay later") is done by the office in the provider's portal, so no staff are sent.
  */
 final class Tickets
 {
-    public const KINDS    = ['issue', 'collection', 'recovery', 'office'];
+    public const KINDS    = ['issue', 'collection', 'recovery', 'office', 'recharge'];
     public const STATUSES = ['new', 'assigned', 'accepted', 'fixed', 'closed', 'cancelled'];
     /** Still to be done. */
     public const OPEN     = "('new','assigned','accepted')";
-    public const KIND_WORDS = ['issue' => 'Issue', 'collection' => 'Collection', 'recovery' => 'Recovery', 'office' => 'Office'];
+    public const KIND_WORDS = ['issue' => 'Issue', 'collection' => 'Collection', 'recovery' => 'Recovery', 'office' => 'Office', 'recharge' => 'Recharge'];
 
     private const SORTABLE = ['number' => 't.id', 'created' => 't.created_at', 'customer' => 'c.name', 'status' => "FIELD(t.status,'new','assigned','accepted','fixed','closed','cancelled')", 'due' => 't.due_on', 'area' => 'h.name'];
 
@@ -95,6 +96,8 @@ final class Tickets
             'finish_lat' => $t['finish_lat'] !== null ? (float)$t['finish_lat'] : null, 'finish_lng' => $t['finish_lng'] !== null ? (float)$t['finish_lng'] : null,
             'created_at' => $t['created_at'], 'assigned_at' => $t['assigned_at'], 'accepted_at' => $t['accepted_at'], 'fixed_at' => $t['resolved_at'], 'closed_at' => $t['closed_at'],
             'raised_by' => $t['raised_by'],
+            // Recharge now, pay later: who asked, for what, and when they pay (no day: with next month).
+            'recharge' => $t['kind'] === 'recharge' ? ['asked_by' => $t['asked_by'], 'plan_id' => $t['ask_plan_id'] !== null ? (int)$t['ask_plan_id'] : null, 'plan_name' => $t['ask_plan_name'], 'months' => (int)$t['ask_months'], 'amount' => (float)$t['ask_amount'], 'pay_on' => $t['pay_on']] : null,
             // Minutes from the call until it was fixed, or until now.
             'waiting_minutes' => max(0, intdiv(($open ? time() : (strtotime((string)($t['resolved_at'] ?? $t['closed_at'] ?? $t['updated_at'])) ?: time())) - (int)strtotime($t['created_at']), 60)),
         ];
@@ -149,7 +152,7 @@ final class Tickets
         return $ids;
     }
 
-    /** Creates a ticket. $d: kind, title, problem, connection (row or null), hub_id, staff, due_on, urgent, note. */
+    /** Creates a ticket. $d: kind, title, problem, connection (row or null), hub_id, staff, due_on, urgent, note, more (other columns). */
     public static function create(Request $r, array $d): int
     {
         return (int)Vv::save(function () use ($r, $d): int {
@@ -160,7 +163,7 @@ final class Tickets
                 'priority' => !empty($d['urgent']) ? 'urgent' : 'medium', 'due_on' => $d['due_on'] ?? null, 'status' => $staff ? 'assigned' : 'new',
                 'assigned_employee_id' => $staff[0] ?? null, 'assigned_at' => $staff ? $now : null, 'raised_by' => mb_substr($d['raised_by'] ?? Vv::userName($r), 0, 30), 'raised_by_user_id' => Vv::userId($r),
                 'subject_type' => 'customer',
-            ]);
+            ] + ($d['more'] ?? []));
             self::setCrew($r, $id, $staff);
             if ($d['kind'] === 'recovery' && $k) self::listRecovery($id, $k);
             self::log($id, self::KIND_WORDS[$d['kind']] . ' ticket raised' . (($d['note'] ?? '') !== '' ? ': ' . $d['note'] : ''), Vv::userName($r));
@@ -189,6 +192,7 @@ final class Tickets
         Vv::save(function () use ($r, $id, $staff): void {
             $t = Vv::lock('tickets', $id, 'Ticket');
             self::assertOpen($t);
+            if ($t['kind'] === 'recharge') Response::error('The office does this in the portal. Nobody has to go.', 409);
             $before = array_column(self::crews([$id])[$id] ?? [], 'id');
             if ($before === $staff) return;
             self::setCrew($r, $id, $staff);
@@ -308,6 +312,53 @@ final class Tickets
         self::log($id, "Collected, bill $bill", Vv::userName($r));
     }
 
+    // ── Recharge now, pay later ───────────────────────────────────────────────
+
+    /**
+     * What a Recharge ticket asks for, from a form: who asked, the plan, the exact amount, and when they pay. `pay_when` is
+     * `date` with `pay_on`, or `next`: with next month. @return array<string,mixed> columns of the ticket
+     */
+    public static function readRecharge(array $b, array $k): array
+    {
+        if ($k['service'] === 'BSNL') Vv::fail('connection_id', 'BSNL customers pay online themselves');
+        if ($k['status'] !== 'active') Vv::fail('connection_id', 'This connection is not active');
+        $planId = array_key_exists('ask_plan_id', $b) ? Vv::id($b, 'ask_plan_id', 'a plan') : $k['plan_id'];
+        $plan = $planId ? Vv::find('mptv_recharge_plans', $planId, 'Plan') : null; $same = $planId === $k['plan_id'];
+        if ($plan && $plan['service'] !== '' && $plan['service'] !== $k['service']) Vv::fail('ask_plan_id', "That plan is for {$plan['service']}");
+        if (!$plan && $k['plan_name'] === '' && array_key_exists('ask_plan_id', $b)) Vv::fail('ask_plan_id', 'Choose the plan');
+        $when = Vv::oneOf($b, 'pay_when', 'when they will pay', ['date', 'next']); $payOn = $when === 'date' ? Vv::date($b, 'pay_on', 'The day they pay', true) : null;
+        if ($payOn !== null && $payOn < date('Y-m-d')) Vv::fail('pay_on', 'The day they pay cannot be before today');
+        if ($payOn !== null && $payOn > Vv::addMonths(date('Y-m-d'), 12)) Vv::fail('pay_on', 'The day they pay can be at most one year away');
+        return ['asked_by' => Vv::text($b, 'asked_by', 'Who asked', 120) ?: mb_substr((string)$k['customer_name'], 0, 120), 'ask_plan_id' => $planId, 'ask_plan_name' => $same && $k['plan_name'] !== '' ? $k['plan_name'] : (string)($plan['name'] ?? $k['plan_name']), 'ask_months' => $same || !$plan ? $k['months'] : max(1, (int)$plan['months']),
+            'ask_amount' => Vv::money($b, 'ask_amount', 'Amount', true), 'pay_on' => $payOn];
+    }
+
+    /** Only one at a time, and never for a month that is paid already: it would be asked for twice. */
+    public static function assertNoRecharge(int $connectionId): void
+    {
+        if ($t = Recharges::askedTicket($connectionId)) Response::error("There is an open Recharge ticket for this connection already: {$t['ticket_number']}", 409);
+        if ($a = Recharges::ahead($connectionId)) Response::error('The month from ' . Vv::show($a[0]['period_start']) . ' is paid already and not recharged yet. Mark it as recharged first.', 409);
+    }
+
+    /** The office recharged it in the portal: the month is given, unpaid, with the promised day. Returns the month's id. */
+    public static function finishRecharge(Request $r, int $id, string $on, ?string $end): int
+    {
+        return (int)Vv::save(function () use ($r, $id, $on, $end): int {
+            $t = Vv::lock('tickets', $id, 'Ticket'); self::assertOpen($t);
+            if ($t['kind'] !== 'recharge') Response::error('This is not a Recharge ticket', 409);
+            $x = Vv::find('recharges', Recharges::giveLater($r, $t, $on, $end), 'Month');
+            self::closeRecharge($r, $id, 'Recharged ' . Vv::show($x['period_start']) . ' to ' . Vv::show($x['period_end']) . '. ' . Vv::inr((float)$x['amount']) . ' to be paid ' . ($x['pay_next'] ? 'with next month, ' : 'on ') . Vv::show($x['pay_on']), Vv::employeeId($r));
+            return (int)$x['id'];
+        });
+    }
+
+    public static function closeRecharge(Request $r, int $id, string $found, ?int $employeeId): void
+    {
+        $now = date('Y-m-d H:i:s');
+        Database::update('tickets', ['status' => 'closed', 'accepted_at' => $now, 'resolved_at' => $now, 'closed_at' => $now, 'finished_by' => $employeeId, 'found' => mb_substr($found, 0, 255)], ['id' => $id]);
+        self::log($id, $found, Vv::userName($r));
+    }
+
     /** What a recovery has to bring back: the ONT we know of, and the other words of the list. */
     private static function listRecovery(int $id, array $k): void
     {
@@ -389,7 +440,7 @@ final class Tickets
         Vv::save(function () use ($r, $id, $reason): void {
             $t = Vv::lock('tickets', $id, 'Ticket');
             if (!in_array($t['status'], ['fixed', 'closed'], true)) Response::error('Only a finished ticket can be opened again', 409);
-            if (in_array($t['kind'], ['collection', 'recovery'], true)) Response::error('Raise a new ticket for this', 409);
+            if (in_array($t['kind'], ['collection', 'recovery', 'recharge'], true)) Response::error('Raise a new ticket for this', 409);
             Database::update('tickets', ['status' => $t['assigned_employee_id'] ? 'assigned' : 'new', 'resolved_at' => null, 'closed_at' => null, 'accepted_at' => null, 'accepted_by_employee_id' => null, 'finished_by' => null, 'reopened_at' => date('Y-m-d H:i:s'), 'photos_after' => self::lastPhoto($id), 'priority' => 'urgent'], ['id' => $id]);
             self::log($id, "Opened again: $reason", Vv::userName($r));
         });

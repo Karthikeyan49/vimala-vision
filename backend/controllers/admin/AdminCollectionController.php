@@ -11,7 +11,7 @@ class AdminCollectionController
     public static function read(array $b, int $connectionId, ?int $ticketId = null): array
     {
         return ['connection_id' => $connectionId, 'recharge_ids' => array_values(array_unique(array_filter(array_map('intval', (array)($b['recharge_ids'] ?? []))))), 'next' => Vv::flag($b, 'next'), 'next_amount' => Vv::flag($b, 'next') ? Vv::money($b, 'next_amount', 'Amount of the new month', true) : 0.0,
-            'amount' => Vv::money($b, 'amount', 'Amount', true), 'method' => Vv::oneOf($b, 'method', 'how it was paid', array_keys(Money::METHODS)), 'reference' => Vv::text($b, 'reference', 'Reference', 80), 'on' => Vv::pastDate($b, 'collected_on', 'Date'), 'ticket_id' => $ticketId, 'note' => Vv::text($b, 'note', 'Note', 255)];
+            'next_count' => (int)(Vv::number($b, 'next_count', 'Number of new months', 1, 12, false) ?? 1), 'amount' => Vv::money($b, 'amount', 'Amount', true), 'method' => Vv::oneOf($b, 'method', 'how it was paid', array_keys(Money::METHODS)), 'reference' => Vv::text($b, 'reference', 'Reference', 80), 'on' => Vv::pastDate($b, 'collected_on', 'Date'), 'ticket_id' => $ticketId, 'note' => Vv::text($b, 'note', 'Note', 255)];
     }
 
     private static function format(array $b): array
@@ -25,7 +25,7 @@ class AdminCollectionController
         $b = Database::fetch('SELECT ' . self::COLUMNS . ' ' . self::FROM . ' AND b.id = ?', [Vv::tenant(), $id]);
         if (!$b) Response::error('Bill not found', 404);
         return self::format($b) + ['lines' => array_map(static fn(array $l): array => ['id' => (int)$l['id'], 'kind' => $l['kind'], 'description' => $l['description'], 'amount' => (float)$l['amount'], 'period_start' => $l['period_start'], 'period_end' => $l['period_end']], Database::fetchAll('SELECT l.*, x.period_start, x.period_end FROM collection_lines l LEFT JOIN recharges x ON x.id = l.recharge_id WHERE l.collection_id = ? ORDER BY l.id', [$id])),
-            'left' => (float)(Database::fetch("SELECT COALESCE(SUM(amount - paid_amount), 0) AS v FROM recharges WHERE customer_id = ? AND status IN ('unpaid','part')", [(int)$b['customer_id']])['v'] ?? 0)];
+            'left' => (float)(Database::fetch("SELECT COALESCE(SUM(amount - paid_amount), 0) AS v FROM recharges x WHERE customer_id = ? AND " . Recharges::toCollectSql('x'), [(int)$b['customer_id']])['v'] ?? 0)];
     }
 
     public function index(Request $r): void
@@ -64,8 +64,8 @@ class AdminCollectionController
 
     public function cancel(Request $r): void
     {
-        $id = (int)$r->param('id'); Recharges::cancelBill($r, $id, Vv::text($r->body(), 'reason', 'Reason', 255, true));
-        Response::success(self::bill($id), 'Bill cancelled. The months are unpaid again.');
+        $id = (int)$r->param('id'); $back = Recharges::cancelBill($r, $id, Vv::text($r->body(), 'reason', 'Reason', 255, true));
+        Response::success(self::bill($id), 'Bill cancelled. ' . ($back ? ($back === 1 ? 'The month that was not recharged yet is' : "$back months that were not recharged yet are") . ' taken back.' : 'The months are unpaid again.'));
     }
 
     /** Takes away a month that was given by mistake. */

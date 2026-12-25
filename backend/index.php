@@ -627,6 +627,7 @@ $router->post('/admin/collections/{id}/cancel', [AdminCollectionController::clas
 // Due and expired, cash handover
 $router->get('/admin/recharge-due', [AdminRechargeDueController::class, 'index'], 'admin');
 $router->post('/admin/recharge-due/{id}/call', [AdminRechargeDueController::class, 'call'], 'admin');
+$router->post('/admin/recharge-due/{id}/recharged', [AdminRechargeDueController::class, 'recharged'], 'admin');
 $router->get('/admin/cash-handover', [AdminHandoverController::class, 'index'], 'admin');
 $router->post('/admin/cash-handover', [AdminHandoverController::class, 'store'], 'admin');
 $router->get('/admin/cash-handover/waiting/{employee_id}', [AdminHandoverController::class, 'waiting'], 'admin');

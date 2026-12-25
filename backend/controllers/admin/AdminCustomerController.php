@@ -62,7 +62,7 @@ class AdminCustomerController
             'c.id, c.customer_code, c.name, c.phone, k.id AS connection_id, k.service, k.user_ref, k.plan_name, k.amount, k.plan_end, k.connected_on,
              k.address, k.latitude, k.longitude, h.name AS hub_name, ' . Connections::stateSql('k') . ' AS state,
              (SELECT COUNT(*) FROM customer_connections n WHERE n.customer_id = c.id AND n.status IN ' . Connections::REAL . ') AS connections,
-             (SELECT COALESCE(SUM(rc.amount - rc.paid_amount), 0) FROM recharges rc WHERE rc.customer_id = c.id AND rc.status IN (\'unpaid\',\'part\')) AS due',
+             (SELECT COALESCE(SUM(rc.amount - rc.paid_amount), 0) FROM recharges rc WHERE rc.customer_id = c.id AND ' . Recharges::toCollectSql('rc') . ') AS due',
             $from, [...$fitP, ...$stateP, ...$whereP], self::SORTABLE, 'name'
         );
         // The tabs count customers under the same filters, whatever tab is open.
@@ -98,10 +98,10 @@ class AdminCustomerController
         if (!$c) Response::error('Customer not found', 404);
 
         $recharges = Database::fetchAll(
-            "SELECT rc.id, rc.connection_id, rc.service, rc.plan_name, rc.months, rc.period_start, rc.period_end, rc.amount, rc.paid_amount, rc.status, rc.paid_on, rc.paid_via, rc.carried, rc.note, k.user_ref
+            "SELECT rc.id, rc.connection_id, rc.service, rc.plan_name, rc.months, rc.period_start, rc.period_end, rc.amount, rc.paid_amount, rc.status, rc.paid_on, rc.paid_via, rc.carried, rc.pay_on, rc.pay_next, rc.portal_due, rc.portal_done_at, rc.portal_done_by, rc.note, k.user_ref
                FROM recharges rc JOIN customer_connections k ON k.id = rc.connection_id
               WHERE rc.customer_id = ? AND rc.tenant_id = ? AND rc.status <> 'cancelled' ORDER BY rc.period_start DESC, rc.id DESC LIMIT 36", [$id, $t]);
-        $due = Database::fetch("SELECT COALESCE(SUM(amount - paid_amount), 0) AS due, COUNT(*) AS n FROM recharges WHERE customer_id = ? AND tenant_id = ? AND status IN ('unpaid','part')", [$id, $t]);
+        $due = Database::fetch("SELECT COALESCE(SUM(amount - paid_amount), 0) AS due, COUNT(*) AS n FROM recharges x WHERE customer_id = ? AND tenant_id = ? AND " . Recharges::toCollectSql('x'), [$id, $t]);
         $free = Database::count("SELECT COUNT(*) AS cnt FROM customer_items WHERE customer_id = ? AND tenant_id = ? AND direction = 'given' AND reason = 'replacement' AND is_free = 1", [$id, $t]);
         $tickets = Database::fetchAll(
             "SELECT t.id, t.ticket_number, t.kind, t.title, t.status, t.temp_fix, t.created_at, t.resolved_at, t.power_reading, e.name AS staff
@@ -117,7 +117,7 @@ class AdminCustomerController
             'amount_due'        => (float)$due['due'], 'months_due' => (int)$due['n'],
             'free_replacements' => $free,
             'open_tickets'      => $open,
-            'recharges'         => array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'connection_id' => (int)$x['connection_id'], 'amount' => (float)$x['amount'], 'paid_amount' => (float)$x['paid_amount'], 'months' => (int)$x['months'], 'carried' => (bool)$x['carried']] + $x, $recharges),
+            'recharges'         => array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'connection_id' => (int)$x['connection_id'], 'amount' => (float)$x['amount'], 'paid_amount' => (float)$x['paid_amount'], 'months' => (int)$x['months'], 'carried' => (bool)$x['carried'], 'pay_next' => (bool)$x['pay_next']] + $x, $recharges),
             'tickets'           => array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'temp_fix' => (bool)$x['temp_fix']] + $x, $tickets),
             'items'             => array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'qty' => (float)$x['qty'], 'is_free' => (bool)$x['is_free'], 'amount' => (float)$x['amount']] + $x, Database::fetchAll(
                 'SELECT i.id, i.direction, i.reason, i.item_name, i.make, i.mac, i.qty, i.uom, i.is_free, i.amount, i.on_date, i.note, i.ticket_id, e.name AS staff
@@ -202,6 +202,7 @@ class AdminCustomerController
         $old = Vv::lock('customer_connections', $kid, 'Connection');
         if ((int)$old['customer_id'] !== $customerId) Response::error('Connection not found', 404);
         $new = Connections::read($b, $old, $old['status'] !== 'pending');
+        if ($new['plan_end'] !== $old['plan_end'] && ($a = Recharges::ahead($kid))) Vv::fail('plan_end', 'The month from ' . Vv::show($a[0]['period_start']) . ' is paid and not recharged yet. Mark it as recharged, or cancel its bill, before changing the date.');
         Database::update('customer_connections', $new, ['id' => $kid, 'tenant_id' => Vv::tenant()]);
 
         $changed = [];
@@ -223,6 +224,7 @@ class AdminCustomerController
         $k = Vv::save(function () use ($r, $kid, $reason, $on): array {
             $k = Vv::lock('customer_connections', $kid, 'Connection');
             if ($k['status'] !== 'active') Response::error('Only an active connection can be disconnected', 409);
+            if ($a = Recharges::ahead($kid)) Vv::warn($r->body(), Vv::inr((float)array_sum(array_column($a, 'paid_amount'))) . ' is paid for a month that is not recharged yet. To give it back, cancel that bill first.');
             $now = $on <= date('Y-m-d');
             Database::update('customer_connections', ['disconnect_on' => $on] + ($now ? ['status' => 'disconnected', 'disconnected_on' => $on] : []), ['id' => $kid]);
             Connections::note((int)$k['customer_id'], $kid, 'disconnect', ($now ? 'Disconnected on ' : 'To disconnect on ') . Vv::show($on) . ": $reason", Vv::userName($r));

@@ -52,7 +52,7 @@ class AdminUploadController
         [$rows, $page] = ListQuery::run($r, 'x.*', $w, $p, ['row' => 'x.id', 'name' => 'x.name', 'user_ref' => 'x.user_ref'], 'row', 'asc');
         Response::paginated(array_map(static function (array $x): array {
             $v = json_decode((string)$x['data'], true) ?: [];
-            return ['id' => (int)$x['id'], 'row_no' => (int)$x['row_no'], 'kind' => $x['kind'], 'user_ref' => $x['user_ref'], 'name' => $x['name'], 'note' => $x['note'], 'customer_id' => $x['customer_id'] === null ? null : (int)$x['customer_id'], 'skip' => (bool)$x['left_out'], 'unpaid' => (bool)$x['unpaid'] || (isset($v['set']['recharge']) && !$v['set']['recharge']['paid']), 'phone' => $v['phone'] ?? '', 'plan' => $v['plan'] ?? '', 'amount' => $v['amount'] ?? null, 'plan_end' => $v['plan_end'] ?? null, 'address' => $v['address'] ?? ''];
+            return ['id' => (int)$x['id'], 'row_no' => (int)$x['row_no'], 'kind' => $x['kind'], 'user_ref' => $x['user_ref'], 'name' => $x['name'], 'note' => $x['note'], 'paid_before' => $x['kind'] === 'recharged' && !isset($v['set']['recharge']), 'customer_id' => $x['customer_id'] === null ? null : (int)$x['customer_id'], 'skip' => (bool)$x['left_out'], 'unpaid' => (bool)$x['unpaid'] || (isset($v['set']['recharge']) && !$v['set']['recharge']['paid']), 'phone' => $v['phone'] ?? '', 'plan' => $v['plan'] ?? '', 'amount' => $v['amount'] ?? null, 'plan_end' => $v['plan_end'] ?? null, 'address' => $v['address'] ?? ''];
         }, $rows), $page);
     }
 
@@ -63,8 +63,10 @@ class AdminUploadController
         $x = Database::fetch('SELECT * FROM upload_rows WHERE id = ? AND upload_id = ?', [(int)$r->param('row_id'), (int)$u['id']]); if (!$x) Response::error('Row not found', 404);
         $b = $r->body(); $new = array_key_exists('skip', $b) ? ['left_out' => Vv::flag($b, 'skip') ? 1 : 0] : [];
         if (array_key_exists('unpaid', $b)) {
+            $v = json_decode((string)$x['data'], true) ?: [];
             if ($x['kind'] !== 'recharged') Response::error('This row is not a recharge', 409);
-            $unpaid = Vv::flag($b, 'unpaid'); $v = json_decode((string)$x['data'], true); $v['set']['recharge']['paid'] = !$unpaid;
+            if (!isset($v['set']['recharge'])) Response::error('This recharge is paid already, with a bill', 409);
+            $unpaid = Vv::flag($b, 'unpaid'); $v['set']['recharge']['paid'] = !$unpaid;
             $new += ['unpaid' => $unpaid ? 1 : 0, 'data' => json_encode($v, JSON_UNESCAPED_UNICODE), 'note' => str_replace(['Paid online', 'To be collected'], $unpaid ? 'To be collected' : 'Paid online', $x['note'])];
         }
         if ($new) Database::update('upload_rows', $new, ['id' => (int)$x['id']]);

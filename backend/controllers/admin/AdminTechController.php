@@ -117,8 +117,14 @@ class AdminTechController
     {
         $me = $this->me($r);
         $rows = Database::fetchAll("SELECT t.id FROM tickets t JOIN ticket_technicians m ON m.ticket_id = t.id WHERE t.tenant_id = ? AND m.employee_id = ? AND t.kind = 'collection' AND t.status IN " . Tickets::OPEN . ' ORDER BY t.due_on IS NULL, t.due_on, t.id', [Vv::tenant(), $me]);
+        // One customer may have two tickets, for two connections. An unpaid month is counted once in the total.
+        $seen = []; $total = 0.0; $tickets = [];
+        foreach ($rows as $x) {
+            $t = Tickets::row((int)$x['id']); $c = Recharges::toCollect($t['connection_id']); $tickets[] = $t + ['due' => $c['due'], 'months' => $c['months'], 'later' => count(array_filter($c['lines'], static fn($l) => $l['carried']))];
+            foreach ($c['lines'] as $l) { $key = $l['recharge_id'] ?? 'next' . $t['connection_id']; if (!isset($seen[$key])) { $seen[$key] = true; $total += $l['left']; } }
+        }
         Response::success([
-            'tickets' => array_map(static function (array $x): array { $t = Tickets::row((int)$x['id']); $o = Recharges::open($t['connection_id']); return $t + ['due' => $o['due'] + ($o['next_expected'] ? $o['next']['amount'] : 0), 'months' => count($o['unpaid']) + ($o['next_expected'] ? 1 : 0)]; }, $rows),
+            'tickets' => $tickets, 'to_collect' => round($total, 2),
             'cash' => self::cash($me),
             'bills' => array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'amount' => (float)$x['amount'], 'with_staff' => (bool)$x['with_staff']] + $x, Database::fetchAll("SELECT b.id, b.receipt_no, b.amount, b.method, b.collected_on, b.with_staff, c.name AS customer_name FROM collections b JOIN customers c ON c.id = b.customer_id WHERE b.tenant_id = ? AND b.employee_id = ? AND b.status = 'posted' AND (b.with_staff = 1 OR b.collected_on = CURDATE()) ORDER BY b.id DESC LIMIT 60", [Vv::tenant(), $me])),
         ]);

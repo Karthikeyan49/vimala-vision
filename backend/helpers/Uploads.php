@@ -7,6 +7,11 @@ declare(strict_types=1);
  * Rules: nothing changes before Apply. A blank cell never wipes what is saved. A customer missing from the file is only
  * listed. The same file twice changes nothing. What the office corrected by hand stays until the portal itself sends
  * something new, because each connection remembers the last value its portal sent (`portal`).
+ *
+ * Paid in advance: until somebody recharges it, the portal still shows the end date before the paid month. That is no
+ * mistake, so nothing is reported. As soon as the file shows the new date, the month counts as recharged.
+ * Recharge now, pay later: when the file shows the recharge before the office has marked the ticket, the ticket's month is
+ * given, unpaid, with the promised day, and the ticket is closed. So it is never given twice.
  */
 final class Uploads
 {
@@ -15,6 +20,10 @@ final class Uploads
     public const KINDS = ['new', 'recharged', 'expired', 'changed', 'not_matched', 'missing', 'check', 'same'];
     /** Our own date and the portal's may differ by a few days for one and the same recharge. The portal is right then. */
     private const SAME_RECHARGE_DAYS = 7;
+    /** A paid month that was recharged late ends later than planned. More than this is one more recharge. */
+    private const LATE_RECHARGE_DAYS = 20;
+    /** What a row may change about the end of the plan. */
+    private const DATES = ['plan_end' => 1, 'recharge' => 1, 'portal' => 1, 'running_end' => 1];
     public const MAX_ROWS = 20000;
 
     // ── Reading a cell ────────────────────────────────────────────────────────
@@ -72,8 +81,10 @@ final class Uploads
         $areas = array_change_key_case(array_column(Database::fetchAll('SELECT id, name FROM hubs WHERE tenant_id = ?', [Vv::tenant()]), 'id', 'name'));
         $have = []; foreach (Database::fetchAll("SELECT k.*, c.name, c.phone, c.phone2, c.email FROM customer_connections k JOIN customers c ON c.id = k.customer_id WHERE k.tenant_id = ? AND k.service = ? AND k.user_ref IS NOT NULL AND k.status IN ('active','disconnected')", [Vv::tenant(), $service]) as $k) $have[$k['user_ref']] = $k;
         $people = []; foreach (Database::fetchAll("SELECT id, name, phone FROM customers WHERE tenant_id = ? AND status <> 'removed'", [Vv::tenant()]) as $c) $people[$c['phone']][] = $c;
-        // Somebody was asked to collect, or the customer pays next month: the new month is not paid yet.
-        $owes = array_flip(array_map('intval', array_column(Database::fetchAll("SELECT connection_id FROM tickets WHERE tenant_id = ? AND kind = 'collection' AND status IN " . Tickets::OPEN . " UNION SELECT l.connection_id FROM call_logs l JOIN customer_connections k ON k.id = l.connection_id AND k.plan_end = l.plan_end WHERE l.tenant_id = ? AND l.result IN ('send','next_month') AND l.id = (SELECT MAX(x.id) FROM call_logs x WHERE x.connection_id = l.connection_id)", [Vv::tenant(), Vv::tenant()]), 'connection_id')));
+        // Somebody was asked to collect, for this end of the plan: the new month is not paid yet.
+        $owes = array_flip(array_map('intval', array_column(Database::fetchAll("SELECT connection_id FROM tickets WHERE tenant_id = ? AND kind = 'collection' AND status IN " . Tickets::OPEN . " UNION SELECT l.connection_id FROM call_logs l JOIN customer_connections k ON k.id = l.connection_id AND k.plan_end = l.plan_end WHERE l.tenant_id = ? AND l.result = 'send' AND DATE(l.called_at) >= DATE_SUB(l.plan_end, INTERVAL " . Connections::ENDING_DAYS . ' DAY) AND l.id = (SELECT MAX(x.id) FROM call_logs x WHERE x.connection_id = l.connection_id)', [Vv::tenant(), Vv::tenant()]), 'connection_id')));
+        $asked = array_column(Database::fetchAll("SELECT id, connection_id, ticket_number, pay_on, ask_amount FROM tickets WHERE tenant_id = ? AND kind = 'recharge' AND status IN " . Tickets::OPEN, [Vv::tenant()]), null, 'connection_id');
+        $ahead = []; foreach (Database::fetchAll('SELECT id, connection_id, period_start, period_end, before_end FROM recharges WHERE tenant_id = ? AND service = ? AND portal_due IS NOT NULL AND portal_done_at IS NULL ORDER BY connection_id, period_start, id', [Vv::tenant(), $service]) as $x) $ahead[(int)$x['connection_id']][] = $x;
 
         $seen = []; $out = []; $counts = array_fill_keys(self::KINDS, 0); $today = date('Y-m-d');
         foreach ($rows as $n => $cells) {
@@ -94,7 +105,7 @@ final class Uploads
                 $k = $have[$ref]; $seen[$ref] = $no;
                 $line['connection_id'] = (int)$k['id']; $line['customer_id'] = (int)$k['customer_id']; $line['name'] = $k['name'];
                 if ($bad !== '') { $line['kind'] = 'check'; $line['note'] = $bad; }
-                else self::compare($line, $k, $v, $plans, $areas, isset($owes[(int)$k['id']]) && $service !== 'BSNL', $today);
+                else self::compare($line, $k, $v, $plans, $areas, isset($owes[(int)$k['id']]) && $service !== 'BSNL', $today, $ahead[(int)$k['id']] ?? [], $asked[(int)$k['id']] ?? null);
             }
             $counts[$line['kind']]++;
             if ($line['kind'] !== 'same') $out[] = $line;
@@ -117,7 +128,7 @@ final class Uploads
     private static function plain(string $s): string { return preg_replace('/[^a-z0-9]/', '', mb_strtolower($s)) ?? ''; }
 
     /** What is new in this row for a connection we have. Fills kind, note, and data['set'] with only what will change. */
-    private static function compare(array &$line, array $k, array $v, array $plans, array $areas, bool $owes, string $today): void
+    private static function compare(array &$line, array $k, array $v, array $plans, array $areas, bool $owes, string $today, array $ahead, ?array $asked): void
     {
         $portal = json_decode((string)($k['portal'] ?? ''), true) ?: []; $set = []; $say = [];
         $label = ['name' => 'Name', 'phone' => 'Mobile', 'phone2' => 'Second mobile', 'email' => 'Email', 'address' => 'Address', 'mac' => 'MAC'];
@@ -133,15 +144,33 @@ final class Uploads
         if (isset($v['amount']) && $v['amount'] > 0 && abs($v['amount'] - (float)$k['amount']) > 0.004 && (float)($portal['amount'] ?? -1) !== (float)$v['amount']) { $set['amount'] = $v['amount']; $say[] = 'Amount: ' . Vv::inr((float)$k['amount']) . ' to ' . Vv::inr($v['amount']); }
 
         $end = $v['plan_end'] ?? null; $kind = null;
-        if ($end && $k['plan_end'] === null) { $set['plan_end'] = $end; $say[] = 'Plan end added: ' . Vv::show($end); }
+        if ($end && $ahead) {
+            // What the portal shows as long as nothing is recharged, then after the first paid month, after the second, …
+            // Somebody who paid some days after the plan ended has a gap: the portal still shows the old end.
+            $steps = [$ahead[0]['before_end'] ?? Vv::addDays($ahead[0]['period_start'], -1), ...array_column($ahead, 'period_end')]; $done = 0; $gap = Vv::addDays($steps[0], 1) !== $ahead[0]['period_start'];
+            foreach ($steps as $i => $s) if ($s <= Vv::addDays($end, self::SAME_RECHARGE_DAYS)) $done = $i;
+            $off = Vv::days($steps[$done], $end); $until = Vv::show($k['plan_end']);
+            if ($done === 0 && abs($off) > self::SAME_RECHARGE_DAYS) { $line['kind'] = 'check'; $line['note'] = 'The file says the plan ends ' . Vv::show($end) . ', but ' . Vv::show($steps[0]) . ' was expected. It is paid until ' . $until . '. Not changed.'; return; }
+            $more = $done === count($ahead) && $off > self::LATE_RECHARGE_DAYS;
+            if ($done > 0) {
+                $set['portal'] = ['ids' => array_map('intval', array_column(array_slice($ahead, 0, $done), 'id')), 'end' => $more ? $steps[$done] : $end]; $kind = 'recharged';
+                $say[] = 'Recharged in the portal, paid before' . ($done > 1 ? " ($done months)" : '') . '. Plan ends ' . Vv::show($set['portal']['end']);
+                if ($more) { $set['recharge'] = ['end' => $end, 'start' => null, 'paid' => !$owes]; $say[] = 'One more recharge until ' . Vv::show($end) . '. ' . ($owes ? 'To be collected' : 'Paid online'); }
+            } elseif ($off !== 0 && !$gap) { $set['running_end'] = [$steps[0], $end]; $say[] = 'Plan ends ' . Vv::show($end) . ', not ' . Vv::show($steps[0]) . '. The month that is paid already moves with it'; }
+            elseif ($end < $today) $say[] = 'Paid already. Recharge it in the portal';
+        }
+        elseif ($end && $k['plan_end'] === null) { $set['plan_end'] = $end; $say[] = 'Plan end added: ' . Vv::show($end); }
         elseif ($end && $end !== $k['plan_end']) {
             $diff = Vv::days($k['plan_end'], $end);
             if (abs($diff) <= self::SAME_RECHARGE_DAYS) { $set['plan_end'] = $end; $say[] = 'Plan end: ' . Vv::show($k['plan_end']) . ' to ' . Vv::show($end); }
+            elseif ($diff > 0 && $asked) { $kind = 'recharged'; $set['recharge'] = ['end' => $end, 'start' => $v['plan_start'] ?? null, 'paid' => false, 'ticket' => (int)$asked['id']]; array_unshift($say, 'Plan now ends ' . Vv::show($end) . ' (was ' . Vv::show($k['plan_end']) . "). {$asked['ticket_number']}, pays later: " . Vv::inr((float)$asked['ask_amount']) . ($asked['pay_on'] ? ' on ' . Vv::show($asked['pay_on']) : ' with next month') . '. To be collected'); }
             elseif ($diff > 0) { $kind = 'recharged'; $set['recharge'] = ['end' => $end, 'start' => $v['plan_start'] ?? null, 'paid' => !$owes]; array_unshift($say, 'Plan now ends ' . Vv::show($end) . ' (was ' . Vv::show($k['plan_end']) . '). ' . ($owes ? 'To be collected' : 'Paid online')); }
             else { $line['kind'] = 'check'; $line['note'] = 'The file says the plan ended ' . Vv::show($end) . ', but here it runs until ' . Vv::show($k['plan_end']) . '. Not changed.'; return; }
         }
         $kind ??= $set ? 'changed' : (($e = $end ?? $k['plan_end']) && $e < $today ? 'expired' : 'same');
         if ($kind === 'expired') $say[] = 'Plan ended ' . Vv::show($end ?? $k['plan_end']);
+        // The end date this was worked out from. If somebody gives a month before Apply, the date is left alone.
+        if (array_intersect_key($set, self::DATES)) $set['was'] = $k['plan_end'];
         $line['kind'] = $kind; $line['note'] = implode('. ', $say); $line['data'] = $v + ['set' => $set];
     }
 
@@ -193,15 +222,24 @@ final class Uploads
         $set = $v['set'] ?? []; $kid = (int)$row['connection_id'];
         $k = Vv::lock('customer_connections', $kid, 'Connection'); $c = Vv::lock('customers', (int)$k['customer_id'], 'Customer');
         $undo = ['connection' => ['last_upload_id' => $k['last_upload_id'], 'portal' => $k['portal']], 'customer' => []];
+        // A bill, a ticket or a mark in between: the month is here already, so it is not given a second time.
+        if (array_key_exists('was', $set) && $set['was'] !== $k['plan_end']) { $set = array_diff_key($set, self::DATES); $row['kind'] = 'changed'; $row['note'] = 'The plan was changed here after the preview, so its end date was left alone'; }
+        if (isset($set['portal'])) {
+            $left = array_intersect(array_map('intval', array_column(Recharges::ahead($kid), 'id')), $set['portal']['ids']);
+            if (!$left) unset($set['portal']); else $set['portal']['done'] = count($left);
+        }
         $conn = ['last_upload_id' => (int)$u['id'], 'portal' => json_encode((json_decode(self::portal($v), true) ?: []) + (json_decode((string)$k['portal'], true) ?: []), JSON_UNESCAPED_UNICODE)];
         foreach (['address', 'mac', 'plan_name', 'plan_id', 'months', 'amount', 'hub_id'] as $f) if (array_key_exists($f, $set)) { $undo['connection'][$f] = $k[$f]; $conn[$f] = $set[$f]; }
         $person = []; foreach (['name', 'phone', 'phone2', 'email'] as $f) if (isset($set[$f])) { $undo['customer'][$f] = $c[$f]; $person[$f] = $set[$f]; }
         if (isset($set['plan_end'])) {
             $undo['connection'] += ['plan_start' => $k['plan_start'], 'plan_end' => $k['plan_end']]; $conn['plan_end'] = $set['plan_end'];
-            $x = $k['plan_end'] ? Database::fetch("SELECT id, period_start, period_end FROM recharges WHERE connection_id = ? AND period_end = ? LIMIT 1", [$kid, $k['plan_end']]) : null;
-            if ($x && $set['plan_end'] >= $x['period_start']) { $undo['recharge_end'] = [(int)$x['id'], $x['period_end']]; Database::update('recharges', ['period_end' => $set['plan_end']], ['id' => (int)$x['id']]); }
         }
+        // The rows whose days may move, as they are now, for undo.
+        if (array_intersect_key($set, self::DATES)) $undo['rows'] = self::rowsNow($kid, $k['plan_end']);
         Database::update('customer_connections', $conn, ['id' => $kid]);
+        if (isset($set['plan_end']) && $k['plan_end'] !== null) Recharges::moveEnd($kid, $k['plan_end'], $set['plan_end']);
+        if (isset($set['portal'])) { Recharges::recharged($kid, (int)$set['portal']['done'], $set['portal']['end'], 'Daily upload'); $undo['connection'] += ['plan_start' => $k['plan_start'], 'plan_end' => $k['plan_end']]; $k = Vv::lock('customer_connections', $kid, 'Connection'); }
+        if (isset($set['running_end'])) { [$was, $is] = $set['running_end']; Recharges::moveEnd($kid, $was, $is); Recharges::layOut($kid, Vv::addDays($is, 1), $is); $undo['connection'] += ['plan_start' => $k['plan_start'], 'plan_end' => $k['plan_end']]; }
         if ($person) Database::update('customers', $person, ['id' => (int)$c['id']]);
         if (isset($set['recharge'])) {
             $undo['connection'] += ['plan_start' => $k['plan_start'], 'plan_end' => $k['plan_end']];
@@ -210,11 +248,26 @@ final class Uploads
             if ($s['start'] && $s['start'] > $k['plan_end'] && $s['start'] < $s['end']) $from = $s['start'];
             if ($from > $s['end']) $from = Vv::addDays($k['plan_end'], 1);
             $paid = $s['paid'] && !$row['unpaid']; $amount = (float)$k['amount'];
-            $undo['recharge'] = Recharges::give($r, $k, $amount, max(1, (int)round(Vv::days($from, $s['end']) / 30)), $from, ['period_start' => $from, 'period_end' => $s['end'], 'source' => 'upload', 'upload_id' => (int)$u['id'], 'note' => $paid ? 'Paid online' : ''] + ($paid ? ['paid_amount' => $amount, 'status' => 'paid', 'paid_on' => min($from, date('Y-m-d')), 'paid_via' => 'online'] : []));
+            // A ticket made after the preview counts too: the customer said they pay us later.
+            $t = Recharges::askedTicket($kid);
+            if ($t && (!$paid || empty($s['ticket']))) {
+                // Asked to recharge now and pay later: the ticket's plan, amount and day, the portal's dates.
+                $undo['recharge'] = Recharges::giveLater($r, $t, $from, $s['end'], ['period_start' => $from, 'source' => 'upload', 'upload_id' => (int)$u['id'], 'portal_done_by' => 'Daily upload']);
+                $undo['ticket'] = (int)$t['id']; Tickets::closeRecharge($r, (int)$t['id'], 'Recharged ' . Vv::show($from) . ' to ' . Vv::show($s['end']) . ', seen in the daily upload. ' . Vv::inr((float)$t['ask_amount']) . ' to be paid ' . ($t['pay_on'] ? 'on ' . Vv::show($t['pay_on']) : 'with next month'), null);
+            } else {
+                if ($t) { $undo['ticket'] = (int)$t['id']; Tickets::closeRecharge($r, (int)$t['id'], 'The customer paid online, seen in the daily upload', null); }
+                $undo['recharge'] = Recharges::give($r, $k, $amount, max(1, (int)round(Vv::days($from, $s['end']) / 30)), $from, ['period_start' => $from, 'period_end' => $s['end'], 'source' => 'upload', 'upload_id' => (int)$u['id'], 'note' => $paid ? 'Paid online' : ''] + ($paid ? ['paid_amount' => $amount, 'status' => 'paid', 'paid_on' => min($from, date('Y-m-d')), 'paid_via' => 'online'] : []));
+            }
         }
-        if ($row['note'] !== '' && $row['kind'] !== 'expired') Connections::note((int)$c['id'], $kid, $row['kind'] === 'recharged' ? 'recharge' : 'changed', $row['note'], $by, $undo['customer'] + array_diff_key($undo['connection'], ['portal' => 1, 'last_upload_id' => 1]), array_diff_key($set, ['recharge' => 1]));
+        if ($row['note'] !== '' && $row['kind'] !== 'expired') Connections::note((int)$c['id'], $kid, $row['kind'] === 'recharged' ? 'recharge' : 'changed', $row['note'], $by, $undo['customer'] + array_diff_key($undo['connection'], ['portal' => 1, 'last_upload_id' => 1]), array_diff_key($set, ['recharge' => 1, 'portal' => 1, 'running_end' => 1, 'was' => 1]));
         Connections::syncCustomer((int)$c['id']);
         return $undo;
+    }
+
+    /** @return array<int,array> by id: the months that wait for the portal, those paid with the next month, and the running one */
+    private static function rowsNow(int $kid, ?string $planEnd): array
+    {
+        return array_map(static fn(array $x): array => array_diff_key($x, ['id' => 1]), array_column(Database::fetchAll('SELECT id, period_start, period_end, portal_due, portal_done_at, portal_done_by, before_end, pay_on FROM recharges WHERE tenant_id = ? AND connection_id = ? AND ((portal_due IS NOT NULL AND portal_done_at IS NULL) OR (pay_next = 1 AND status IN ' . Recharges::UNPAID . ') OR period_end = ? OR period_end = (SELECT DATE_SUB(MIN(f.period_start), INTERVAL 1 DAY) FROM recharges f WHERE f.connection_id = ? AND f.portal_due IS NOT NULL AND f.portal_done_at IS NULL))', [Vv::tenant(), $kid, $planEnd, $kid]), null, 'id'));
     }
 
     // ── Undo ──────────────────────────────────────────────────────────────────
@@ -253,6 +306,14 @@ final class Uploads
             Connections::syncCustomer($cid);
             return null;
         }
+        $rows = $undo['rows'] ?? [];
+        if ($rows && (int)Database::fetch('SELECT COUNT(*) AS n FROM recharges WHERE id IN (' . implode(',', array_map('intval', array_keys($rows))) . ')')['n'] !== count($rows)) return 'a bill was changed after the upload';
+        foreach ($rows as $xid => $x) {
+            $is = Database::fetch('SELECT portal_done_at, portal_done_by, pay_next FROM recharges WHERE id = ?', [$xid]);
+            if ($is['portal_done_at'] !== null && $x['portal_done_at'] === null && $is['portal_done_by'] !== 'Daily upload') return 'it was marked as recharged after the upload';
+            if (!(int)$is['pay_next']) unset($rows[$xid]['pay_on']);
+        }
+        if ($rows && Database::fetch('SELECT id FROM recharges WHERE connection_id = ? AND id <> ? AND created_at > (SELECT applied_at FROM uploads WHERE id = ?) LIMIT 1', [$kid, (int)($undo['recharge'] ?? 0), $uploadId])) return 'it was recharged after the upload';
         if (!empty($undo['recharge'])) {
             $x = Database::fetch('SELECT * FROM recharges WHERE id = ?', [$undo['recharge']]);
             if ($x) {
@@ -262,6 +323,8 @@ final class Uploads
             }
         } elseif (isset($undo['connection']['plan_end']) && Database::fetch('SELECT id FROM recharges WHERE connection_id = ? AND created_at > (SELECT applied_at FROM uploads WHERE id = ?) LIMIT 1', [$kid, $uploadId])) return 'it was recharged after the upload';
         if (!empty($undo['recharge_end'])) Database::update('recharges', ['period_end' => $undo['recharge_end'][1]], ['id' => $undo['recharge_end'][0]]);
+        if ($rows) Recharges::write($rows);
+        if (!empty($undo['ticket'])) { Database::update('tickets', ['status' => 'new', 'accepted_at' => null, 'resolved_at' => null, 'closed_at' => null, 'finished_by' => null, 'found' => ''], ['id' => (int)$undo['ticket']]); Tickets::log((int)$undo['ticket'], 'Open again: the upload was undone', $by); }
         // Only what still holds the file's value is put back: a later correction by hand is not touched.
         $v = json_decode((string)$row['data'], true) ?: []; $set = $v['set'] ?? []; $c = Vv::lock('customers', $cid, 'Customer');
         $conn = array_filter($undo['connection'], static fn($old, $f) => !array_key_exists($f, $set) || (string)$k[$f] === (string)$set[$f] || in_array($f, ['plan_end', 'amount'], true), ARRAY_FILTER_USE_BOTH);
