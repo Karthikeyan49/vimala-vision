@@ -23,22 +23,27 @@ final class Shares
         return "(SELECT h.percent FROM provider_shares h WHERE h.tenant_id = ? AND h.status = 'posted' AND h.service = $service AND h.from_date <= $day ORDER BY h.from_date DESC, h.id DESC LIMIT 1)";
     }
 
-    /** One row for every bill and online recharge: way, id, service, on_date, amount, own (not a recharge), percent. */
-    private static function rowsSql(): string
+    /**
+     * One row for every line of a bill and for every online recharge: way, id, service, on_date, amount, own (1: not a
+     * recharge), percent. By line, because one bill can hold the months of two services. The days are asked for inside,
+     * where the indexes help. @return array{0:string,1:array} the SELECT and its parameters
+     */
+    private static function rows(?string $from, ?string $to): array
     {
-        $svc = "COALESCE(NULLIF(b.service, ''), k.service, '')";
-        return "SELECT 'collected' AS way, b.id, $svc AS service, b.collected_on AS on_date, b.amount,
-                       LEAST(b.amount, COALESCE((SELECT SUM(l.amount) FROM collection_lines l WHERE l.collection_id = b.id AND l.kind IN " . self::OWN_LINES . "), 0)) AS own, " . self::percentSql($svc, 'b.collected_on') . " AS percent
-                  FROM collections b LEFT JOIN customer_connections k ON k.id = b.connection_id WHERE b.tenant_id = ? AND b.status = 'posted'
+        $t = Vv::tenant(); $one = [$t, $t, $from ?? '1950-01-01', $to ?? '2099-12-31'];
+        $bill = "COALESCE(NULLIF(b.service, ''), k.service, '')"; $line = "COALESCE(g.service, NULLIF(b.service, ''), k.service, '')"; $lines = '(SELECT COALESCE(SUM(l.amount), 0) FROM collection_lines l WHERE l.collection_id = b.id)'; $paid = ' AND b.collected_on BETWEEN ? AND ?';
+        return ["SELECT 'collected' AS way, b.id, $line AS service, b.collected_on AS on_date, l.amount, CASE WHEN l.kind IN " . self::OWN_LINES . " THEN 1 ELSE 0 END AS own, " . self::percentSql($line, 'b.collected_on') . " AS percent
+                  FROM collections b JOIN collection_lines l ON l.collection_id = b.id LEFT JOIN recharges g ON g.id = l.recharge_id LEFT JOIN customer_connections k ON k.id = b.connection_id WHERE b.tenant_id = ? AND b.status = 'posted'$paid
                 UNION ALL
-                SELECT 'online', g.id, g.service, g.paid_on, g.paid_amount - COALESCE((SELECT SUM(l.amount) FROM collection_lines l JOIN collections b ON b.id = l.collection_id WHERE l.recharge_id = g.id AND b.status = 'posted'), 0),
+                SELECT 'collected', b.id, $bill, b.collected_on, b.amount - $lines, 0, " . self::percentSql($bill, 'b.collected_on') . "
+                  FROM collections b LEFT JOIN customer_connections k ON k.id = b.connection_id WHERE b.tenant_id = ? AND b.status = 'posted'$paid AND b.amount > $lines
+                UNION ALL
+                SELECT 'online', g.id, g.service, g.paid_on, g.paid_amount - COALESCE((SELECT STRAIGHT_JOIN SUM(l.amount) FROM collection_lines l JOIN collections b ON b.id = l.collection_id WHERE l.tenant_id = g.tenant_id AND l.recharge_id = g.id AND b.status = 'posted'), 0),
                        0, " . self::percentSql('g.service', 'g.paid_on') . "
-                  FROM recharges g WHERE g.tenant_id = ? AND g.paid_via = 'online' AND g.paid_on IS NOT NULL";
+                  FROM recharges g WHERE g.tenant_id = ? AND g.paid_via = 'online' AND g.paid_on BETWEEN ? AND ?", [...$one, ...$one, ...$one]];
     }
 
-    private static function params(): array { $t = Vv::tenant(); return [$t, $t, $t, $t]; }
-
-    /** Our part of one bill, to the paisa. The provider gets what is left, so the two always add up to the bill. */
+    /** Our part of one line, to the paisa. The provider gets what is left, so the two always add up to it. */
     public static function ours(float $amount, float $percent): float { return round($amount * $percent / 100, 2); }
 
     /**
@@ -47,13 +52,10 @@ final class Shares
      */
     public static function totals(?string $from, ?string $to): array
     {
-        $w = '1 = 1'; $p = self::params();
-        if ($from) { $w .= ' AND x.on_date >= ?'; $p[] = $from; }
-        if ($to)   { $w .= ' AND x.on_date <= ?'; $p[] = $to; }
-        $out = [];
-        foreach (Database::fetchAll("SELECT x.service, x.way, COUNT(*) AS n, SUM(x.amount) AS amount, SUM(x.own) AS own, SUM(CASE WHEN x.percent IS NULL THEN x.amount - x.own ELSE 0 END) AS unset_amount,
-                    SUM(CASE WHEN x.percent IS NULL THEN 0 ELSE ROUND((x.amount - x.own) * x.percent / 100, 2) END) AS ours
-               FROM (" . self::rowsSql() . ") x WHERE x.amount > 0 AND $w GROUP BY x.service, x.way", $p) as $r) {
+        [$rows, $p] = self::rows($from, $to); $out = [];
+        foreach (Database::fetchAll("SELECT x.service, x.way, COUNT(DISTINCT x.id) AS n, SUM(x.amount) AS amount, SUM(CASE WHEN x.own = 1 THEN x.amount ELSE 0 END) AS own, SUM(CASE WHEN x.own = 0 AND x.percent IS NULL THEN x.amount ELSE 0 END) AS unset_amount,
+                    SUM(CASE WHEN x.own = 1 OR x.percent IS NULL THEN 0 ELSE ROUND(x.amount * x.percent / 100, 2) END) AS ours
+               FROM ($rows) x WHERE x.amount > 0 GROUP BY x.service, x.way", $p) as $r) {
             $s = $r['service'];
             $out[$s] ??= ['collected' => 0.0, 'collected_ours' => 0.0, 'collected_unset' => 0.0, 'bills' => 0, 'online' => 0.0, 'online_ours' => 0.0, 'online_unset' => 0.0, 'online_count' => 0, 'own' => 0.0];
             if ($r['way'] === 'collected') {
@@ -66,12 +68,19 @@ final class Shares
         return $out;
     }
 
-    /** Bills of a period with their split, for the GST register: [collection id => [recharge part, own part, percent]]. */
+    /**
+     * Bills of a period with their split, for the GST register: collection id => one part for each service.
+     * `ours` is null while the share of one of its lines is not set.
+     * @return array<int,array<string,array{recharge:float,own:float,ours:?float}>>
+     */
     public static function bills(string $from, string $to): array
     {
-        $out = [];
-        foreach (Database::fetchAll('SELECT x.id, x.service, x.amount, x.own, x.percent FROM (' . self::rowsSql() . ") x WHERE x.way = 'collected' AND x.on_date BETWEEN ? AND ?", [...self::params(), $from, $to]) as $r) {
-            $out[(int)$r['id']] = ['service' => $r['service'], 'recharge' => round((float)$r['amount'] - (float)$r['own'], 2), 'own' => (float)$r['own'], 'percent' => $r['percent'] !== null ? (float)$r['percent'] : null];
+        [$rows, $p] = self::rows($from, $to); $out = [];
+        foreach (Database::fetchAll("SELECT x.id, x.service, x.amount, x.own, x.percent FROM ($rows) x WHERE x.way = 'collected' AND x.amount > 0", $p) as $r) {
+            $part = &$out[(int)$r['id']][$r['service']]; $part ??= ['recharge' => 0.0, 'own' => 0.0, 'ours' => 0.0]; $a = (float)$r['amount'];
+            if ((int)$r['own'] === 1) $part['own'] = round($part['own'] + $a, 2);
+            else { $part['recharge'] = round($part['recharge'] + $a, 2); $part['ours'] = $r['percent'] === null || $part['ours'] === null ? null : round($part['ours'] + self::ours($a, (float)$r['percent']), 2); }
+            unset($part);
         }
         return $out;
     }

@@ -142,6 +142,13 @@ T::same('RailWire at the end of November: 400 of October + 5,953.40 - 700 paid',
 T::ok('TIC 250.50, TCCL 99.90', $s['TIC']['ours'] === 250.5 && $s['TCCL']['ours'] === 99.9, [$s['TIC']['ours'], $s['TCCL']['ours']]);
 T::ok('BSNL: paid online 900, our part 360, 300 received, they owe us 60', $s['BSNL']['collected'] === 0 && $s['BSNL']['online'] === 900 && $s['BSNL']['online_ours'] === 360 && $s['BSNL']['owed'] === -60, $s['BSNL']);
 
+// One bill with a month of RailWire and a month of TCCL: each month has the share of its own service.
+$mixed = static function (string $day) use ($who): int { $ids = []; foreach (['RailWire' => 200, 'TCCL' => 101] as $sv => $a) { T::sql("INSERT INTO recharges (customer_id, connection_id, service, period_start, period_end, amount, paid_amount, status, paid_on, paid_via) VALUES (?, ?, ?, '2026-09-01', '2026-09-30', ?, ?, 'paid', ?, 'office')", [$who[$sv][0], $who[$sv][1], $sv, $a, $a, $day]); $ids[] = [(int)T::$pdo->lastInsertId(), $a]; }
+    T::sql("INSERT INTO collections (receipt_no, customer_id, connection_id, service, amount, method, collected_on) VALUES ('ACC-MIX', ?, ?, 'RailWire', 301, 'cash', ?)", [...$who['RailWire'], $day]); $b = (int)T::$pdo->lastInsertId(); foreach ($ids as [$i, $a]) T::sql('INSERT INTO collection_lines (collection_id, recharge_id, amount) VALUES (?, ?, ?)', [$b, $i, $a]); return $b; };
+$mix = $mixed('2026-10-20'); $o = array_column(T::get($A, '/admin/provider-share?month=2026-10')['rows'], null, 'service');
+T::same('one bill for two services is split by month: 50% of 200 and 30% of 101', [1000, 500, 101, 30.3], [$o['RailWire']['collected'], $o['RailWire']['ours'], $o['TCCL']['collected'], $o['TCCL']['ours']]);
+T::sql('DELETE FROM collection_lines WHERE collection_id = ?', [$mix]); T::sql('DELETE FROM collections WHERE id = ?', [$mix]); T::sql("DELETE FROM recharges WHERE period_start = '2026-09-01' AND paid_via = 'office'");
+
 // ── Profit & Loss ─────────────────────────────────────────────────────────────
 $pl = T::get($A, "/admin/profit-loss?$M"); $l = array_column($pl['lines'], 'amount', 'key');
 T::same('income 7,880.00', 7880, $pl['income']); T::same('costs 5,090.50', 5090.5, $pl['costs']); T::same('profit 2,789.50', 2789.5, $pl['profit']);

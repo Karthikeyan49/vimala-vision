@@ -61,13 +61,13 @@ final class Gst
         $sac = Vv::setting('recharge_sac'); $splits = Shares::bills($from, $to);
         foreach (Database::fetchAll("SELECT b.id, b.receipt_no, b.collected_on, c.name, c.gstin FROM collections b JOIN customers c ON c.id = b.customer_id
               WHERE b.tenant_id = ? AND b.status = 'posted' AND b.collected_on BETWEEN ? AND ?", [$t, $from, $to]) as $b) {
-            $s = $splits[(int)$b['id']] ?? null;
-            if (!$s) continue;
-            $head = ['src' => 'collection', 'record_id' => (int)$b['id'], 'date' => $b['collected_on'], 'bill_no' => $b['receipt_no'], 'party' => $b['name'], 'gstin' => $b['gstin'], 'what' => trim($s['service'] . ' recharge'), 'other_state' => false];
-            if ($covers === 'full') $add($head, $s['recharge'], $rate, $sac);
-            elseif ($s['percent'] === null) $noShare += $s['recharge'];
-            else $add($head, Shares::ours($s['recharge'], $s['percent']), $rate, $sac);
-            $add(['what' => 'Installation and items'] + $head, $s['own'], $rate, '');
+            foreach ($splits[(int)$b['id']] ?? [] as $service => $s) {
+                $head = ['src' => 'collection', 'record_id' => (int)$b['id'], 'date' => $b['collected_on'], 'bill_no' => $b['receipt_no'], 'party' => $b['name'], 'gstin' => $b['gstin'], 'what' => trim("$service recharge"), 'other_state' => false];
+                if ($covers === 'full') $add($head, $s['recharge'], $rate, $sac);
+                elseif ($s['ours'] === null) $noShare += $s['recharge'];
+                else $add($head, $s['ours'], $rate, $sac);
+                $add(['what' => 'Installation and items'] + $head, $s['own'], $rate, '');
+            }
         }
         // Items sold, once they are billed. The discount is shared over the lines.
         $sold = [];
