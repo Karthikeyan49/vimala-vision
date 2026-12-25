@@ -51,7 +51,9 @@ export interface TicketRow {
 
 export interface TicketDetail extends TicketRow {
   photos: { id: number; type: "issue" | "power" | "other"; taken_at: string; by: string | null; removed: boolean; this_visit: boolean; size: number }[];
-  materials: { id: number; name: string; qty: number; uom: string; status: string; recorded_at: string; by_name: string | null }[];
+  asked: { id: number; indent_no: string; status: string; items: string | null }[];
+  recovery: { id: number; label: string; make: string; mac: string; qty: number; recovered: boolean | null; reason: string; return_id: number | null; return_no: string | null; return_status: string | null }[];
+  materials: { id: number; name: string; mac: string | null; qty: number; uom: string; status: string; recorded_at: string; by_name: string | null }[];
   items: { id: number; direction: string; reason: string; item_name: string; make: string; mac: string; qty: number; uom: string }[];
   history: HistoryLine[];
 }
