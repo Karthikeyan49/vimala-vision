@@ -1,19 +1,50 @@
 /** Reads a portal's Excel or CSV file in the browser. Only its cells are sent to the server, as text. */
 export interface Sheet { name: string; rows: string[][] }
 
+type Xlsx = typeof import("xlsx");
+type Cell = { t?: string; v?: unknown; z?: string | number };
+
 const pad = (n: number) => String(n).padStart(2, "0");
-const text = (v: unknown): string => {
-  if (v === null || v === undefined) return "";
-  if (v instanceof Date) return Number.isNaN(v.getTime()) ? "" : `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
-  // A landline or a mobile saved as a number must not become 9.8E+9.
-  if (typeof v === "number") return Number.isInteger(v) ? v.toFixed(0) : String(v);
+const DAY = 86_400_000;
+
+/**
+ * Excel keeps a date as a number of days. It is turned into a date by counting, never through the computer's clock:
+ * in Indian time that gave the evening of the day before.
+ */
+function dayOf(serial: number, from1904: boolean): string {
+  // Before 1 March 1900 Excel counts a 29 February that never was; no portal has such a date.
+  const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial + 1e-6 + (from1904 ? 1462 : 0)) * DAY);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+function text(cell: Cell | undefined, isDate: (format: string) => boolean, from1904: boolean): string {
+  const v = cell?.v;
+  if (v === null || v === undefined || cell?.t === "e") return "";
+  if (typeof v === "number") {
+    // Less than one day is only a time.
+    if (v >= 1 && typeof cell?.z === "string" && isDate(cell.z)) return dayOf(v, from1904);
+    // A landline or a mobile saved as a number must not become 9.8E+9.
+    return Number.isInteger(v) ? v.toFixed(0) : String(v);
+  }
   return String(v).trim();
-};
+}
+
+function rowsOf(XLSX: Xlsx, sheet: import("xlsx").WorkSheet, from1904: boolean): string[][] {
+  if (!sheet["!ref"]) return [];
+  const { s, e } = XLSX.utils.decode_range(sheet["!ref"]); const isDate = (f: string) => !!XLSX.SSF.is_date(f); const rows: string[][] = [];
+  for (let r = s.r; r <= e.r; r++) {
+    const row: string[] = [];
+    for (let c = s.c; c <= e.c; c++) row.push(text(sheet[XLSX.utils.encode_cell({ r, c })] as Cell | undefined, isDate, from1904));
+    if (row.some((x) => x !== "")) rows.push(row);
+  }
+  return rows;
+}
 
 export async function readSheets(file: File): Promise<Sheet[]> {
   const XLSX = await import("xlsx");
-  const book = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
-  return book.SheetNames.map((name) => ({ name, rows: (XLSX.utils.sheet_to_json(book.Sheets[name], { header: 1, raw: true, defval: "", blankrows: false }) as unknown[][]).map((r) => r.map(text)) })).filter((s) => s.rows.length > 1);
+  // `raw`: a CSV, and a web page saved as .xls, stay as they are written. Otherwise 05/12/2026 becomes 12 May and a landline loses its 0.
+  const book = XLSX.read(await file.arrayBuffer(), { type: "array", raw: true, cellNF: true, cellText: false }); const from1904 = !!book.Workbook?.WBProps?.date1904;
+  return book.SheetNames.map((name) => ({ name, rows: rowsOf(XLSX, book.Sheets[name], from1904) })).filter((x) => x.rows.length > 1);
 }
 
 /** Reports often begin with a title or two: the heading row is the first one with the most filled cells. */

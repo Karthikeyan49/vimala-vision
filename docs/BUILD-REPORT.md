@@ -229,3 +229,12 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - "Location off" means switched off, or no place for 20 minutes.
 - Somebody without a joining date is counted as missing only from the first punch in the system.
 - The old attendance and leave files of the earlier system were removed. They used tables that are gone.
+
+## Fix: dates in the daily upload file
+
+- **The fault:** on a computer set to Indian time, a real Excel date was read one day early. 25-12-2026 came out as 24-12-2026. Plan end dates from such a file would have been a day short.
+- **Fixed** in `frontend/src/pages/uploads/readFile.ts`. The day is now counted from the number Excel saves, without the computer's clock.
+- **Two more faults in the same place were found and fixed.** In a CSV, or a web page saved as `.xls`, `05/12/2026` was read as 12 May, and a landline lost its first 0. The text now stays as it is written.
+- **Tested** with `TZ=Asia/Kolkata` and `TZ=UTC`, in `.xlsx`, `.xls`, `.xlsb`, CSV and web page files, with and without a time. The new tests fail with the old code. `npm test` now always runs them in both time zones.
+- Files saved in Excel's rare "Strict" kind are not read as dates. The preview marks those rows as wrong, so nothing wrong is saved.
+- **If a real portal file was uploaded before this fix, undo that upload and upload it again.**
