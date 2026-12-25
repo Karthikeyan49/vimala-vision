@@ -1,5 +1,5 @@
 import { api } from "@/lib/api/admin";
-import { isApiError } from "@/lib/api/errors";
+import { isRefusal } from "@/lib/api/errors";
 import { getAuthToken, newIdempotencyKey } from "@/lib/api/client";
 
 /**
@@ -46,7 +46,7 @@ export function createOutbox(shelf: Shelf, post: Post) {
         done.push({ id: p.id, ticketId: p.ticketId, message });
       } catch (e) {
         // Refused: sending it again cannot help. No connection, a busy server or an ended login: later.
-        if (isApiError(e) && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)) await shelf.put({ ...p, problem: e.message });
+        if (isRefusal(e)) await shelf.put({ ...p, problem: (e as Error).message });
         else break;
       } finally { tell(); }
     }

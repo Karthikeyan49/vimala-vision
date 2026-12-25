@@ -13,8 +13,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useServerList } from "@/hooks/useServerList";
 import { listFetcher } from "@/lib/api/admin";
 import { formatDate, formatQty, inr } from "@/lib/format";
-import { statusLabel } from "@/lib/status";
 import { AddStockDialog } from "./AddStock";
+import { UnitDialog, unitStatus } from "./UnitTrail";
 import { fetchItems, itemQty, WordSelectFilter, type Item } from "./Items";
 
 interface Unit { id: number; code: string; product_id: number | null; name: string; make: string; mac: string; serial_no: string; status: string; customer_id: number | null; customer_name: string | null; staff_name: string | null; updated_at: string }
@@ -53,18 +53,18 @@ function Quantities({ onTab }: { onTab: (t: string) => void }) {
 }
 
 const WHERE = ["in_stock", "issued", "active", "returned", "under_repair", "scrapped", "exchanged"];
-const whereLabel = (s: string) => (s === "active" ? "With customer" : s === "issued" ? "With staff" : statusLabel(s));
+const whereLabel = unitStatus;
 
 function Units({ onTab }: { onTab: (t: string) => void }) {
-  const navigate = useNavigate();
   const { modules } = useAuth();
   const list = useServerList(fetchUnits, { defaultSort: "updated", defaultDir: "desc", filterKeys: ["tab", "status", "product_id", "employee_id"], tabKeys: ["tab"], byService: false });
+  const [unit, setUnit] = useState<number | null>(null);
   const seesCustomers = !modules || modules.includes("customers");
   return (
     <Screen code="SR-02" title="Stock" description="Every ONT and router with its MAC and where it is now." actions={<ListExport list={list} spec={{ key: "stock-by-mac", title: "ONTs and routers", columns: [["name", "Item", (u) => u.name], ["make", "Make", (u) => u.make], ["mac", "MAC", (u) => u.mac], ["where", "Where", (u) => whereLabel(u.status)], ["who", "With", (u) => u.customer_name ?? u.staff_name]] }} />}>
       <TabbedList>
         <ListTabs ariaLabel="Stock" value="units" onValueChange={onTab} tabs={TABS()} />
-        <ListShell list={list} searchPlaceholder="MAC, serial number, make, customer or staff…" itemLabel="ONTs and routers" empty="No ONT or router here" rowLabel={(u) => u.mac} rowHref={(u) => (seesCustomers && u.customer_id ? `/customers/${u.customer_id}` : u.product_id ? `/inventory/items/${u.product_id}` : null)}
+        <ListShell list={list} searchPlaceholder="MAC, serial number, make, customer or staff…" itemLabel="ONTs and routers" empty="No ONT or router here" rowLabel={(u) => u.mac} onRowClick={(u) => setUnit(u.id)}
           mainFilter={<NativeSelect aria-label="Where" value={list.filters.status} placeholder="Everywhere" onChange={(v) => list.setFilter("status", v)} options={WHERE.map((s) => ({ value: s, label: `${whereLabel(s)}${list.summary?.counts[s] ? ` (${list.summary.counts[s]})` : ""}` }))} />}
           moreFilters={<><RecordPicker kind="item" value={list.filters.product_id} clearLabel="All items" create={false} aria-label="Item" onChange={(o) => list.setFilter("product_id", o?.value ?? "")} /><RecordPicker kind="staff" value={list.filters.employee_id} clearLabel="All staff" aria-label="Staff" onChange={(o) => list.setFilter("employee_id", o?.value ?? "")} /></>}
           columns={[
@@ -72,6 +72,7 @@ function Units({ onTab }: { onTab: (t: string) => void }) {
             { key: "who", label: "With", render: (u) => u.customer_name ?? u.staff_name ?? (u.status === "in_stock" ? "Store" : "—") }, { key: "updated", label: "Last moved", sortKey: "updated", minor: true, render: (u) => formatDate(u.updated_at) }, { key: "status", label: "Where", sortKey: "status", render: (u) => <StatusBadge value={u.status} label={whereLabel(u.status)} /> },
           ]} />
       </TabbedList>
+      {unit && <UnitDialog id={unit} customers={seesCustomers} onClose={() => setUnit(null)} />}
     </Screen>
   );
 }

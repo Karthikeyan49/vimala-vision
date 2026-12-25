@@ -22,7 +22,7 @@ import { api } from "@/lib/api/admin";
 import { errorMessage } from "@/lib/api/errors";
 import { askReason, confirmAction } from "@/lib/confirm";
 import { compressImage } from "@/lib/image";
-import { addDaysIso, formatDate, formatDateTime, formatQty, todayIso } from "@/lib/format";
+import { addDaysIso, daysBetween, formatDate, formatDateTime, formatQty, todayIso } from "@/lib/format";
 import { userRefLabel } from "@/lib/service";
 import { statusLabel } from "@/lib/status";
 import type { TicketDetail as T } from "@/types/vv";
@@ -41,6 +41,8 @@ function steps(t: T): Step[] {
     state: t.status === "cancelled" ? (i === 0 ? "done" : "stopped") : i <= at ? "done" : i === at + 1 ? "current" : "todo",
   }));
 }
+
+const staffCard = (t: T) => ({ label: "Staff", value: t.staff.length ? t.staff.map((s) => s.name).join(", ") : "Nobody yet", sub: t.staff.map((s) => s.phone).filter(Boolean).join(" · ") || "Not given to anyone", icon: UsersRound, tone: t.staff.length ? "default" : "warn" } as const);
 
 export default function TicketDetailPage() {
   const id = Number(useParams().id);
@@ -87,12 +89,15 @@ export default function TicketDetailPage() {
           {open && <Button variant="outline" onClick={() => navigate(`/tickets/${id}/edit`)}><Pencil className="h-4 w-4" /> Edit</Button>}
           {open && <Button onClick={() => setDialog("assign")}><UsersRound className="h-4 w-4" /> {t.staff.length ? "Change staff" : "Give to staff"}</Button>}
         </>}
-        figures={t ? [
+        figures={t ? (t.kind === "recovery" ? [
+          { label: "Items to collect", value: t.recovery.length, sub: "On the list", icon: Package }, { label: "Collected", value: t.recovery.filter((i) => i.recovered).length, sub: `${t.recovery.filter((i) => i.return_status && i.return_status !== "pending").length} received by the store`, icon: Package },
+          { label: "Days left", value: !t.due_on ? "No date" : !open ? "Done" : daysBetween(todayIso(), t.due_on) ?? "—", sub: t.due_on ? `For ${formatDate(t.due_on)}` : "Set a date with Edit", icon: Clock, tone: open && t.due_on && t.due_on < todayIso() ? "warn" : "default" }, staffCard(t),
+        ] : [
           { label: "Waiting time", value: waitText(t.waiting_minutes), sub: open ? "Since the call" : "From call to finish", icon: Clock, tone: open && t.waiting_minutes > 1440 ? "warn" : "default" },
-          { label: "Staff", value: t.staff.length ? t.staff.map((s) => s.name).join(", ") : "Nobody yet", sub: t.staff.map((s) => s.phone).filter(Boolean).join(" · ") || "Not given to anyone", icon: UsersRound, tone: t.staff.length ? "default" : "warn" },
+          staffCard(t),
           { label: "Power level", value: t.power_reading || t.power_level || "—", sub: t.power_reading ? "Read on this job" : t.power_level ? "Last saved" : "Not read yet", icon: Radio },
           { label: "Materials used", value: t.materials.length, sub: t.temp_count ? `${t.temp_count} temporary fix${t.temp_count === 1 ? "" : "es"}` : "On this ticket", icon: Package },
-        ] : undefined}
+        ]) : undefined}
         next={next}>
         {t && <>
           {t.status === "cancelled" && <p className="rounded-lg border bg-muted px-4 py-3 text-sm">Cancelled: {t.cancel_reason}</p>}

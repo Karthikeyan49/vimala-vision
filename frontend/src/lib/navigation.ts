@@ -37,7 +37,7 @@ export const sections: MenuSection[] = [
     items: [
       { title: "All tickets", url: "/tickets", icon: Ticket, module: "tickets" },
       { title: "Work board", url: "/work-board", icon: SquareKanban, module: "tickets_workspace" },
-      { title: "Recovery", url: "/recovery", icon: Undo2, module: "recovery", notBuilt: true },
+      { title: "Recovery", url: "/recovery", icon: Undo2, module: "recovery" },
       { title: "Areas", url: "/areas", icon: MapPin, module: "hubs" },
     ],
   },
@@ -65,7 +65,7 @@ export const sections: MenuSection[] = [
         ],
       },
       { title: "Indents", url: "/indents", icon: PackagePlus, module: "indents" },
-      { title: "Returns", url: "/returns", icon: Wrench, module: "returns", notBuilt: true },
+      { title: "Returns", url: "/returns", icon: Wrench, module: "returns" },
       { title: "Purchase orders", url: "/inventory/purchases", icon: ClipboardList, module: "purchase_orders", related: [{ title: "Purchase requests", url: "/purchase-requests", module: "purchase_requests" }] },
       { title: "Goods receipt", url: "/goods-receipt", icon: PackageCheck, module: "goods_receipt" },
       { title: "Suppliers", url: "/vendors", icon: Truck, module: "vendors" },

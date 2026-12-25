@@ -97,7 +97,24 @@ class AdminDashboardController
         }
         if (Vv::may($r, 'recovery')) {
             $n = Database::count("SELECT COUNT(*) AS cnt FROM customer_connections k WHERE k.tenant_id = ? AND k.disconnect_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 3 DAY) AND k.status = 'active'" . $svc('k.service'), [$t]);
-            $add('disconnect', 'Disconnect in 3 days', $n, 'Collect our items', '/recovery?tab=leaving');
+            $add('disconnect', 'Disconnect in 3 days', $n, 'Collect our items', '/recovery?tab=decide');
+        }
+        if (Vv::may($r, 'returns')) {
+            $x = Database::fetch("SELECT COUNT(*) AS n, COUNT(DISTINCT employee_id) AS people FROM item_returns WHERE tenant_id = ? AND status = 'pending'", [$t]);
+            $add('returns', 'Returns pending with staff', (int)$x['n'], (int)$x['people'] === 1 ? 'With 1 person' : "With {$x['people']} people", '/returns');
+        }
+        if (Vv::may($r, 'stock')) {
+            $n = Database::count('SELECT COUNT(*) AS cnt FROM products p WHERE p.tenant_id = ? AND p.is_active = 1 AND ' . Stock::lowSql(), [$t]);
+            $add('stock', 'Stock below critical level', $n, 'Order these items', '/inventory/stock?show=low');
+        }
+        if (Vv::mayAny($r, ['hr_attendance', 'live_map'])) {
+            $late = Punches::missing(); $off = Punches::locationOff();
+            $add('staff', 'Staff not punched in, or location off', count($late) + count($off), count($late) . ' not punched in · ' . count($off) . ' location off', Vv::may($r, 'hr_attendance') ? '/hr/attendance' : '/live-map');
+        }
+        if (Vv::may($r, 'daily_upload')) {
+            $done = array_column(Database::fetchAll("SELECT DISTINCT service FROM uploads WHERE tenant_id = ? AND status = 'applied' AND DATE(applied_at) = CURDATE()", [$t]), 'service');
+            $left = array_values(array_diff($service ? [$service] : Vv::SERVICES, $done));
+            $add('upload', "Today's upload not done yet", count($left), $left ? implode(', ', $left) : 'All done', '/daily-upload');
         }
         return $lines;
     }

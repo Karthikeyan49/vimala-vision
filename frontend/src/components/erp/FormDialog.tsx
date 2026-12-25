@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { newIdempotencyKey } from "@/lib/api/client";
-import { errorMessage, isApiError } from "@/lib/api/errors";
+import { errorMessage, isApiError, isRefusal } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 import { FormPage } from "./FormPage";
 import { InFormContext, PageSurfaceContext } from "./formSurface";
@@ -113,6 +113,7 @@ export function FormDialog({
     running.current = true;
     setBusy(true);
     setError(null);
+    setWarning(null);
     let finish: ((saved: boolean) => void) | undefined;
     let saved = false;
     try {
@@ -140,6 +141,7 @@ export function FormDialog({
       touched.reset();
       onOpenChange(false);
     } catch (e) {
+      if (isRefusal(e)) key.current = newIdempotencyKey();
       if (isApiError(e) && WARNING_CODES.has(e.code)) {
         setWarning(e.message);
       } else {

@@ -87,4 +87,33 @@ final class Punches
         foreach (self::PUNCHES as $k => $col) $out[$k] = $a[$col] ?? null;
         return $out;
     }
+
+    // ── Who should be here ────────────────────────────────────────────────────
+
+    /** Why nobody works on this day: a weekly off, a holiday, or null for a working day. */
+    public static function dayOff(string $day): ?string
+    {
+        static $holidays = null; static $weekly = null;
+        $weekly ??= array_filter(explode(',', Vv::setting('weekly_off')), static fn($d) => $d !== '');
+        $holidays ??= array_column(Database::fetchAll('SELECT holiday_on, name FROM holidays WHERE tenant_id = ?', [Vv::tenant()]), 'name', 'holiday_on');
+        if (isset($holidays[$day])) return $holidays[$day];
+        return in_array(date('w', strtotime($day)), $weekly, true) ? 'Weekly off' : null;
+    }
+
+    /** Everybody who should have punched in today and has not. Before the morning time, and on a day off, nobody is missing. */
+    public static function missing(): array
+    {
+        $today = date('Y-m-d'); $rules = self::rules();
+        if (self::dayOff($today) !== null || (int)date('G') * 60 + (int)date('i') < $rules['start'] + $rules['grace']) return [];
+        return Database::fetchAll("SELECT e.id, e.name FROM employees e WHERE e.tenant_id = ? AND e.status = 'active' AND e.staff_role <> 'admin' AND (e.date_of_joining IS NULL OR e.date_of_joining <= CURDATE())
+            AND NOT EXISTS (SELECT 1 FROM hr_attendance a WHERE a.employee_id = e.id AND a.date = CURDATE() AND (a.check_in IS NOT NULL OR a.source = 'manual'))
+            AND NOT EXISTS (SELECT 1 FROM leaves l WHERE l.employee_id = e.id AND l.status = 'approved' AND l.kind = 'full' AND CURDATE() BETWEEN l.from_date AND l.to_date) ORDER BY e.name", [Vv::tenant()]);
+    }
+
+    /** Technicians at work whose phone sends no place: switched off, or silent for 20 minutes. */
+    public static function locationOff(): array
+    {
+        return Database::fetchAll("SELECT e.id, e.name, s.at, s.location_on FROM hr_attendance a JOIN employees e ON e.id = a.employee_id LEFT JOIN location_state s ON s.employee_id = e.id WHERE a.tenant_id = ? AND a.date = CURDATE() AND a.check_in IS NOT NULL AND a.check_out IS NULL AND e.staff_role = 'field_technician'
+            AND a.check_in < DATE_SUB(NOW(), INTERVAL 20 MINUTE) AND (s.employee_id IS NULL OR s.location_on = 0 OR s.at IS NULL OR s.at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)) ORDER BY e.name", [Vv::tenant()]);
+    }
 }

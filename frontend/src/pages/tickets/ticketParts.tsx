@@ -13,10 +13,10 @@ export function waitText(minutes: number): string {
 }
 
 /** The status, with an amber "Temporary fix" and its date beside it while one is waiting. */
-export function TicketStatus({ t }: { t: Pick<TicketRow, "status" | "temp_fix" | "temp_date" | "temp_late" | "urgent"> }) {
+export function TicketStatus({ t }: { t: Pick<TicketRow, "kind" | "status" | "temp_fix" | "temp_date" | "temp_late" | "urgent"> }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <StatusBadge value={t.status} />
+      <StatusBadge value={t.status} label={t.kind === "recovery" && t.status === "fixed" ? "Collected" : undefined} />
       {t.temp_fix && <StatusBadge value="temporary" label={`Temporary fix · ${formatDate(t.temp_date)}`} className={t.temp_late ? "border-red-200 bg-red-50 text-red-600" : undefined} />}
       {t.urgent && !t.temp_fix && !["fixed", "closed", "cancelled"].includes(t.status) && <StatusBadge value="urgent" label="Urgent" />}
     </span>

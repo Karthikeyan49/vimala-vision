@@ -48,6 +48,7 @@ const Tickets = page(() => import("./pages/tickets/Tickets"));
 const TicketDetail = page(() => import("./pages/tickets/TicketDetail"));
 const TicketForm = page(() => import("./pages/tickets/TicketForm"));
 const WorkBoard = page(() => import("./pages/tickets/WorkBoard"));
+const Recovery = page(() => import("./pages/tickets/Recovery"));
 const Areas = page(() => import("./pages/areas/Areas"));
 const AreaDetail = page(() => import("./pages/areas/Areas"), "AreaDetailPage");
 const AreaForm = page(() => import("./pages/areas/Areas"), "AreaFormPage");
@@ -70,6 +71,9 @@ const ItemDetail = page(() => import("./pages/store/Items"), "ItemDetailPage");
 const Indents = page(() => import("./pages/store/Indents"));
 const IndentForm = page(() => import("./pages/store/Indents"), "IndentForm");
 const IndentPage = page(() => import("./pages/store/Indents"), "IndentPage");
+const Returns = page(() => import("./pages/store/Returns"));
+const ReturnForm = page(() => import("./pages/store/Returns"), "ReturnForm");
+const ReturnPage = page(() => import("./pages/store/Returns"), "ReturnPage");
 const Stock = page(() => import("./pages/store/Stock"));
 const PurchaseOrders = page(() => import("./pages/store/Purchases"));
 const PurchaseRequests = page(() => import("./pages/store/Purchases"), "PurchaseRequests");
@@ -180,11 +184,11 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/inactive-customers", InactiveCustomers],
   ["/new-connections", NewConnections], ["/new-connections/new", NewConnectionForm], ["/new-connections/:id", NewConnectionPage], ["/shifting", Shifting], ["/shifting/new", ShiftingForm], ["/shifting/:id", ShiftingPage],
   ["/daily-upload", Uploads], ["/daily-upload/new", UploadForm], ["/daily-upload/:id", UploadPage],
-  ["/tickets", Tickets], ["/tickets/new", TicketForm], ["/tickets/:id/edit", TicketForm], ["/tickets/:id", TicketDetail], ["/work-board", WorkBoard],
+  ["/tickets", Tickets], ["/tickets/new", TicketForm], ["/tickets/:id/edit", TicketForm], ["/tickets/:id", TicketDetail], ["/work-board", WorkBoard], ["/recovery", Recovery],
   ["/areas", Areas], ["/areas/new", AreaForm], ["/areas/:id/edit", AreaForm], ["/areas/:id", AreaDetail],
   ["/due", Due], ["/collections", Collections], ["/collections/new", CollectForm], ["/collections/:id", BillPage], ["/cash-handover", Handovers], ["/cash-handover/new", HandoverForm], ["/cash-handover/:id", HandoverPage], ["/plans", Plans],
   ["/inventory/items", Items], ["/inventory/items/new", ItemForm], ["/inventory/items/:id/edit", ItemForm], ["/inventory/items/:id", ItemDetail],
-  ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage],
+  ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage], ["/returns", Returns], ["/returns/new", ReturnForm], ["/returns/:id", ReturnPage],
   ["/inventory/stock", Stock], ["/inventory/dashboard", StoreOverview], ["/inventory/material-approvals", MaterialApprovals],
   ["/inventory/assets", Assets], ["/inventory/assets/new", AssetForm], ["/inventory/assets/:id/edit", AssetForm], ["/machines/:id", AssetDetail],
   ["/inventory/purchases", PurchaseOrders], ["/inventory/purchases/new", PurchaseForm], ["/inventory/purchases/:id/edit", PurchaseForm], ["/inventory/purchases/:id/confirm", PurchaseForm], ["/inventory/purchases/:id", PurchaseDetail],
