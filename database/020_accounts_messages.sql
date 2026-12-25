@@ -1,0 +1,226 @@
+-- Accounts, messages and photo clean-up: the tables for a database made before they existed.
+-- New installs get them from install.sql. Running this file twice changes nothing.
+--   php database/run_migration.php 020_accounts_messages.sql
+
+SET NAMES utf8mb4;
+
+-- Where money is kept: the cash box and each bank account.
+CREATE TABLE IF NOT EXISTS `money_accounts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `name` varchar(80) NOT NULL,
+  `kind` varchar(10) NOT NULL DEFAULT 'bank',
+  `opening_balance` decimal(14,2) NOT NULL DEFAULT 0.00,
+  `opening_on` date DEFAULT NULL,
+  `is_active` tinyint NOT NULL DEFAULT 1,
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_money_accounts` (`tenant_id`,`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Which account the money of a way of payment goes to, from a date on. Customer and supplier payments carry only the way of payment.
+CREATE TABLE IF NOT EXISTS `money_method_accounts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `method` varchar(10) NOT NULL,
+  `account_id` int NOT NULL,
+  `starts_on` date NOT NULL,
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_money_method` (`tenant_id`,`method`,`starts_on`),
+  CONSTRAINT `fk_money_method_account` FOREIGN KEY (`account_id`) REFERENCES `money_accounts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cash put in the bank, or taken from it.
+CREATE TABLE IF NOT EXISTS `money_transfers` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `from_account_id` int NOT NULL,
+  `to_account_id` int NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `moved_on` date NOT NULL,
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `cancelled_by` int DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_money_transfers` (`tenant_id`,`status`,`moved_on`),
+  CONSTRAINT `fk_money_transfers_from` FOREIGN KEY (`from_account_id`) REFERENCES `money_accounts` (`id`),
+  CONSTRAINT `fk_money_transfers_to` FOREIGN KEY (`to_account_id`) REFERENCES `money_accounts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `expenses` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `expense_no` varchar(20) NOT NULL,
+  `type` varchar(120) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `spent_on` date NOT NULL,
+  `account_id` int NOT NULL,
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `paid_to` varchar(150) NOT NULL DEFAULT '',
+  `bill_no` varchar(60) NOT NULL DEFAULT '',
+  `gstin` varchar(15) NOT NULL DEFAULT '',
+  `gst_rate` decimal(5,2) DEFAULT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `cancelled_by` int DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_expenses_no` (`tenant_id`,`expense_no`),
+  KEY `idx_expenses_date` (`tenant_id`,`status`,`spent_on`),
+  CONSTRAINT `fk_expenses_account` FOREIGN KEY (`account_id`) REFERENCES `money_accounts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `other_incomes` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `income_no` varchar(20) NOT NULL,
+  `type` varchar(120) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `received_on` date NOT NULL,
+  `account_id` int NOT NULL,
+  `customer_id` int DEFAULT NULL,
+  `received_from` varchar(150) NOT NULL DEFAULT '',
+  `reference` varchar(80) NOT NULL DEFAULT '',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `gst_rate` decimal(5,2) DEFAULT NULL,
+  `hsn_code` varchar(10) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `cancelled_by` int DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_other_incomes_no` (`tenant_id`,`income_no`),
+  KEY `idx_other_incomes_date` (`tenant_id`,`status`,`received_on`),
+  CONSTRAINT `fk_other_incomes_account` FOREIGN KEY (`account_id`) REFERENCES `money_accounts` (`id`),
+  CONSTRAINT `fk_other_incomes_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The client's part of a recharge, for each service, from a date on. No row: not decided, and nothing is worked out.
+CREATE TABLE IF NOT EXISTS `provider_shares` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `service` varchar(12) NOT NULL,
+  `percent` decimal(5,2) NOT NULL,
+  `starts_on` date NOT NULL,
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `cancelled_by` int DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_provider_shares` (`tenant_id`,`service`,`status`,`starts_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Money paid to a provider, or received from one.
+CREATE TABLE IF NOT EXISTS `provider_payments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `service` varchar(12) NOT NULL,
+  `direction` varchar(3) NOT NULL DEFAULT 'out',
+  `amount` decimal(12,2) NOT NULL,
+  `paid_on` date NOT NULL,
+  `account_id` int NOT NULL,
+  `reference` varchar(80) NOT NULL DEFAULT '',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `cancelled_by` int DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_provider_payments` (`tenant_id`,`status`,`service`,`paid_on`),
+  CONSTRAINT `fk_provider_payments_account` FOREIGN KEY (`account_id`) REFERENCES `money_accounts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What the supplier ledger has no room for: the account a payment left from, and a cancelled payment.
+-- The payment itself and the balance stay in mptv_vendor_ledger.
+CREATE TABLE IF NOT EXISTS `supplier_payment_info` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `ledger_id` int NOT NULL,
+  `account_id` int DEFAULT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `reversal_id` int DEFAULT NULL,
+  `purchase_request_id` int DEFAULT NULL,
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `cancelled_by` int DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_supplier_payment_info` (`ledger_id`),
+  KEY `idx_supplier_payment_reversal` (`reversal_id`),
+  CONSTRAINT `fk_supplier_payment_ledger` FOREIGN KEY (`ledger_id`) REFERENCES `mptv_vendor_ledger` (`id`),
+  CONSTRAINT `fk_supplier_payment_account` FOREIGN KEY (`account_id`) REFERENCES `money_accounts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One message to the customers of an area, and what became of it for each of them.
+CREATE TABLE IF NOT EXISTS `area_messages` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `hub_id` int DEFAULT NULL,
+  `area_name` varchar(150) NOT NULL DEFAULT '',
+  `service` varchar(12) NOT NULL DEFAULT '',
+  `body` text NOT NULL,
+  `channel` varchar(10) NOT NULL DEFAULT '',
+  `sender` varchar(20) NOT NULL DEFAULT '',
+  `created_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_area_messages` (`tenant_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `area_message_people` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `message_id` int NOT NULL,
+  `customer_id` int NOT NULL,
+  `name` varchar(150) NOT NULL,
+  `phone` varchar(20) NOT NULL,
+  `status` varchar(10) NOT NULL DEFAULT 'waiting',
+  `error` varchar(255) NOT NULL DEFAULT '',
+  `provider_ref` varchar(120) NOT NULL DEFAULT '',
+  `tries` smallint NOT NULL DEFAULT 0,
+  `sent_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_area_message_people` (`message_id`,`phone`),
+  KEY `idx_area_message_people` (`tenant_id`,`message_id`,`status`),
+  CONSTRAINT `fk_area_message_people` FOREIGN KEY (`message_id`) REFERENCES `area_messages` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Every clean-up: who, how old, how many photos and how much space.
+CREATE TABLE IF NOT EXISTS `photo_cleanups` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `tenant_id` int NOT NULL DEFAULT 1,
+  `before_date` date NOT NULL,
+  `photos` int NOT NULL DEFAULT 0,
+  `bytes` bigint NOT NULL DEFAULT 0,
+  `done_by` int DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_photo_cleanups` (`tenant_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Two accounts to start with. Cash goes to the cash box, everything else to the bank. Change both on Cash and bank.
+INSERT INTO `money_accounts` (`tenant_id`, `name`, `kind`) SELECT 1, 'Cash in office', 'cash' FROM (SELECT 1 AS x) one WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id` FROM `money_accounts`) a);
+INSERT INTO `money_accounts` (`tenant_id`, `name`, `kind`) SELECT 1, 'Bank', 'bank' FROM (SELECT 1 AS x) one WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id` FROM `money_accounts` WHERE `kind` = 'bank') a);
+INSERT IGNORE INTO `money_method_accounts` (`tenant_id`, `method`, `account_id`, `starts_on`) SELECT 1, 'cash', MIN(`id`), '2000-01-01' FROM `money_accounts` WHERE `tenant_id` = 1 AND `kind` = 'cash';
+INSERT IGNORE INTO `money_method_accounts` (`tenant_id`, `method`, `account_id`, `starts_on`) SELECT 1, 'other', MIN(`id`), '2000-01-01' FROM `money_accounts` WHERE `tenant_id` = 1 AND `kind` = 'cash';
+INSERT IGNORE INTO `money_method_accounts` (`tenant_id`, `method`, `account_id`, `starts_on`) SELECT 1, 'gpay', MIN(`id`), '2000-01-01' FROM `money_accounts` WHERE `tenant_id` = 1 AND `kind` = 'bank';
+INSERT IGNORE INTO `money_method_accounts` (`tenant_id`, `method`, `account_id`, `starts_on`) SELECT 1, 'online', MIN(`id`), '2000-01-01' FROM `money_accounts` WHERE `tenant_id` = 1 AND `kind` = 'bank';
+INSERT IGNORE INTO `money_method_accounts` (`tenant_id`, `method`, `account_id`, `starts_on`) SELECT 1, 'bank', MIN(`id`), '2000-01-01' FROM `money_accounts` WHERE `tenant_id` = 1 AND `kind` = 'bank';

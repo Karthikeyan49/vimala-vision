@@ -430,9 +430,17 @@ class StaffAccess
      */
     public const PHONE_ONLY_DENIED = ['user_management', 'settings', 'purchase_orders', 'material_approvals', 'live_map', 'performance', 'cash_bank', 'profit_loss', 'provider_share'];
 
+    /**
+     * Money pages: only the Owner and the Accounts role, whatever was ticked for somebody else. Photo clean-up deletes
+     * files for good: only the Owner. Taken out here, on the read, so the menu, the pages and the API all agree.
+     */
+    public const ACCOUNTS_ONLY = ['cash_bank', 'expenses', 'other_income', 'provider_share', 'supplier_payments', 'gst', 'profit_loss'];
+    public const OWNER_ONLY    = ['photo_cleanup'];
+
     /** Strips what a phone-only role may never hold. Safe on any level map. */
     public static function withoutDeniedModules(?string $role, array $levels): array
     {
+        $levels = array_diff_key($levels, array_flip([...self::OWNER_ONLY, ...($role === 'accounts' ? [] : self::ACCOUNTS_ONLY)]));
         if (!self::isPhoneOnlyRole($role)) {
             return $levels;
         }

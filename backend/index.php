@@ -655,6 +655,47 @@ $router->post('/admin/tickets/{id}/notes',             [AdminTicketController::c
 $router->post('/admin/tickets/{id}/photos',            [AdminTicketController::class, 'addPhoto'], 'admin');
 $router->get('/admin/tickets/{id}/photos/{photo_id}',  [AdminTicketController::class, 'photo'], 'admin');
 
+// ─── Accounts, messages, photo clean-up ──────────────────────────────
+foreach (['Books', 'Shares', 'Gst'] as $_h) require_once ROOT_PATH . "/helpers/$_h.php";
+foreach (['CashBank', 'Expense', 'OtherIncome', 'ProviderShare', 'SupplierPayment', 'Gst', 'ProfitLoss'] as $_h) require_once ROOT_PATH . "/controllers/admin/Admin{$_h}Controller.php";
+unset($_h);
+$router->get('/admin/cash-bank',                       [AdminCashBankController::class, 'index'], 'admin');
+$router->get('/admin/cash-bank/setup',                 [AdminCashBankController::class, 'setup'], 'admin');
+$router->put('/admin/cash-bank/methods',               [AdminCashBankController::class, 'saveMethods'], 'admin');
+$router->post('/admin/cash-bank/accounts',             [AdminCashBankController::class, 'storeAccount'], 'admin');
+$router->put('/admin/cash-bank/accounts/{id}',         [AdminCashBankController::class, 'updateAccount'], 'admin');
+$router->post('/admin/cash-bank/transfers',            [AdminCashBankController::class, 'storeTransfer'], 'admin');
+$router->post('/admin/cash-bank/transfers/{id}/cancel', [AdminCashBankController::class, 'cancelTransfer'], 'admin');
+// "Paid from" and "Received in" on each form: under the form's own address, so its own permission opens it.
+foreach (['cash-bank', 'expenses', 'other-income', 'provider-share', 'supplier-payments'] as $_page) $router->get("/admin/$_page/accounts", [AdminCashBankController::class, 'options'], 'admin');
+unset($_page);
+$router->get('/admin/expenses',                        [AdminExpenseController::class, 'index'], 'admin');
+$router->post('/admin/expenses',                       [AdminExpenseController::class, 'store'], 'admin');
+$router->get('/admin/expenses/{id}',                   [AdminExpenseController::class, 'show'], 'admin');
+$router->put('/admin/expenses/{id}',                   [AdminExpenseController::class, 'update'], 'admin');
+$router->post('/admin/expenses/{id}/cancel',           [AdminExpenseController::class, 'cancel'], 'admin');
+$router->post('/admin/expenses/{id}/photos',           [AdminExpenseController::class, 'addPhoto'], 'admin');
+$router->get('/admin/expenses/{id}/photos/{photo_id}', [AdminExpenseController::class, 'photo'], 'admin');
+$router->get('/admin/other-income',                    [AdminOtherIncomeController::class, 'index'], 'admin');
+$router->post('/admin/other-income',                   [AdminOtherIncomeController::class, 'store'], 'admin');
+$router->get('/admin/other-income/{id}',               [AdminOtherIncomeController::class, 'show'], 'admin');
+$router->put('/admin/other-income/{id}',               [AdminOtherIncomeController::class, 'update'], 'admin');
+$router->post('/admin/other-income/{id}/cancel',       [AdminOtherIncomeController::class, 'cancel'], 'admin');
+$router->get('/admin/provider-share',                  [AdminProviderShareController::class, 'index'], 'admin');
+$router->post('/admin/provider-share/shares',          [AdminProviderShareController::class, 'storeShare'], 'admin');
+$router->post('/admin/provider-share/shares/{id}/cancel', [AdminProviderShareController::class, 'cancelShare'], 'admin');
+$router->get('/admin/provider-share/payments',         [AdminProviderShareController::class, 'payments'], 'admin');
+$router->post('/admin/provider-share/payments',        [AdminProviderShareController::class, 'storePayment'], 'admin');
+$router->post('/admin/provider-share/payments/{id}/cancel', [AdminProviderShareController::class, 'cancelPayment'], 'admin');
+$router->get('/admin/supplier-payments',               [AdminSupplierPaymentController::class, 'index'], 'admin');
+$router->post('/admin/supplier-payments',              [AdminSupplierPaymentController::class, 'store'], 'admin');
+$router->get('/admin/supplier-payments/to-pay',        [AdminSupplierPaymentController::class, 'toPay'], 'admin');
+$router->get('/admin/supplier-payments/supplier/{id}', [AdminSupplierPaymentController::class, 'supplier'], 'admin');
+$router->post('/admin/supplier-payments/{id}/cancel',  [AdminSupplierPaymentController::class, 'cancel'], 'admin');
+$router->get('/admin/gst',                             [AdminGstController::class, 'index'], 'admin');
+$router->get('/admin/gst/months',                      [AdminGstController::class, 'months'], 'admin');
+$router->get('/admin/profit-loss',                     [AdminProfitLossController::class, 'index'], 'admin');
+
 // A save that carries a request key it has used before gets its first answer
 // back instead of running twice (helpers/RequestKeys.php, migration 206).
 $_rkRequest = new Request();
