@@ -236,5 +236,5 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - **Fixed** in `frontend/src/pages/uploads/readFile.ts`. The day is now counted from the number Excel saves, without the computer's clock.
 - **Two more faults in the same place were found and fixed.** In a CSV, or a web page saved as `.xls`, `05/12/2026` was read as 12 May, and a landline lost its first 0. The text now stays as it is written.
 - **Tested** with `TZ=Asia/Kolkata` and `TZ=UTC`, in `.xlsx`, `.xls`, `.xlsb`, CSV and web page files, with and without a time. The new tests fail with the old code. `npm test` now always runs them in both time zones.
-- Files saved in Excel's rare "Strict" kind are not read as dates. The preview marks those rows as wrong, so nothing wrong is saved.
+- Files saved in Excel's rare "Strict" kind hold dates in another way. They had the same fault and are fixed and tested as well.
 - **If a real portal file was uploaded before this fix, undo that upload and upload it again.**

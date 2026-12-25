@@ -44,6 +44,14 @@ describe.each([["Asia/Kolkata", -330], ["UTC", 0]] as const)("real dates, on a c
     expect(r.rows[2]).toEqual(["2026-03-01", "2027-02-28", "2024-02-29", "450.5"]);
   });
   it("reads a file made on an old Mac, which counts from 1904", async () => { const [r] = await readSheets(excel("xlsx", { A1: s("Expiry"), A2: n(46381 - 1462, "dd-mm-yyyy") }, true)); expect(r.rows[1][0]).toBe("2026-12-25"); });
+  it("reads the dates of a Strict file, which are text inside it", async () => {
+    const plain = new Uint8Array(await excel("xlsx", { A1: s("Expiry"), B1: s("Ends at"), C1: s("User"), A2: n(1111, "dd-mm-yyyy"), B2: n(2222, "General"), C2: s("abc"), A3: n(46381, "dd-mm-yyyy") }).arrayBuffer());
+    const zip = XLSX.CFB.read(plain, { type: "array" }) as { FullPaths: string[]; FileIndex: { content: Uint8Array; size: number }[] }; const i = zip.FullPaths.findIndex((f) => f.endsWith("sheet1.xml"));
+    const xml = new TextDecoder().decode(Uint8Array.from(zip.FileIndex[i].content)); const strict = xml.replace(/<c r="A2"([^>]*?)(?: t="n")?><v>1111/, '<c r="A2"$1 t="d"><v>2026-12-25').replace(/<c r="B2"([^>]*?)(?: t="n")?><v>2222/, '<c r="B2"$1 t="d"><v>2026-12-25T00:00:00.000');
+    expect(strict.match(/t="d"/g)).toHaveLength(2); const out = new TextEncoder().encode(strict); zip.FileIndex[i].content = out; zip.FileIndex[i].size = out.length;
+    const bytes = Uint8Array.from(XLSX.CFB.write(zip as never, { type: "array", fileType: "zip" } as never) as ArrayLike<number>); const [r] = await readSheets({ arrayBuffer: async () => bytes.buffer } as unknown as File);
+    expect([r.rows[1][0].slice(0, 10), r.rows[1][1].slice(0, 10), r.rows[1][2], r.rows[2][0]]).toEqual(["2026-12-25", "2026-12-25", "abc", "2026-12-25"]);
+  });
   it("leaves the text of a CSV alone: no American dates, no lost zeros", async () => { const [r] = await readSheets(written("User,Expiry,Landline\nabc,05/12/2026,04177200001\nxyz,25-12-2026,04177200002\n")); expect(r.rows.slice(1)).toEqual([["abc", "05/12/2026", "04177200001"], ["xyz", "25-12-2026", "04177200002"]]); });
   it("the same for a web page saved as .xls", async () => { const [r] = await readSheets(written("<html><body><table><tr><td>User</td><td>Expiry</td></tr><tr><td>04177200001</td><td>05/12/2026</td></tr></table></body></html>")); expect(r.rows[1]).toEqual(["04177200001", "05/12/2026"]); });
   it("skips empty rows and shows an error in a cell as empty", async () => { const [r] = await readSheets(excel("xlsx", { A1: s("User"), B1: s("Plan"), A3: s("abc"), B3: { t: "e", v: 42 } })); expect(r.rows).toEqual([["User", "Plan", "", ""], ["abc", "", "", ""]]); });

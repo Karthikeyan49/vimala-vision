@@ -40,10 +40,26 @@ function rowsOf(XLSX: Xlsx, sheet: import("xlsx").WorkSheet, from1904: boolean):
   return rows;
 }
 
+const DATE_CELL = /(<(?:\w+:)?c\b[^>]*?\s)t="d"/g;
+
+/**
+ * Excel's "Strict" files hold a date as text (2026-12-25) in a cell of its own kind. The library sends that through the
+ * computer's clock as well, so such cells are made ordinary text first. Every other file comes back as null.
+ */
+function strictAsText(XLSX: Xlsx, bytes: Uint8Array, files: Record<string, { content?: ArrayLike<number> }> | undefined): Uint8Array | null {
+  const xml = (c: ArrayLike<number> | undefined) => new TextDecoder().decode(Uint8Array.from(c ?? [])); const isSheet = (name: string) => /xl\/worksheets\/[^/]+\.xml$/i.test(name);
+  if (!Object.entries(files ?? {}).some(([name, f]) => isSheet(name) && xml(f.content).search(DATE_CELL) >= 0)) return null;
+  const zip = XLSX.CFB.read(bytes, { type: "array" }) as { FullPaths: string[]; FileIndex: { content: unknown; size: number }[] };
+  zip.FullPaths.forEach((name, i) => { if (!isSheet(name)) return; const out = new TextEncoder().encode(xml(zip.FileIndex[i].content as ArrayLike<number>).replace(DATE_CELL, '$1t="str"')); zip.FileIndex[i].content = out; zip.FileIndex[i].size = out.length; });
+  return Uint8Array.from(XLSX.CFB.write(zip as never, { type: "array", fileType: "zip" } as never) as ArrayLike<number>);
+}
+
 export async function readSheets(file: File): Promise<Sheet[]> {
-  const XLSX = await import("xlsx");
+  const XLSX = await import("xlsx"); const bytes = new Uint8Array(await file.arrayBuffer());
   // `raw`: a CSV, and a web page saved as .xls, stay as they are written. Otherwise 05/12/2026 becomes 12 May and a landline loses its 0.
-  const book = XLSX.read(await file.arrayBuffer(), { type: "array", raw: true, cellNF: true, cellText: false }); const from1904 = !!book.Workbook?.WBProps?.date1904;
+  const how = { type: "array", raw: true, cellNF: true, cellText: false } as const; let book = XLSX.read(bytes, { ...how, bookFiles: true });
+  const plain = strictAsText(XLSX, bytes, (book as unknown as { files?: Record<string, { content?: ArrayLike<number> }> }).files); if (plain) book = XLSX.read(plain, how);
+  const from1904 = !!book.Workbook?.WBProps?.date1904;
   return book.SheetNames.map((name) => ({ name, rows: rowsOf(XLSX, book.Sheets[name], from1904) })).filter((x) => x.rows.length > 1);
 }
 
