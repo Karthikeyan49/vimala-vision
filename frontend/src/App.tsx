@@ -108,6 +108,10 @@ const SupplierPayments = page(() => import("./pages/accounts/SupplierPayments"))
 const SupplierPaymentForm = page(() => import("./pages/accounts/SupplierPayments"), "SupplierPaymentFormPage");
 const Gst = page(() => import("./pages/accounts/Gst"));
 const ProfitLoss = page(() => import("./pages/accounts/ProfitLoss"));
+const SendToArea = page(() => import("./pages/messages/SendToArea"));
+const SentMessages = page(() => import("./pages/messages/SentMessages"));
+const SentMessageDetail = page(() => import("./pages/messages/SentMessages"), "SentMessageDetailPage");
+const PhotoCleanup = page(() => import("./pages/settings/PhotoCleanup"));
 
 // Settings
 const Business = page(() => import("./pages/settings/Business"));
@@ -236,6 +240,7 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/cash-bank", CashBank], ["/expenses", Expenses], ["/expenses/new", ExpenseForm], ["/expenses/:id/edit", ExpenseForm], ["/expenses/:id", ExpenseDetail],
   ["/other-income", OtherIncome], ["/other-income/new", OtherIncomeForm], ["/other-income/:id/edit", OtherIncomeForm], ["/other-income/:id", OtherIncomeDetail],
   ["/provider-share", ProviderShare], ["/supplier-payments", SupplierPayments], ["/supplier-payments/new", SupplierPaymentForm], ["/gst", Gst], ["/profit-loss", ProfitLoss],
+  ["/send-message", SendToArea], ["/sent-messages", SentMessages], ["/sent-messages/:id", SentMessageDetail], ["/photo-cleanup", PhotoCleanup],
 ];
 
 function ProtectedRoutes() {

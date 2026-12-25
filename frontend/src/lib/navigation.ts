@@ -95,8 +95,8 @@ export const sections: MenuSection[] = [
   {
     label: "Messages",
     items: [
-      { title: "Send to area", url: "/send-message", icon: Send, module: "messages", notBuilt: true },
-      { title: "Sent messages", url: "/sent-messages", icon: MessageSquare, module: "messages", notBuilt: true },
+      { title: "Send to area", url: "/send-message", icon: Send, module: "messages" },
+      { title: "Sent messages", url: "/sent-messages", icon: MessageSquare, module: "messages" },
     ],
   },
   { label: "Reports", items: [{ title: "Reports", url: "/reports", icon: BarChart3, module: "reports" }] },
@@ -106,7 +106,7 @@ export const sections: MenuSection[] = [
       { title: "Business", url: "/settings", icon: Settings, module: "settings" },
       { title: "Users and roles", url: "/user-management", icon: ShieldCheck, module: "user_management" },
       { title: "Lists", url: "/lists", icon: Tags, module: "lists" },
-      { title: "Photo clean-up", url: "/photo-cleanup", icon: Camera, module: "photo_cleanup", notBuilt: true },
+      { title: "Photo clean-up", url: "/photo-cleanup", icon: Camera, module: "photo_cleanup" },
     ],
   },
 ];
@@ -217,7 +217,7 @@ const SINGULAR: Record<string, string> = {
   "/customers": "Customer", "/new-connections": "Connection", "/shifting": "Shifting", "/daily-upload": "Upload", "/tickets": "Ticket", "/recovery": "Recovery", "/areas": "Area", "/collections": "Bill",
   "/cash-handover": "Handover", "/plans": "Plan", "/inventory/items": "Item", "/inventory/stock": "Stock", "/inventory/assets": "Asset", "/machines": "Asset", "/sales": "Sale", "/sales/dues": "Customer dues",
   "/indents": "Indent", "/returns": "Return", "/inventory/purchases": "Purchase order", "/purchase-requests": "Purchase request", "/goods-receipt": "Goods receipt", "/vendors": "Supplier",
-  "/expenses": "Expense", "/other-income": "Other income", "/supplier-payments": "Supplier payment", "/employees": "Employee", "/live-map": "Route", "/performance": "Performance", "/hr/attendance": "Attendance",
+  "/expenses": "Expense", "/other-income": "Other income", "/supplier-payments": "Supplier payment", "/sent-messages": "Message", "/employees": "Employee", "/live-map": "Route", "/performance": "Performance", "/hr/attendance": "Attendance",
 };
 
 /** The name of a page for its tab. A record page sets its own name when it has loaded (setTabTitle). */

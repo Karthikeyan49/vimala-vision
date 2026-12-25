@@ -693,8 +693,8 @@ $router->post('/admin/tickets/{id}/photos',            [AdminTicketController::c
 $router->get('/admin/tickets/{id}/photos/{photo_id}',  [AdminTicketController::class, 'photo'], 'admin');
 
 // ─── Accounts, messages, photo clean-up ──────────────────────────────
-foreach (['Books', 'Shares', 'Gst'] as $_h) require_once ROOT_PATH . "/helpers/$_h.php";
-foreach (['CashBank', 'Expense', 'OtherIncome', 'ProviderShare', 'SupplierPayment', 'Gst', 'ProfitLoss'] as $_h) require_once ROOT_PATH . "/controllers/admin/Admin{$_h}Controller.php";
+foreach (['Books', 'Shares', 'Gst', 'Messages', 'PhotoCleanup'] as $_h) require_once ROOT_PATH . "/helpers/$_h.php";
+foreach (['CashBank', 'Expense', 'OtherIncome', 'ProviderShare', 'SupplierPayment', 'Gst', 'ProfitLoss', 'Message', 'PhotoCleanup'] as $_h) require_once ROOT_PATH . "/controllers/admin/Admin{$_h}Controller.php";
 unset($_h);
 $router->get('/admin/cash-bank',                       [AdminCashBankController::class, 'index'], 'admin');
 $router->get('/admin/cash-bank/setup',                 [AdminCashBankController::class, 'setup'], 'admin');
@@ -732,6 +732,16 @@ $router->post('/admin/supplier-payments/{id}/cancel',  [AdminSupplierPaymentCont
 $router->get('/admin/gst',                             [AdminGstController::class, 'index'], 'admin');
 $router->get('/admin/gst/months',                      [AdminGstController::class, 'months'], 'admin');
 $router->get('/admin/profit-loss',                     [AdminProfitLossController::class, 'index'], 'admin');
+$router->get('/admin/messages',                        [AdminMessageController::class, 'index'], 'admin');
+$router->post('/admin/messages',                       [AdminMessageController::class, 'store'], 'admin');
+$router->get('/admin/messages/setup',                  [AdminMessageController::class, 'setup'], 'admin');
+$router->get('/admin/messages/count',                  [AdminMessageController::class, 'count'], 'admin');
+$router->get('/admin/messages/{id}',                   [AdminMessageController::class, 'show'], 'admin');
+$router->get('/admin/messages/{id}/people',            [AdminMessageController::class, 'people'], 'admin');
+$router->post('/admin/messages/{id}/send',             [AdminMessageController::class, 'resend'], 'admin');
+$router->get('/admin/photo-cleanup',                   [AdminPhotoCleanupController::class, 'index'], 'admin');
+$router->get('/admin/photo-cleanup/download',          [AdminPhotoCleanupController::class, 'download'], 'admin');
+$router->post('/admin/photo-cleanup',                  [AdminPhotoCleanupController::class, 'run'], 'admin');
 
 // A save that carries a request key it has used before gets its first answer
 // back instead of running twice (helpers/RequestKeys.php, migration 206).
