@@ -67,7 +67,7 @@ final class Gst
             if ($covers === 'full') $add($head, $s['recharge'], $rate, $sac);
             elseif ($s['percent'] === null) $noShare += $s['recharge'];
             else $add($head, Shares::ours($s['recharge'], $s['percent']), $rate, $sac);
-            $add(['what' => 'Items and charges'] + $head, $s['own'], $rate, '');
+            $add(['what' => 'Installation and items'] + $head, $s['own'], $rate, '');
         }
         // Items sold, once they are billed. The discount is shared over the lines.
         $sold = [];
@@ -89,8 +89,8 @@ final class Gst
         }
         // Other income that has GST in it.
         foreach (Database::fetchAll("SELECT i.*, c.name, c.gstin FROM other_incomes i LEFT JOIN customers c ON c.id = i.customer_id
-              WHERE i.tenant_id = ? AND i.status = 'posted' AND i.gst_rate > 0 AND i.received_on BETWEEN ? AND ?", [$t, $from, $to]) as $i) {
-            $add(['src' => 'income', 'record_id' => (int)$i['id'], 'date' => $i['received_on'], 'bill_no' => $i['income_no'], 'party' => (string)($i['name'] ?? $i['received_from']), 'gstin' => (string)$i['gstin'], 'what' => $i['type'], 'other_state' => self::otherState((string)$i['gstin'])], (float)$i['amount'], (float)$i['gst_rate'], $i['hsn_code']);
+              WHERE i.tenant_id = ? AND i.status = 'posted' AND i.gst_rate > 0 AND i.income_on BETWEEN ? AND ?", [$t, $from, $to]) as $i) {
+            $add(['src' => 'income', 'record_id' => (int)$i['id'], 'date' => $i['income_on'], 'bill_no' => $i['income_no'], 'party' => (string)($i['name'] ?? $i['received_from']), 'gstin' => (string)$i['gstin'], 'what' => $i['type'], 'other_state' => self::otherState((string)$i['gstin'])], (float)$i['amount'], (float)$i['gst_rate'], $i['hsn_code']);
         }
         usort($rows, static fn($a, $b) => [$a['date'], $a['src'], $a['record_id']] <=> [$b['date'], $b['src'], $b['record_id']]);
         return ['rows' => $rows, 'no_share' => round($noShare, 2)];
@@ -119,8 +119,8 @@ final class Gst
             $rows[$k]['total'] = round($rows[$k]['total'] + array_sum($a), 2);
         }
         $rows = array_values($rows);
-        foreach (Database::fetchAll("SELECT * FROM expenses WHERE tenant_id = ? AND status = 'posted' AND gst_rate > 0 AND spent_on BETWEEN ? AND ?", [$t, $from, $to]) as $e) {
-            $rows[] = ['src' => 'expense', 'record_id' => (int)$e['id'], 'date' => $e['spent_on'], 'bill_no' => $e['bill_no'], 'party' => $e['paid_to'], 'gstin' => $e['gstin'], 'what' => $e['type'], 'rate' => (float)$e['gst_rate']] + self::split((float)$e['amount'], (float)$e['gst_rate'], self::otherState($e['gstin']));
+        foreach (Database::fetchAll("SELECT * FROM expenses WHERE tenant_id = ? AND status = 'posted' AND gst_rate > 0 AND expense_on BETWEEN ? AND ?", [$t, $from, $to]) as $e) {
+            $rows[] = ['src' => 'expense', 'record_id' => (int)$e['id'], 'date' => $e['expense_on'], 'bill_no' => $e['bill_no'], 'party' => $e['paid_to'], 'gstin' => $e['gstin'], 'what' => $e['type'], 'rate' => (float)$e['gst_rate']] + self::split((float)$e['amount'], (float)$e['gst_rate'], self::otherState($e['gstin']));
         }
         usort($rows, static fn($a, $b) => [$a['date'], $a['src'], $a['record_id']] <=> [$b['date'], $b['src'], $b['record_id']]);
         return $rows;
@@ -133,7 +133,7 @@ final class Gst
         foreach ($sales as $r) {
             $k = $r['hsn'] . '|' . $r['rate'];
             $out[$k] ??= ['hsn' => $r['hsn'], 'rate' => $r['rate'], 'what' => [], 'qty' => 0.0, 'taxable' => 0.0, 'cgst' => 0.0, 'sgst' => 0.0, 'igst' => 0.0, 'total' => 0.0];
-            $out[$k]['what'][$r['src'] === 'collection' && $r['what'] !== 'Items and charges' ? 'Recharge' : $r['what']] = true; $out[$k]['qty'] = round($out[$k]['qty'] + $r['qty'], 3);
+            $out[$k]['what'][$r['src'] === 'collection' && $r['what'] !== 'Installation and items' ? 'Recharge' : $r['what']] = true; $out[$k]['qty'] = round($out[$k]['qty'] + $r['qty'], 3);
             foreach (['taxable', 'cgst', 'sgst', 'igst', 'total'] as $c) $out[$k][$c] = round($out[$k][$c] + $r[$c], 2);
         }
         ksort($out);

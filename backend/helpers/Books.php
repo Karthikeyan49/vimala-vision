@@ -24,8 +24,8 @@ final class Books
     public static function accounts(bool $all = true): array
     {
         return array_map(static fn(array $a): array => [
-            'id' => (int)$a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'opening_balance' => (float)$a['opening_balance'], 'opening_on' => $a['opening_on'], 'is_active' => (bool)$a['is_active'],
-        ], Database::fetchAll('SELECT * FROM money_accounts WHERE tenant_id = ?' . ($all ? '' : ' AND is_active = 1') . " ORDER BY kind = 'cash' DESC, id", [Vv::tenant()]));
+            'id' => (int)$a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'opening_balance' => (float)$a['opening'], 'opening_on' => $a['opening_on'], 'is_active' => (bool)$a['is_active'],
+        ], Database::fetchAll('SELECT * FROM money_accounts WHERE tenant_id = ?' . ($all ? '' : ' AND is_active = 1') . " ORDER BY sort, id", [Vv::tenant()]));
     }
 
     /** The account a form names. It must be in use, and the day must not be before its opening balance. */
@@ -69,37 +69,25 @@ final class Books
 
     // ── Where the money is written ────────────────────────────────────────────
 
-    /** The day the office received a technician's cash, or the day of the bill when it never was with a technician. */
-    public static function officeDay(): string
-    {
-        static $sql = null;
-        if ($sql !== null) return $sql;
-        $cols = array_column(Database::fetchAll("SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cash_handovers'"), 'c');
-        foreach (['received_on', 'received_at', 'handed_on', 'created_at'] as $c) {
-            if (in_array($c, $cols, true)) return $sql = "COALESCE((SELECT GREATEST(DATE(o.$c), b.collected_on) FROM cash_handovers o WHERE o.id = b.handover_id), b.collected_on)";
-        }
-        return $sql = 'b.collected_on';
-    }
-
     /**
      * Every record that moves money, one SELECT each, with the same columns: src, id, on_date, method, account_id,
      * amount (in is plus, out is minus), ref, party, note, made_at. Each takes the tenant once.
      */
     private static function sources(): array
     {
-        $day = self::officeDay();
         return [
-            "SELECT 'collection' AS src, b.id, $day AS on_date, b.method, NULL AS account_id, b.amount, b.receipt_no AS ref, c.name AS party, b.reference AS note, b.created_at AS made_at
-               FROM collections b JOIN customers c ON c.id = b.customer_id WHERE b.tenant_id = ? AND b.status = 'posted' AND b.with_staff = 0",
+            // A technician's cash comes in on the day it was handed over, to the account the office put it in.
+            "SELECT 'collection' AS src, b.id, COALESCE(o.handed_on, b.collected_on) AS on_date, b.method, o.account_id, b.amount, b.receipt_no AS ref, c.name AS party, b.reference AS note, b.created_at AS made_at
+               FROM collections b JOIN customers c ON c.id = b.customer_id LEFT JOIN cash_handovers o ON o.id = b.handover_id WHERE b.tenant_id = ? AND b.status = 'posted' AND b.with_staff = 0",
             "SELECT 'sale' AS src, s.id, p.paid_on AS on_date, p.method, NULL AS account_id, p.amount, s.sale_code AS ref, c.name AS party, p.reference AS note, p.created_at AS made_at
                FROM mptv_sale_payments p JOIN mptv_sales s ON s.id = p.sale_id LEFT JOIN customers c ON c.id = s.customer_id WHERE p.tenant_id = ? AND s.status <> 'void'",
             // Typed on Customer dues, not on a sale: the sale's own payments are above.
             "SELECT 'dues' AS src, l.customer_id AS id, l.entry_date AS on_date, '' AS method, NULL AS account_id, -l.amount AS amount, l.reference AS ref, c.name AS party, COALESCE(l.notes, '') AS note, l.created_at AS made_at
                FROM mptv_operator_ledger l LEFT JOIN customers c ON c.id = l.customer_id WHERE l.tenant_id = ? AND l.kind = 'settlement' AND l.sale_id IS NULL",
-            "SELECT 'income' AS src, i.id, i.received_on AS on_date, '' AS method, i.account_id, i.amount, i.income_no AS ref, COALESCE(c.name, i.received_from) AS party, CONCAT_WS(' · ', i.type, NULLIF(i.note, '')) AS note, i.created_at AS made_at
+            "SELECT 'income' AS src, i.id, i.income_on AS on_date, '' AS method, i.account_id, i.amount, i.income_no AS ref, COALESCE(c.name, i.received_from) AS party, CONCAT_WS(' · ', i.type, NULLIF(i.note, '')) AS note, i.created_at AS made_at
                FROM other_incomes i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.tenant_id = ? AND i.status = 'posted'",
-            "SELECT 'expense' AS src, e.id, e.spent_on AS on_date, '' AS method, e.account_id, -e.amount AS amount, e.expense_no AS ref, e.paid_to AS party, CONCAT_WS(' · ', e.type, NULLIF(e.note, '')) AS note, e.created_at AS made_at
-               FROM expenses e WHERE e.tenant_id = ? AND e.status = 'posted'",
+            "SELECT 'expense' AS src, e.id, e.expense_on AS on_date, '' AS method, e.account_id, -e.amount AS amount, e.expense_no AS ref, COALESCE(s.name, e.paid_to) AS party, CONCAT_WS(' · ', e.type, NULLIF(e.note, '')) AS note, e.created_at AS made_at
+               FROM expenses e LEFT JOIN employees s ON s.id = e.employee_id WHERE e.tenant_id = ? AND e.status = 'posted'",
             "SELECT 'supplier' AS src, l.id, l.entry_date AS on_date, l.payment_method AS method, x.account_id, l.amount, l.reference AS ref, v.name AS party, COALESCE(l.notes, '') AS note, l.created_at AS made_at
                FROM mptv_vendor_ledger l JOIN mptv_vendors v ON v.id = l.vendor_id LEFT JOIN supplier_payment_info x ON x.ledger_id = l.id WHERE l.tenant_id = ? AND l.kind = 'payment' AND " . self::LIVE_SUPPLIER,
             "SELECT 'provider' AS src, p.id, p.paid_on AS on_date, '' AS method, p.account_id, CASE WHEN p.direction = 'in' THEN p.amount ELSE -p.amount END AS amount, p.reference AS ref, p.service AS party, p.note, p.created_at AS made_at

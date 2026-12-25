@@ -26,7 +26,7 @@ T::sql("DELETE FROM staff_role_modules WHERE staff_role = 'office' AND module_ke
 // ── The month ─────────────────────────────────────────────────────────────────
 $A = 'accounts'; $M = 'month=2026-11'; $N = 'from=2026-11-01&to=2026-11-30';
 $acc = array_column(T::get($A, '/admin/cash-bank/accounts'), 'id', 'kind'); $cash = $acc['cash']; $bank = $acc['bank'];
-T::save($A, "/admin/cash-bank/accounts/$cash", ['name' => 'Cash in office', 'opening_balance' => '5000', 'opening_on' => '2026-11-01'], 'PUT');
+T::save($A, "/admin/cash-bank/accounts/$cash", ['name' => 'Cash', 'opening_balance' => '5000', 'opening_on' => '2026-11-01'], 'PUT');
 T::save($A, "/admin/cash-bank/accounts/$bank", ['name' => 'Bank', 'opening_balance' => '20000', 'opening_on' => '2026-11-01'], 'PUT');
 T::refused('an opening balance needs its day', $A, "/admin/cash-bank/accounts/$bank", ['name' => 'Bank', 'opening_balance' => '20000'], 422, 'which day', 'PUT');
 
@@ -38,6 +38,7 @@ $bill = static function (string $no, string $service, string $day, float $amount
     foreach ($lines ?? [['recharge', $amount]] as [$kind, $a]) T::sql('INSERT INTO collection_lines (collection_id, kind, amount) VALUES (?, ?, ?)', [$id, $kind, $a]);
     return $id;
 };
+$held = static fn(): float => (float)array_sum(array_column(T::ask('accounts', 'GET', '/admin/cash-bank')['raw']['summary']['with_staff'], 'amount')); $heldBefore = $held();
 $bill('ACC-1', 'RailWire', '2026-11-05', 10000, 'cash');
 $bill('ACC-2', 'RailWire', '2026-11-20', 999, 'gpay');
 $b3 = $bill('ACC-3', 'TIC', '2026-11-10', 501, 'cash', ['with_staff' => 1, 'employee_id' => T::$staff['tech1']]);
@@ -45,7 +46,7 @@ $bill('ACC-4', 'TCCL', '2026-11-12', 333, 'cash');
 $bill('ACC-5', 'RailWire', '2026-11-08', 700, 'cash', ['status' => 'cancelled', 'cancel_reason' => 'Test']);
 $bill('ACC-6', 'RailWire', '2026-10-31', 800, 'cash');
 $bill('ACC-7', 'RailWire', '2026-12-01', 600, 'cash');
-$bill('ACC-8', 'RailWire', '2026-11-25', 1180, 'gpay', [], [['recharge', 590], ['item', 590]]);
+$bill('ACC-8', 'RailWire', '2026-11-25', 1180, 'gpay', [], [['recharge', 590], ['installation', 590]]);
 T::sql("INSERT INTO recharges (customer_id, connection_id, service, period_start, period_end, amount, paid_amount, status, paid_on, paid_via) VALUES (?, ?, 'BSNL', '2026-11-15', '2026-12-14', 900, 900, 'paid', '2026-11-15', 'online')", $who['BSNL']);
 
 // No share is set yet: no split and no profit, only the reason.
@@ -54,7 +55,7 @@ T::ok('no share: the collection shows, the split does not', $rw['collected'] ===
 $pl = T::get($A, "/admin/profit-loss?$M");
 T::ok('no share: no profit is shown', $pl['profit'] === null && $pl['income'] === null, $pl['profit']); $miss = $pl['missing']; sort($miss); T::same('and it names the services', ['BSNL', 'RailWire', 'TCCL', 'TIC'], $miss);
 
-$share = static fn(string $s, string $p, string $d, array $more = []) => ['service' => $s, 'percent' => $p, 'starts_on' => $d] + $more;
+$share = static fn(string $s, string $p, string $d, array $more = []) => ['service' => $s, 'percent' => $p, 'from_date' => $d] + $more;
 T::save($A, '/admin/provider-share/shares', $share('RailWire', '50', '2026-10-01'));
 T::ok('one share set, others missing: still no profit', T::get($A, "/admin/profit-loss?$M")['profit'] === null);
 T::save($A, '/admin/provider-share/shares', $share('TIC', '50', '2026-10-01')); T::save($A, '/admin/provider-share/shares', $share('TCCL', '30', '2026-10-01')); T::save($A, '/admin/provider-share/shares', $share('BSNL', '40', '2026-10-01'));
@@ -66,12 +67,13 @@ T::save($A, '/admin/provider-share/shares', $share('RailWire', '40', '2026-11-16
 T::same('a new share leaves the month before it alone', $oct['ours'], T::get($A, '/admin/provider-share?month=2026-10')['rows'][0]['ours']);
 
 // Money that is typed in.
-$e = static fn(string $t, $a, string $d, int $acc, array $m = []) => T::save('accounts', '/admin/expenses', ['type' => $t, 'amount' => (string)$a, 'spent_on' => $d, 'account_id' => $acc] + $m);
+$e = static fn(string $t, $a, string $d, int $acc, array $m = []) => T::save('accounts', '/admin/expenses', ['type' => $t, 'amount' => (string)$a, 'expense_on' => $d, 'account_id' => $acc] + $m);
 $e('Rent', 300, '2026-11-03', $bank); $fuel = $e('Fuel', '450.50', '2026-11-07', $cash); $e('Salary', 800, '2026-11-30', $bank, ['paid_to' => 'Test person']);
 $off = $e('Office items', 1180, '2026-11-14', $cash, ['gst_rate' => '18', 'gstin' => '33ABCDE1234F1Z5', 'bill_no' => 'OF-9', 'paid_to' => 'Test Stationery']); $gone = $e('Other', 999, '2026-11-09', $cash);
+$sal = $e('Salary', 1, '2026-12-02', $bank, ['employee_id' => T::$staff['tech1']]); T::same('a salary can name the person', 'Tech1 Test', $sal['staff_name']);
 T::ok('GST inside an expense', $off['gst']['taxable'] === 1000 && $off['gst']['cgst'] === 90 && $off['gst']['sgst'] === 90, $off['gst']);
-$inc = T::save($A, '/admin/other-income', ['type' => 'New connection', 'amount' => '590', 'received_on' => '2026-11-18', 'account_id' => $cash, 'customer_id' => $who['TIC'][0], 'gst_rate' => '18', 'hsn_code' => '9954']);
-$inc2 = T::save($A, '/admin/other-income', ['type' => 'Other', 'amount' => '100', 'received_on' => '2026-11-19', 'account_id' => $cash]);
+$inc = T::save($A, '/admin/other-income', ['type' => 'New connection', 'amount' => '590', 'income_on' => '2026-11-18', 'account_id' => $cash, 'customer_id' => $who['TIC'][0], 'gst_rate' => '18', 'hsn_code' => '9954']);
+$inc2 = T::save($A, '/admin/other-income', ['type' => 'Other', 'amount' => '100', 'income_on' => '2026-11-19', 'account_id' => $cash]);
 T::save($A, '/admin/cash-bank/transfers', ['from_account_id' => $cash, 'to_account_id' => $bank, 'amount' => '1500', 'moved_on' => '2026-11-13']);
 $tr = T::save($A, '/admin/cash-bank/transfers', ['from_account_id' => $cash, 'to_account_id' => $bank, 'amount' => '77', 'moved_on' => '2026-11-13']);
 
@@ -104,7 +106,7 @@ foreach (["/admin/expenses/{$gone['id']}", "/admin/other-income/{$inc2['id']}", 
 T::same('a cancelled expense is still there with its reason', 'Typed twice', T::get($A, "/admin/expenses/{$gone['id']}")['cancel_reason']);
 T::same('nothing can delete an expense', 405, T::ask($A, 'DELETE', "/admin/expenses/{$gone['id']}")['code']);
 T::refused('a cancelled expense cannot be changed', $A, "/admin/expenses/{$gone['id']}", ['type' => 'Fuel'], 409, '', 'PUT');
-$x = T::save($A, "/admin/expenses/{$fuel['id']}", ['type' => 'Fuel', 'note' => 'Two bikes', 'amount' => '1', 'spent_on' => '2020-01-01'], 'PUT'); T::ok('an edit cannot change the amount or the day', $x['amount'] === 450.5 && $x['spent_on'] === '2026-11-07' && $x['note'] === 'Two bikes', $x);
+$x = T::save($A, "/admin/expenses/{$fuel['id']}", ['type' => 'Fuel', 'note' => 'Two bikes', 'amount' => '1', 'expense_on' => '2020-01-01'], 'PUT'); T::ok('an edit cannot change the amount or the day', $x['amount'] === 450.5 && $x['expense_on'] === '2026-11-07' && $x['note'] === 'Two bikes', $x);
 $sup = T::get('store', "/admin/mptv-vendors/{$v['id']}"); T::ok('a cancelled supplier payment: balance 1360, paid 1000, order 1360 left', $sup['balance'] === 1360 && $sup['paid_total'] === 1000 && $sup['purchases'][0]['outstanding'] === 1360, [$sup['balance'], $sup['paid_total']]);
 $list = T::ask($A, 'GET', '/admin/supplier-payments?status=all&vendor_id=' . $v['id'])['raw']; T::ok('it is listed once, as cancelled', count($list['data']) === 2 && $list['summary']['cancelled'] === 1 && $list['summary']['amount'] === 1000, $list['summary']);
 
@@ -114,15 +116,24 @@ T::same('cash: 5,000.00 + 11,123.00 - 3,130.50 = 12,992.50', [5000, 11123, 3130.
 T::same('bank: 20,000.00 + 3,979.00 - 2,800.00 = 21,179.00', [20000, 3979, 2800, 21179], $f($a[$bank]));
 T::same('the last line of the book is the closing balance of both', 34171.5, end($book['data'])['balance']);
 T::same('a bill of 501 with the technician is not in the office cash', 0, count(array_filter($book['data'], static fn($l) => $l['ref'] === 'ACC-3')));
-T::ok('it is shown as cash with staff', in_array(501, array_column($book['summary']['with_staff'], 'amount'), false), $book['summary']['with_staff']);
+T::same('it is shown as cash with staff', $heldBefore + 501.0, $held());
 T::same('no cancelled entry is in the book', 0, count(array_filter($book['data'], static fn($l) => $l['ref'] === 'ACC-5' || in_array(abs($l['amount']), [999.0, 77.0, 500.0, 50.0, 100.0], false) && $l['ref'] !== 'ACC-2')));
 T::same('BSNL paid online is not in our cash', 0, count(array_filter($book['data'], static fn($l) => abs($l['amount']) == 900)));
 $dec = array_column(T::ask($A, 'GET', '/admin/cash-bank?from=2026-12-01&to=2026-12-01')['raw']['summary']['accounts'], null, 'id'); T::same('December opens with what November closed with', 12992.5, $dec[$cash]['opening']); T::same('the bill of 1 December is in December', 600, $dec[$cash]['money_in']);
 $oct = array_column(T::ask($A, 'GET', '/admin/cash-bank?from=2026-10-01&to=2026-10-31')['raw']['summary']['accounts'], null, 'id'); T::same('nothing before the opening day is counted', [0, 0, 0, 0], $f($oct[$cash]));
-T::refused('an expense before the opening day is refused', $A, '/admin/expenses', ['type' => 'Fuel', 'amount' => '5', 'spent_on' => '2026-10-30', 'account_id' => $cash], 422, 'starts on 01-11-2026');
-T::sql('UPDATE collections SET with_staff = 0 WHERE id = ?', [$b3]);
-T::same('received by the office: now it is in the cash', 13493.5, array_column(T::ask($A, 'GET', "/admin/cash-bank?$N")['raw']['summary']['accounts'], null, 'id')[$cash]['closing']);
-T::sql('UPDATE collections SET with_staff = 1 WHERE id = ?', [$b3]);
+T::refused('an expense before the opening day is refused', $A, '/admin/expenses', ['type' => 'Fuel', 'amount' => '5', 'expense_on' => '2026-10-30', 'account_id' => $cash], 422, 'starts on 01-11-2026');
+// The office receives it on 3 December: that day, in the account it was put in. November does not change.
+T::sql("INSERT INTO cash_handovers (handover_no, employee_id, amount, handed_on, account_id) VALUES ('ACC-HND', ?, 501, '2026-12-03', ?)", [T::$staff['tech1'], $cash]); $hand = (int)T::$pdo->lastInsertId();
+T::sql('UPDATE collections SET with_staff = 0, handover_id = ? WHERE id = ?', [$hand, $b3]);
+$at = static fn(string $q, int $id): array => array_column(T::ask('accounts', 'GET', "/admin/cash-bank?$q")['raw']['summary']['accounts'], null, 'id')[$id];
+T::same('received in December: November stays', 12992.5, $at($N, $cash)['closing']); T::same('and it is in the cash of 3 December', 501, $at('from=2026-12-03&to=2026-12-03', $cash)['money_in']);
+T::sql('UPDATE collections SET with_staff = 1, handover_id = NULL WHERE id = ?', [$b3]); T::sql('DELETE FROM cash_handovers WHERE id = ?', [$hand]);
+
+// A real bill made by the office, and cancelled: in the book once, then not at all.
+$c = T::customer(['service' => 'TIC', 'amount' => '321', 'months' => 1, 'plan_end' => T::day(-1)]); $now = 'from=' . T::day(0) . '&to=' . T::day(0); $was = [$at($now, $cash)['money_in'], $at($now, $bank)['money_in']];
+$b = T::save('office', '/admin/collections', ['connection_id' => $c['connections'][0]['id'], 'next' => true, 'next_amount' => '321', 'amount' => '321', 'method' => 'cash', 'collected_on' => T::day(0)]);
+T::same('a bill made on Collections is in the cash once', $was[0] + 321.0, $at($now, $cash)['money_in']);
+T::save('office', "/admin/collections/{$b['id']}/cancel", ['reason' => 'Test']); T::same('cancelled there: out of the cash', (float)$was[0], (float)$at($now, $cash)['money_in']);
 
 // ── Provider share ────────────────────────────────────────────────────────────
 $s = array_column(T::get($A, "/admin/provider-share?$M")['rows'], null, 'service');
@@ -156,7 +167,7 @@ T::ok('only our share: 399.60 = 338.64 + 30.48 + 30.48', $r['total'] === 399.6 &
 T::save('owner', '/admin/settings', ['gst_bill_covers' => ''], 'PUT');
 
 // ── The same tables in the file for older databases ───────────────────────────
-$tail = static fn(string $f) => trim(preg_replace('/\n-- ── End of accounts.*$/s', '', substr($t = (string)file_get_contents(ROOT . "/database/$f"), (int)strpos($t, '-- Where money is kept'))));
+$tail = static fn(string $f) => trim(preg_replace('/\n-- ── End of accounts.*$/s', '', substr($t = (string)file_get_contents(ROOT . "/database/$f"), (int)strpos($t, '-- Accounts: the first tables'))));
 T::ok('install.sql and 020_accounts_messages.sql have the same tables', $tail('install.sql') === $tail('020_accounts_messages.sql'));
 $load = T::$pdo->query((string)file_get_contents(ROOT . '/database/020_accounts_messages.sql')); while ($load->nextRowset()) { } $load->closeCursor();
 T::same('loading 020 again changes nothing', 2, (int)T::one('SELECT COUNT(*) FROM money_accounts'));

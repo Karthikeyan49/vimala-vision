@@ -50,8 +50,8 @@ class AdminCashBankController
         $row = ['name' => Vv::text($b, 'name', 'Name', 80, true), 'opening_on' => Vv::date($b, 'opening_on', 'Date')];
         $v = trim((string)(is_scalar($b['opening_balance'] ?? '') ? ($b['opening_balance'] ?? '') : 'x'));
         if ($v !== '' && !preg_match('/^-?\d{1,10}(\.\d{1,2})?$/', $v)) Vv::fail('opening_balance', 'Opening balance must be an amount like 4500 or -4500.50');
-        $row['opening_balance'] = $v === '' ? 0 : round((float)$v, 2);
-        if ((float)$row['opening_balance'] !== 0.0 && $row['opening_on'] === null) Vv::fail('opening_on', 'Say from which day this balance is');
+        $row['opening'] = $v === '' ? 0 : round((float)$v, 2);
+        if ((float)$row['opening'] !== 0.0 && $row['opening_on'] === null) Vv::fail('opening_on', 'Say from which day this balance is');
         if ($row['opening_on'] !== null && $row['opening_on'] > date('Y-m-d')) Vv::fail('opening_on', 'Date cannot be after today');
         if (Database::fetch('SELECT id FROM money_accounts WHERE tenant_id = ? AND name = ? AND id <> ?', [Vv::tenant(), $row['name'], $id])) Vv::fail('name', 'There is an account with this name');
         return $row;
@@ -59,7 +59,7 @@ class AdminCashBankController
 
     public function storeAccount(Request $r): void
     {
-        $b = $r->body(); $row = $this->readAccount($b, 0) + ['kind' => Vv::oneOf($b, 'kind', 'Cash or Bank', ['cash', 'bank']), 'tenant_id' => Vv::tenant(), 'created_by' => Vv::userId($r)];
+        $b = $r->body(); $row = $this->readAccount($b, 0) + ['kind' => Vv::oneOf($b, 'kind', 'Cash or Bank', ['cash', 'bank']), 'tenant_id' => Vv::tenant(), 'sort' => 1 + (int)(Database::fetch('SELECT MAX(sort) AS m FROM money_accounts WHERE tenant_id = ?', [Vv::tenant()])['m'] ?? 0)];
         $id = Vv::save(static function () use ($r, $row): int { $id = Database::insert('money_accounts', $row); Vv::audit($r, 'add', 'money_accounts', $id, null, $row); return $id; });
         Response::success(['id' => $id], 'Account saved', 201);
     }

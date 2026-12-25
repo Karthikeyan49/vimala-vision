@@ -32,11 +32,11 @@ class AdminProfitLossController
             if ($x['collected'] > 0) $add('income', "share-$s", "Our share, $name", $x['collected_unset'] > 0 ? null : $x['collected_ours'], '/provider-share');
             if ($x['online'] > 0) $add('income', "online-$s", "Our share, $name paid online", $x['online_unset'] > 0 ? null : $x['online_ours'], '/provider-share');
         }
-        $add('income', 'own', 'Items and charges on customer bills', $sum('own'), '/collections');
+        $add('income', 'own', 'Installation and items on customer bills', $sum('own'), '/collections');
         $add('income', 'sales', 'Items sold', (float)Database::fetch('SELECT COALESCE(SUM(' . AdminMptvSaleController::totalSql() . "), 0) AS a FROM mptv_sales s WHERE s.tenant_id = ? AND s.status IN ('confirmed','invoiced','closed') AND s.sold_on BETWEEN ? AND ?", $p)['a'], '/sales');
-        foreach (Database::fetchAll("SELECT type, SUM(amount) AS a FROM other_incomes WHERE tenant_id = ? AND status = 'posted' AND received_on BETWEEN ? AND ? GROUP BY type ORDER BY a DESC", $p) as $i) $add('income', 'income-' . $i['type'], $i['type'], (float)$i['a'], '/other-income');
+        foreach (Database::fetchAll("SELECT type, SUM(amount) AS a FROM other_incomes WHERE tenant_id = ? AND status = 'posted' AND income_on BETWEEN ? AND ? GROUP BY type ORDER BY a DESC", $p) as $i) $add('income', 'income-' . $i['type'], $i['type'], (float)$i['a'], '/other-income');
         $add('cost', 'purchases', 'Purchases from suppliers', (float)Database::fetch("SELECT COALESCE(SUM(amount), 0) AS a FROM mptv_vendor_ledger WHERE tenant_id = ? AND kind = 'purchase' AND entry_date BETWEEN ? AND ?", $p)['a'], '/inventory/purchases');
-        foreach (Database::fetchAll("SELECT type, SUM(amount) AS a FROM expenses WHERE tenant_id = ? AND status = 'posted' AND spent_on BETWEEN ? AND ? GROUP BY type ORDER BY a DESC", $p) as $e) $add('cost', 'expense-' . $e['type'], $e['type'], (float)$e['a'], '/expenses');
+        foreach (Database::fetchAll("SELECT type, SUM(amount) AS a FROM expenses WHERE tenant_id = ? AND status = 'posted' AND expense_on BETWEEN ? AND ? GROUP BY type ORDER BY a DESC", $p) as $e) $add('cost', 'expense-' . $e['type'], $e['type'], (float)$e['a'], '/expenses');
         $total = static fn(string $side): float => round(array_sum(array_map(static fn($l) => $l['side'] === $side ? (float)$l['amount'] : 0.0, $lines)), 2);
         $income = $missing ? null : $total('income'); $costs = $total('cost');
         return ['lines' => $lines, 'income' => $income, 'costs' => $costs, 'profit' => $income === null ? null : round($income - $costs, 2), 'missing' => $missing, 'collected' => $sum('collected'), 'online' => $sum('online')];

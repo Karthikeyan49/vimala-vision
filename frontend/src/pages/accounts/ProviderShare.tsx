@@ -23,7 +23,7 @@ import { serviceOptions, useService, type ServiceName } from "@/lib/service";
 import { AccountSelect, Notice, cancelEntry } from "./shared";
 
 interface Row { service: ServiceName; percent: number | null; percent_from: string | null; share_missing: boolean; collected: number; bills: number; ours: number | null; theirs: number | null; online: number; online_count: number; online_ours: number | null; paid: number; received: number; owed: number | null }
-interface Share { id: number; service: ServiceName; percent: number; starts_on: string; note: string; status: "posted" | "cancelled"; cancel_reason: string; made_by: string | null }
+interface Share { id: number; service: ServiceName; percent: number; from_date: string; note: string; status: "posted" | "cancelled"; cancel_reason: string; made_by: string | null }
 interface Data { month: string; from: string; to: string; rows: Row[]; no_service: number; not_set: ServiceName[]; shares: Share[] }
 interface Payment { id: number; service: ServiceName; direction: "in" | "out"; amount: number; paid_on: string; account_name: string; reference: string; note: string; status: "posted" | "cancelled"; cancel_reason: string; made_by: string | null }
 type Open = { kind: "share"; service: ServiceName | "" } | { kind: "pay"; service: ServiceName | ""; way: "in" | "out"; amount: number | null } | null;
@@ -59,7 +59,7 @@ export default function ProviderShare() {
           : tab === "shares" ? (
             <section data-list-card="" className="rounded-xl border bg-card p-4 shadow-sm">
               <MiniTable<Share> rows={shares} empty="No share is set yet" columns={[
-                { label: "Service", render: (s) => <span className="font-medium text-foreground">{s.service}</span> }, { label: "Our share", align: "right", render: (s) => `${s.percent}%` }, { label: "From", render: (s) => formatDate(s.starts_on) },
+                { label: "Service", render: (s) => <span className="font-medium text-foreground">{s.service}</span> }, { label: "Our share", align: "right", render: (s) => `${s.percent}%` }, { label: "From", render: (s) => formatDate(s.from_date) },
                 { label: "Note", render: (s) => <>{s.note || "—"}{s.status === "cancelled" && <small className="block text-xs text-muted-foreground">Cancelled: {s.cancel_reason}</small>}</> }, { label: "Set by", render: (s) => s.made_by ?? "—" }, { label: "Status", render: (s) => <StatusBadge value={s.status} /> },
                 { label: "", render: (s) => edit && s.status === "posted" ? <Button size="sm" variant="outline" onClick={async () => { if (await cancelEntry(`/admin/provider-share/shares/${s.id}`, `Cancel ${s.percent}% for ${s.service}?`)) saved(); }}>Cancel</Button> : null },
               ]} />
@@ -105,7 +105,7 @@ function Payments({ edit, onChanged }: { edit: boolean; onChanged: () => void })
 }
 
 function ShareDialog({ service, onClose, onSaved }: { service: ServiceName | ""; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ service, percent: "", starts_on: monthStartIso(), note: "" });
+  const [form, setForm] = useState({ service, percent: "", from_date: monthStartIso(), note: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
   return (
@@ -114,7 +114,7 @@ function ShareDialog({ service, onClose, onSaved }: { service: ServiceName | "";
       <FieldGroup>
         <Field label="Service" required error={errors.service} className="sm:col-span-2"><SegmentedControl ariaLabel="Service" value={form.service || null} onChange={(s) => set({ service: s })} options={serviceOptions} /></Field>
         <Field label="Our share" required error={errors.percent} hint={Number(form.percent) > 0 && Number(form.percent) <= 100 ? `Of ₹100.00 we keep ${inr(form.percent)} and pay ${inr(100 - Number(form.percent))}` : "Per cent of the recharge"}><PercentInput value={form.percent} onChange={(percent) => set({ percent })} /></Field>
-        <Field label="From" required error={errors.starts_on} hint="Recharges from this day on"><DateInput value={form.starts_on} onChange={(starts_on) => set({ starts_on })} /></Field>
+        <Field label="From" required error={errors.from_date} hint="Recharges from this day on"><DateInput value={form.from_date} onChange={(from_date) => set({ from_date })} /></Field>
         <Field label="Note" className="sm:col-span-2"><Input value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
       </FieldGroup>
     </FormDialog>

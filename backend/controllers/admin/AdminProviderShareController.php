@@ -12,7 +12,7 @@ class AdminProviderShareController
         foreach (Vv::SERVICES as $s) {
             $t = $totals[$s] ?? ['collected' => 0.0, 'collected_ours' => 0.0, 'collected_unset' => 0.0, 'bills' => 0, 'online' => 0.0, 'online_ours' => 0.0, 'online_unset' => 0.0, 'online_count' => 0, 'own' => 0.0];
             $now = Shares::current($s, min($to, date('Y-m-d'))); $unset = $t['collected_unset'] > 0 || $t['online_unset'] > 0;
-            $rows[] = ['service' => $s, 'percent' => $now ? (float)$now['percent'] : null, 'percent_from' => $now['starts_on'] ?? null, 'share_missing' => $unset || !$now,
+            $rows[] = ['service' => $s, 'percent' => $now ? (float)$now['percent'] : null, 'percent_from' => $now['from_date'] ?? null, 'share_missing' => $unset || !$now,
                 'collected' => $t['collected'], 'bills' => $t['bills'], 'ours' => $unset ? null : $t['collected_ours'], 'theirs' => $unset ? null : round($t['collected'] - $t['collected_ours'], 2),
                 'online' => $t['online'], 'online_count' => $t['online_count'], 'online_ours' => $unset ? null : $t['online_ours'], 'paid' => $paid[$s]['out'] ?? 0.0, 'received' => $paid[$s]['in'] ?? 0.0, 'owed' => $owed[$s]];
         }
@@ -29,22 +29,22 @@ class AdminProviderShareController
 
     private function shares(): array
     {
-        $rows = Database::fetchAll('SELECT h.*, u.name AS made_by FROM provider_shares h LEFT JOIN users u ON u.user_id = h.created_by WHERE h.tenant_id = ? ORDER BY h.service, h.starts_on DESC, h.id DESC', [Vv::tenant()]);
-        return array_map(static fn($h) => ['id' => (int)$h['id'], 'service' => $h['service'], 'percent' => (float)$h['percent'], 'starts_on' => $h['starts_on'], 'note' => $h['note'], 'status' => $h['status'], 'cancel_reason' => $h['cancel_reason'], 'made_by' => $h['made_by'], 'made_at' => $h['created_at']], $rows);
+        $rows = Database::fetchAll('SELECT h.*, u.name AS made_by FROM provider_shares h LEFT JOIN users u ON u.user_id = h.created_by WHERE h.tenant_id = ? ORDER BY h.service, h.from_date DESC, h.id DESC', [Vv::tenant()]);
+        return array_map(static fn($h) => ['id' => (int)$h['id'], 'service' => $h['service'], 'percent' => (float)$h['percent'], 'from_date' => $h['from_date'], 'note' => $h['note'], 'status' => $h['status'], 'cancel_reason' => $h['cancel_reason'], 'made_by' => $h['made_by'], 'made_at' => $h['created_at']], $rows);
     }
 
     /** A share from a day on. The days before it keep the share they had. */
     public function storeShare(Request $r): void
     {
-        $b = $r->body(); $service = Vv::oneOf($b, 'service', 'the service', Vv::SERVICES); $percent = round((float)Vv::number($b, 'percent', 'Our share', 0, 100), 2); $from = Vv::date($b, 'starts_on', 'From', true);
+        $b = $r->body(); $service = Vv::oneOf($b, 'service', 'the service', Vv::SERVICES); $percent = round((float)Vv::number($b, 'percent', 'Our share', 0, 100), 2); $from = Vv::date($b, 'from_date', 'From', true);
         if ($percent <= 0) Vv::fail('percent', 'Our share must be more than 0');
-        $t = Vv::tenant(); $have = Database::fetchAll("SELECT starts_on, percent FROM provider_shares WHERE tenant_id = ? AND service = ? AND status = 'posted' ORDER BY starts_on DESC", [$t, $service]);
-        foreach ($have as $h) if ($h['starts_on'] === $from) Vv::fail('starts_on', "$service has a share from this day already. Cancel that one first");
-        if ($have && ($from < date('Y-m-01') || $from < $have[0]['starts_on'])) {
-            $next = null; foreach ($have as $h) if ($h['starts_on'] > $from) $next = $h['starts_on'];
+        $t = Vv::tenant(); $have = Database::fetchAll("SELECT from_date, percent FROM provider_shares WHERE tenant_id = ? AND service = ? AND status = 'posted' ORDER BY from_date DESC", [$t, $service]);
+        foreach ($have as $h) if ($h['from_date'] === $from) Vv::fail('from_date', "$service has a share from this day already. Cancel that one first");
+        if ($have && ($from < date('Y-m-01') || $from < $have[0]['from_date'])) {
+            $next = null; foreach ($have as $h) if ($h['from_date'] > $from) $next = $h['from_date'];
             Vv::warn($b, "This changes the figures of $service from " . Vv::show($from) . ($next ? ' to ' . Vv::show(Vv::addDays($next, -1)) : ' on') . ', also in months that are over.');
         }
-        $row = ['tenant_id' => $t, 'service' => $service, 'percent' => $percent, 'starts_on' => $from, 'note' => Vv::text($b, 'note', 'Note'), 'created_by' => Vv::userId($r)];
+        $row = ['tenant_id' => $t, 'service' => $service, 'percent' => $percent, 'from_date' => $from, 'note' => Vv::text($b, 'note', 'Note'), 'created_by' => Vv::userId($r)];
         $id = Vv::save(static function () use ($r, $row): int { $id = Database::insert('provider_shares', $row); Vv::audit($r, 'add', 'provider_shares', $id, null, $row); return $id; });
         Response::success(['id' => $id], 'Share saved', 201);
     }

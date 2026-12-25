@@ -10,18 +10,18 @@ class AdminOtherIncomeController
     {
         $w = 'i.tenant_id = ?'; $p = [Vv::tenant()];
         if ($t = trim((string)$r->query('type', ''))) { $w .= ' AND i.type = ?'; $p[] = $t; }
-        foreach (['from' => '>=', 'to' => '<='] as $k => $op) if (Vv::isDate($d = (string)$r->query($k, ''))) { $w .= " AND i.received_on $op ?"; $p[] = $d; }
+        foreach (['from' => '>=', 'to' => '<='] as $k => $op) if (Vv::isDate($d = (string)$r->query($k, ''))) { $w .= " AND i.income_on $op ?"; $p[] = $d; }
         if ($q = trim((string)$r->query('search', ''))) { $l = Vv::like($q); $w .= ' AND (i.income_no LIKE ? OR i.type LIKE ? OR i.note LIKE ? OR i.received_from LIKE ? OR i.reference LIKE ? OR c.name LIKE ?)'; array_push($p, $l, $l, $l, $l, $l, $l); }
         $sum = Database::fetch("SELECT SUM(i.status = 'posted') AS posted, SUM(i.status = 'cancelled') AS cancelled, SUM(CASE WHEN i.status = 'posted' THEN i.amount ELSE 0 END) AS amount " . self::FROM . " WHERE $w", $p) ?? [];
         $status = (string)$r->query('status', 'posted');
         if (in_array($status, ['posted', 'cancelled'], true)) { $w .= ' AND i.status = ?'; $p[] = $status; }
-        [$rows, $page] = ListQuery::run($r, 'i.*, a.name AS account_name, c.name AS customer_name', self::FROM . " WHERE $w", $p, ['date' => 'i.received_on', 'number' => 'i.id', 'type' => 'i.type', 'amount' => 'i.amount'], 'date', 'desc');
+        [$rows, $page] = ListQuery::run($r, 'i.*, a.name AS account_name, c.name AS customer_name', self::FROM . " WHERE $w", $p, ['date' => 'i.income_on', 'number' => 'i.id', 'type' => 'i.type', 'amount' => 'i.amount'], 'date', 'desc');
         Response::paginated(array_map([self::class, 'format'], $rows), $page, 200, ['posted' => (int)($sum['posted'] ?? 0), 'cancelled' => (int)($sum['cancelled'] ?? 0), 'amount' => (float)($sum['amount'] ?? 0)]);
     }
 
     private static function format(array $i): array
     {
-        return ['id' => (int)$i['id'], 'income_no' => $i['income_no'], 'type' => $i['type'], 'amount' => (float)$i['amount'], 'received_on' => $i['received_on'], 'account_id' => (int)$i['account_id'], 'account_name' => $i['account_name'], 'customer_id' => $i['customer_id'] !== null ? (int)$i['customer_id'] : null, 'customer_name' => $i['customer_name'],
+        return ['id' => (int)$i['id'], 'income_no' => $i['income_no'], 'type' => $i['type'], 'amount' => (float)$i['amount'], 'income_on' => $i['income_on'], 'account_id' => (int)$i['account_id'], 'account_name' => $i['account_name'], 'customer_id' => $i['customer_id'] !== null ? (int)$i['customer_id'] : null, 'customer_name' => $i['customer_name'],
             'received_from' => $i['received_from'], 'reference' => $i['reference'], 'note' => $i['note'], 'gst_rate' => $i['gst_rate'] !== null ? (float)$i['gst_rate'] : null, 'hsn_code' => $i['hsn_code'], 'status' => $i['status']];
     }
 
@@ -46,8 +46,8 @@ class AdminOtherIncomeController
 
     public function store(Request $r): void
     {
-        $b = $r->body(); $date = Vv::pastDate($b, 'received_on', 'Date'); $amount = Vv::money($b, 'amount', 'Amount', true);
-        $row = $this->details($b) + ['tenant_id' => Vv::tenant(), 'amount' => $amount, 'received_on' => $date, 'account_id' => (int)Books::readAccount($b, 'account_id', 'where it was received', $date, 'received_on')['id'], 'created_by' => Vv::userId($r)];
+        $b = $r->body(); $date = Vv::pastDate($b, 'income_on', 'Date'); $amount = Vv::money($b, 'amount', 'Amount', true);
+        $row = $this->details($b) + ['tenant_id' => Vv::tenant(), 'amount' => $amount, 'income_on' => $date, 'account_id' => (int)Books::readAccount($b, 'account_id', 'where it was received', $date, 'income_on')['id'], 'created_by' => Vv::userId($r)];
         $id = Vv::save(static function () use ($r, $row): int {
             [$id] = Mptv::insertWithCode('other_incomes', 'income_no', 'INC', Vv::tenant(), $row);
             Vv::audit($r, 'add', 'other_incomes', $id, null, $row);

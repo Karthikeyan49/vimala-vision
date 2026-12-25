@@ -11,13 +11,16 @@ declare(strict_types=1);
  */
 final class Shares
 {
-    /** Bill lines that are our own work or goods, not a recharge: no provider has a part in them. Any other line is a recharge. */
-    public const OWN_LINES = "('item','work','charge')";
+    /**
+     * Bill lines that are our own work or goods: no provider has a part in them. Any other line is a recharge, also the
+     * advance of a new connection, until the first month is taken out of it and the rest becomes `installation`.
+     */
+    public const OWN_LINES = "('installation','item','work','charge')";
 
     /** The share in force on a day, as SQL. Null when none is set. */
     private static function percentSql(string $service, string $day): string
     {
-        return "(SELECT h.percent FROM provider_shares h WHERE h.tenant_id = ? AND h.status = 'posted' AND h.service = $service AND h.starts_on <= $day ORDER BY h.starts_on DESC, h.id DESC LIMIT 1)";
+        return "(SELECT h.percent FROM provider_shares h WHERE h.tenant_id = ? AND h.status = 'posted' AND h.service = $service AND h.from_date <= $day ORDER BY h.from_date DESC, h.id DESC LIMIT 1)";
     }
 
     /** One row for every bill and online recharge: way, id, service, on_date, amount, own (not a recharge), percent. */
@@ -82,13 +85,13 @@ final class Shares
     /** Services with customers and no share at all today, so they can be set before the first bill. */
     public static function notSet(?string $day = null): array
     {
-        $have = array_column(Database::fetchAll("SELECT DISTINCT service FROM provider_shares WHERE tenant_id = ? AND status = 'posted' AND starts_on <= ?", [Vv::tenant(), $day ?? date('Y-m-d')]), 'service');
+        $have = array_column(Database::fetchAll("SELECT DISTINCT service FROM provider_shares WHERE tenant_id = ? AND status = 'posted' AND from_date <= ?", [Vv::tenant(), $day ?? date('Y-m-d')]), 'service');
         return array_values(array_diff(Vv::SERVICES, $have));
     }
 
     public static function current(string $service, string $day): ?array
     {
-        return Database::fetch("SELECT * FROM provider_shares WHERE tenant_id = ? AND service = ? AND status = 'posted' AND starts_on <= ? ORDER BY starts_on DESC, id DESC LIMIT 1", [Vv::tenant(), $service, $day]);
+        return Database::fetch("SELECT * FROM provider_shares WHERE tenant_id = ? AND service = ? AND status = 'posted' AND from_date <= ? ORDER BY from_date DESC, id DESC LIMIT 1", [Vv::tenant(), $service, $day]);
     }
 
     /** Paid to and received from each provider: [service => ['out' => , 'in' => ]]. */
