@@ -111,13 +111,18 @@ const MaterialApprovals = page(() => import("./pages/store/Approvals"));
 const Employees = page(() => import("./pages/staff/Employees"));
 const EmployeeForm = page(() => import("./pages/staff/Employees"), "EmployeeFormPage");
 const EmployeeDetail = page(() => import("./pages/staff/Employees"), "EmployeeDetailPage");
-const LeaveRegister = lazy(() => import("./pages/LeaveRegister"));
-const HrAttendance = lazy(() => import("./pages/HrAttendance"));
-const HrAttendanceDetail = lazy(() => import("./pages/HrAttendanceDetail"));
 
 const Reports = page(() => import("./pages/reports/Reports"));
 
 // Settings
+const Attendance = page(() => import("./pages/staff/Attendance"));
+const AttendancePage = page(() => import("./pages/staff/Attendance"), "AttendancePage");
+const Leave = page(() => import("./pages/staff/Leave"));
+const MyAttendance = page(() => import("./pages/staff/MyAttendance"));
+const LiveMap = page(() => import("./pages/staff/LiveMap"));
+const RoutePage = page(() => import("./pages/staff/LiveMap"), "RoutePage");
+const Performance = page(() => import("./pages/staff/Performance"));
+const PerformancePage = page(() => import("./pages/staff/Performance"), "PerformancePage");
 const Business = page(() => import("./pages/settings/Business"));
 const Users = page(() => import("./pages/settings/Users"));
 const Lists = page(() => import("./pages/settings/Lists"));
@@ -191,7 +196,7 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/vendors", Suppliers], ["/vendors/new", SupplierForm], ["/vendors/:id/edit", SupplierForm], ["/vendors/:id", SupplierDetail],
   ["/sales", Sales], ["/sales/new", SaleForm], ["/sales/dues", CustomerDues], ["/sales/dues/:id", CustomerDuesDetail], ["/sales/:id/edit", SaleForm], ["/sales/:id", SaleDetail],
   ["/employees", Employees], ["/employees/new", EmployeeForm], ["/employees/:id/edit", EmployeeForm], ["/employees/:id", EmployeeDetail],
-  ["/hr/attendance", HrAttendance], ["/hr/attendance/new", HrAttendance], ["/hr/attendance/:id", HrAttendanceDetail], ["/hr/leave", LeaveRegister],
+  ["/hr/attendance", Attendance], ["/hr/attendance/:id", AttendancePage], ["/hr/leave", Leave], ["/my-attendance", MyAttendance], ["/live-map", LiveMap], ["/live-map/:id", RoutePage], ["/performance", Performance], ["/performance/:id", PerformancePage],
   ["/reports", Reports], ["/settings", Business], ["/user-management", Users], ["/lists", Lists],
   ["/contact", Contact], ["/profile", MyProfile],
 ];

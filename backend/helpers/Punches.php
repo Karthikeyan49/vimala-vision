@@ -116,4 +116,36 @@ final class Punches
         return Database::fetchAll("SELECT e.id, e.name, s.at, s.location_on FROM hr_attendance a JOIN employees e ON e.id = a.employee_id LEFT JOIN location_state s ON s.employee_id = e.id WHERE a.tenant_id = ? AND a.date = CURDATE() AND a.check_in IS NOT NULL AND a.check_out IS NULL AND e.staff_role = 'field_technician'
             AND a.check_in < DATE_SUB(NOW(), INTERVAL 20 MINUTE) AND (s.employee_id IS NULL OR s.location_on = 0 OR s.at IS NULL OR s.at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)) ORDER BY e.name", [Vv::tenant()]);
     }
+
+    /** Approved leave of one day, by person. */
+    public static function onLeave(string $from, string $to): array
+    {
+        $out = [];
+        foreach (Database::fetchAll("SELECT employee_id, kind, from_date, to_date, hours FROM leaves WHERE tenant_id = ? AND status = 'approved' AND from_date <= ? AND to_date >= ?", [Vv::tenant(), $to, $from]) as $l)
+            for ($d = max($from, $l['from_date']); $d <= min($to, $l['to_date']); $d = Vv::addDays($d, 1)) $out[(int)$l['employee_id']][$d] = $l['kind'];
+        return $out;
+    }
+
+    /** The day of the first punch anybody made. */
+    private static function began(): string
+    {
+        static $day = null;
+        return $day ??= (string)(Database::fetch('SELECT MIN(date) AS d FROM hr_attendance WHERE tenant_id = ? AND check_in IS NOT NULL', [Vv::tenant()])['d'] ?? date('Y-m-d'));
+    }
+
+    /**
+     * What a day was for one person: working, present, leave, half, off, absent, or '' while it is not over yet.
+     * A day off is never an absence, and somebody who came on a day off was present.
+     */
+    public static function state(?array $a, string $day, ?string $leave, ?string $joined, ?string $left = null): string
+    {
+        if ($a && $a['check_in']) return $a['check_out'] || $day < date('Y-m-d') ? ($leave === 'half' ? 'half' : 'present') : 'working';
+        // Without a joining date nobody is missing before the first punch this system has.
+        $joined = $joined ?: self::began();
+        if (($joined && $day < $joined) || ($left && $day > $left) || $day > date('Y-m-d')) return '';
+        if ($leave === 'full') return 'leave';
+        if (self::dayOff($day) !== null) return 'off';
+        if ($day === date('Y-m-d')) { $r = self::rules(); return (int)date('G') * 60 + (int)date('i') < $r['start'] + $r['grace'] ? '' : 'absent'; }
+        return 'absent';
+    }
 }

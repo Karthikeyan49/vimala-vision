@@ -23,6 +23,7 @@ require ROOT . '/backend/config/database.php';
 $pdo = new PDO('mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::MYSQL_ATTR_MULTI_STATEMENTS => true]);
 $pdo->exec("CREATE DATABASE `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 $pdo->exec("USE `$dbName`");
+$pdo->exec("SET time_zone = '+05:30'");   // as the app does it: NOW() is Indian time
 $server = null;
 register_shutdown_function(static function () use (&$server, $pdo, $dbName): void {
     if (is_resource($server)) { proc_terminate($server); proc_close($server); }

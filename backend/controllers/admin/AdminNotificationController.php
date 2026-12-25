@@ -117,6 +117,19 @@ class AdminNotificationController
         ], $rows);
     }
 
+    /** A technician at work whose phone stopped sending its place. Once for each person and day. */
+    private function locationAlerts(): array
+    {
+        return array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'type' => 'escalation', 'key' => 'location:' . $x['id'] . ':' . date('Y-m-d') . ':' . substr((string)$x['at'], 0, 13), 'title' => $x['name'] . ': location is off', 'message' => $x['at'] ? 'Last seen at ' . date('g:i a', strtotime($x['at'])) : 'No place received since the morning punch', 'link' => '/live-map/' . $x['id'], 'is_read' => false, 'created_at' => $x['at'] ?? date('Y-m-d H:i:s')], Punches::locationOff());
+    }
+
+    /** Leave that waits for an answer. */
+    private function leaveAlerts(int $tid, ?int $me): array
+    {
+        return array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'type' => 'ticket', 'key' => 'leave:' . $x['id'], 'title' => $x['name'] . ' asks for leave', 'message' => Vv::show($x['from_date']) . ($x['to_date'] !== $x['from_date'] ? ' to ' . Vv::show($x['to_date']) : '') . ' · ' . $x['reason'], 'link' => '/hr/leave', 'is_read' => false, 'created_at' => $x['created_at']],
+            Database::fetchAll("SELECT l.id, l.from_date, l.to_date, l.reason, l.created_at, e.name FROM leaves l JOIN employees e ON e.id = l.employee_id WHERE l.tenant_id = ? AND l.status = 'pending' AND l.employee_id <> ? ORDER BY l.id DESC LIMIT 20", [$tid, $me ?? 0]));
+    }
+
     /**
      * Everything this login should be told about, newest first, escalations on
      * top. Each family is included only when the login holds the grant behind
@@ -130,6 +143,8 @@ class AdminNotificationController
         $me = Mptv::actorEmployeeId($request);
         $alerts = [];
         if (self::may($request, 'tickets'))            $alerts = array_merge($alerts, $this->ticketAlerts($tid, $limit));
+        if (Vv::may($request, 'live_map')) $alerts = array_merge($alerts, $this->locationAlerts());
+        if (Vv::may($request, 'hr_leave', 'edit')) $alerts = array_merge($alerts, $this->leaveAlerts($tid, $me));
         if (Vv::may($request, 'material_approvals', 'edit')) $alerts = array_merge($alerts, $this->materialAlerts($tid, $me));
         if (self::may($request, 'purchase_orders', 'POST'))      $alerts = array_merge($alerts, $this->toConfirmAlerts($tid, $me));
         if ($me !== null && self::may($request, 'purchase_requests')) $alerts = array_merge($alerts, $this->requesterAlerts($tid, $me));

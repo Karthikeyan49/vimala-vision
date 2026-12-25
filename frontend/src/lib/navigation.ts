@@ -88,8 +88,8 @@ export const sections: MenuSection[] = [
     items: [
       { title: "Employees", url: "/employees", icon: UserCog, module: "employees" },
       { title: "Attendance", url: "/hr/attendance", icon: CalendarClock, module: "hr_attendance", related: [{ title: "Leave", url: "/hr/leave", module: "hr_leave", icon: CalendarDays }] },
-      { title: "Live map", url: "/live-map", icon: MapPinned, module: "live_map", notBuilt: true },
-      { title: "Performance", url: "/performance", icon: Gauge, module: "performance", notBuilt: true },
+      { title: "Live map", url: "/live-map", icon: MapPinned, module: "live_map" },
+      { title: "Performance", url: "/performance", icon: Gauge, module: "performance" },
     ],
   },
   {
@@ -125,7 +125,7 @@ export const STAFF_ROLE_TITLES: Record<string, string> = {
 /** Page address → permission. Record pages belong to their list. */
 const MODULE_BY_PATH: Record<string, string> = Object.fromEntries([
   ...sections.flatMap((s) => s.items.flatMap((i) => [[i.url, i.module], ...(i.related ?? []).map((r) => [r.url, r.module])])),
-  ["/machines", "machines"],
+  ["/machines", "machines"], ["/my-attendance", "dashboard_attendance"],
 ]);
 
 /** Everybody signed in has these: their own login, and help. */
@@ -204,8 +204,8 @@ export function isWritePath(pathname: string): boolean {
   return last === "new" || last === "edit";
 }
 
-const EXTRA_ROUTE_TITLES: Record<string, string> = { "/contact": "Contact", "/profile": "My profile" };
-const EXTRA_ROUTE_ICONS: Record<string, typeof LayoutDashboard> = { "/contact": Headset, "/profile": UserRound };
+const EXTRA_ROUTE_TITLES: Record<string, string> = { "/contact": "Contact", "/profile": "My profile", "/my-attendance": "My attendance" };
+const EXTRA_ROUTE_ICONS: Record<string, typeof LayoutDashboard> = { "/contact": Headset, "/profile": UserRound, "/my-attendance": CalendarClock };
 
 /** Trailing slashes are the same page; "/" itself is not a trailing slash. */
 function normalise(pathname: string): string {

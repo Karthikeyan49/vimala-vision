@@ -10,7 +10,7 @@ Branch: `claude/step-1-base`. Nothing is merged, nothing is deployed, no pull re
 | Step 5. Recharge, collection | Done |
 | Step 6. Store, returns, recovery | Done |
 | Step 7. Accounts, expenses, GST, Profit & Loss | Done, but two settings must be filled in first |
-| Step 8. Staff, messages, clean-up | Not started |
+| Step 8. Attendance, live map, performance, messages, photo clean-up | Attendance, live map and performance are done. Messages and photo clean-up are done on the branch `claude/accounts-messages`, not merged yet |
 
 A page that is not finished still says "This page is not built yet."
 
@@ -193,3 +193,39 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - All sales are CGST and SGST, because the service is given in Tamil Nadu.
 - **Only accounts and the owner can pay suppliers.** The store could do it before.
 - If the GST rate or a share for old days is changed, the old months are worked out again. The page asks first for a share.
+
+## Step 8: attendance, leave, live map, performance
+
+### Finished
+
+- **Attendance:** one day of everybody with the four punches, late arrival and lunch over the limit. One month as numbers for each person, and one person day by day. Both can be exported to Excel.
+- **A forgotten punch** is corrected by the owner with a reason. The day is marked "Corrected".
+- **Office location and holidays** are set on the Attendance page (three dots). Until the office location is set, nobody can punch in, and the page says so.
+- **Leave:** staff ask on the phone, somebody else approves or refuses. Office staff find "My attendance" in the menu under their name.
+- **Live map:** every technician at work, the office, and who has location switched off. One person's route for a day with stops, distance, finished tickets, and the times without a place.
+- **Location off** shows on the map, on the dashboard, in the bell, and as a red bar on the technician's phone.
+- **Performance** for each technician: tickets, time for an issue, temporary fixes, new connections, money collected, days here and late. Every number opens the records behind it.
+
+### Rules kept
+
+- A place is saved only between the morning and the evening punch. The server throws away everything else, whatever the phone sends.
+- Places are deleted after 90 days.
+- Two people on one ticket both get it in the performance report.
+
+### Tested
+
+- API: 53 checks. One month worked out by hand, places before and after the punches refused, distance and stops, the performance figures against the records.
+- Browser: technician's phone at 390 (punch, places sent, leave, location switched off) and owner at 1440 and 390. Office, store, accounts and technicians are refused.
+- **Not tested:** a real phone outdoors, and the street picture behind the map. This cloud computer cannot reach the map service, so only the dots and lines were seen.
+
+### What does not work yet
+
+- **In the browser the phone sends its place only while the app is open on the screen.** With the phone locked it stops. That needs the Android app (step 9).
+
+### Choices made
+
+- Attendance, leave, live map and performance are for the owner only. The owner can allow more under Users and roles.
+- The street picture comes from OpenStreetMap, which is free for small use. No names or customer data go there.
+- "Location off" means switched off, or no place for 20 minutes.
+- Somebody without a joining date is counted as missing only from the first punch in the system.
+- The old attendance and leave files of the earlier system were removed. They used tables that are gone.

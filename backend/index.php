@@ -116,7 +116,6 @@ require_once ROOT_PATH . '/services/FileStore.php';
 require_once ROOT_PATH . '/services/PdfCompressor.php';
 require_once ROOT_PATH . '/services/ImageCompressor.php';
 require_once ROOT_PATH . '/services/WebPush.php';
-require_once ROOT_PATH . '/services/ImportEngine.php';
 require_once ROOT_PATH . '/services/MovementEngine.php';
 require_once ROOT_PATH . '/services/ApprovalWorkflow.php';
 require_once ROOT_PATH . '/helpers/JWT.php';
@@ -136,10 +135,6 @@ require_once ROOT_PATH . '/models/User.php';
 require_once ROOT_PATH . '/models/Product.php';
 require_once ROOT_PATH . '/models/Order.php';
 require_once ROOT_PATH . '/models/Employee.php';
-require_once ROOT_PATH . '/models/AttendanceShift.php';
-require_once ROOT_PATH . '/models/Attendance.php';
-require_once ROOT_PATH . '/models/AttendanceAnalytics.php';
-require_once ROOT_PATH . '/models/HrImport.php';
 require_once ROOT_PATH . '/models/Workflow.php';
 require_once ROOT_PATH . '/models/Vendor.php';
 require_once ROOT_PATH . '/models/PurchaseRequest.php';
@@ -152,20 +147,13 @@ require_once ROOT_PATH . '/models/Payment.php';
 require_once ROOT_PATH . '/models/Lead.php';
 require_once ROOT_PATH . '/models/Role.php';
 require_once ROOT_PATH . '/models/Account.php';
-require_once ROOT_PATH . '/models/LeaveType.php';
-require_once ROOT_PATH . '/models/LeaveRequest.php';
-require_once ROOT_PATH . '/models/LeaveBalance.php';
 require_once ROOT_PATH . '/controllers/AuthController.php';
 
 // Admin
 require_once ROOT_PATH . '/middleware/AdminMiddleware.php';
 require_once ROOT_PATH . '/controllers/admin/AdminSettingsController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminEmployeeController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminAttendanceController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminNotificationController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminAttendanceAnalyticsController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminHrImportController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminLeaveController.php';
 
 // Creatable dropdowns ("Custom Add, saved for reuse")
 require_once ROOT_PATH . '/controllers/admin/AdminDropdownOptionsController.php';
@@ -212,23 +200,6 @@ $router->get('/admin/me/company', [AdminSettingsController::class, 'company'], '
 $router->get('/admin/settings',             [AdminSettingsController::class, 'show'],         'admin');
 $router->put('/admin/settings',             [AdminSettingsController::class, 'update'],       'admin');
 
-// ─── Admin Leave ─────────────────────────────────────────────────────────────
-$router->get('/admin/leave/calendar',                 [AdminLeaveController::class, 'calendar'],   'admin');
-$router->get('/admin/leave/register',                 [AdminLeaveController::class, 'register'],   'admin');
-$router->get('/admin/leave/types',                    [AdminLeaveController::class, 'types'],      'admin');
-$router->post('/admin/leave/types',                   [AdminLeaveController::class, 'storeType'],  'admin');
-$router->put('/admin/leave/types/{id}',               [AdminLeaveController::class, 'updateType'], 'admin');
-$router->get('/admin/leave/balances',                 [AdminLeaveController::class, 'balances'],   'admin');
-$router->post('/admin/leave/balances/accrue',         [AdminLeaveController::class, 'accrue'],     'admin');
-$router->post('/admin/leave/requests/{id}/approve',   [AdminLeaveController::class, 'approve'],    'admin');
-$router->post('/admin/leave/requests/{id}/reject',    [AdminLeaveController::class, 'reject'],     'admin');
-$router->get('/admin/leave/requests',                 [AdminLeaveController::class, 'index'],      'admin');
-$router->post('/admin/leave/requests',                [AdminLeaveController::class, 'store'],      'admin');
-// Self-service: a staff member's own leave, gated by the dashboard_leave module
-// (see StaffAccess) rather than the Leave Register grant. Filed against the
-// login, so it can only ever apply for the caller.
-$router->get('/admin/leave/mine',                     [AdminLeaveController::class, 'mine'],       'admin');
-$router->post('/admin/leave/mine',                    [AdminLeaveController::class, 'applyMine'],  'admin');
 
 // Dropdown Options (creatable dropdowns — persisted per tenant)
 $router->get('/admin/dropdown-options/{key}',          [AdminDropdownOptionsController::class, 'index'], 'admin');
@@ -271,7 +242,6 @@ require_once ROOT_PATH . '/helpers/VendorLedger.php';
 // Filing documents against a record. Required before the controllers that
 // construct it.
 require_once ROOT_PATH . '/helpers/EntityDocuments.php';
-require_once ROOT_PATH . '/controllers/admin/AdminAttendanceBoundaryController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminHubController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminGeoController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMachineMovementController.php';
@@ -286,7 +256,6 @@ require_once ROOT_PATH . '/controllers/admin/AdminMptvSaleController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminOperatorDuesController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminStaffAccessController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminStaffRoleController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminHrAttendanceController.php';
 // ─── v2 ────────────────────────────────────────────────────────────────
 
 // ─── the business routes ────────────────────────────────────────────────────────────
@@ -537,27 +506,30 @@ $router->post('/admin/reports/run',                  [AdminReportController::cla
 // ─── the business — Header search across every record type ──────────────────────────
 $router->get('/admin/search',                      [AdminGlobalSearchController::class, 'index'],    'admin');
 
-// ─── the business: HR attendance — the daily register ───────────────────────────────
-// Separate from /admin/attendance, which records §3.1 proof-of-visit sessions.
-// Everyone marks their own day; only a manager records somebody else's.
-$router->get('/admin/hr/attendance/summary',  [AdminHrAttendanceController::class, 'summary'],  'admin');
-$router->get('/admin/hr/attendance/me',       [AdminHrAttendanceController::class, 'me'],       'admin');
-$router->post('/admin/hr/attendance/check-in',[AdminHrAttendanceController::class, 'checkIn'],  'admin');
-$router->post('/admin/hr/attendance/check-out',[AdminHrAttendanceController::class,'checkOut'], 'admin');
-$router->post('/admin/hr/attendance/mark',    [AdminHrAttendanceController::class, 'mark'],     'admin');
-$router->post('/admin/hr/attendance/mark-bulk', [AdminHrAttendanceController::class, 'markBulk'], 'admin');
-// §3.3 — where office staff may clock in from. Under /admin/hr/attendance so
-// StaffAccess resolves it to the `hr_attendance` module by prefix, which is held
-// by L3 and admin only — exactly who §3.3 says defines the boundary.
-$router->get('/admin/hr/attendance/boundaries',       [AdminAttendanceBoundaryController::class, 'index'],   'admin');
-$router->post('/admin/hr/attendance/boundaries',      [AdminAttendanceBoundaryController::class, 'store'],   'admin');
-$router->put('/admin/hr/attendance/boundaries/{id}',  [AdminAttendanceBoundaryController::class, 'update'],  'admin');
-$router->delete('/admin/hr/attendance/boundaries/{id}',[AdminAttendanceBoundaryController::class, 'destroy'],'admin');
+// ─── Staff. Attendance has four punches, each at the office.
+$router->get('/admin/hr/attendance/me', [AdminHrAttendanceController::class, 'me'], 'admin');
+$router->post('/admin/hr/attendance/punch', [AdminHrAttendanceController::class, 'punch'], 'admin');
+$router->get('/admin/hr/attendance/month', [AdminHrAttendanceController::class, 'monthly'], 'admin');
+$router->get('/admin/hr/attendance/person/{id}', [AdminHrAttendanceController::class, 'person'], 'admin');
+$router->put('/admin/hr/attendance/day', [AdminHrAttendanceController::class, 'correct'], 'admin');
+$router->get('/admin/hr/attendance/offices', [AdminHrAttendanceController::class, 'offices'], 'admin');
+$router->post('/admin/hr/attendance/offices', [AdminHrAttendanceController::class, 'saveOffice'], 'admin');
+$router->put('/admin/hr/attendance/offices/{id}', [AdminHrAttendanceController::class, 'saveOffice'], 'admin');
+$router->delete('/admin/hr/attendance/offices/{id}', [AdminHrAttendanceController::class, 'removeOffice'], 'admin');
+$router->post('/admin/hr/attendance/holidays', [AdminHrAttendanceController::class, 'saveHoliday'], 'admin');
+$router->delete('/admin/hr/attendance/holidays/{id}', [AdminHrAttendanceController::class, 'removeHoliday'], 'admin');
+$router->get('/admin/hr/attendance', [AdminHrAttendanceController::class, 'index'], 'admin');
+$router->get('/admin/leave/mine', [AdminLeaveController::class, 'mine'], 'admin');
+$router->post('/admin/leave/mine', [AdminLeaveController::class, 'ask'], 'admin');
+$router->post('/admin/leave/mine/{id}/withdraw', [AdminLeaveController::class, 'withdraw'], 'admin');
+$router->get('/admin/leave', [AdminLeaveController::class, 'index'], 'admin');
+$router->post('/admin/leave', [AdminLeaveController::class, 'store'], 'admin');
+$router->post('/admin/leave/{id}/decide', [AdminLeaveController::class, 'decide'], 'admin');
+$router->get('/admin/live-map', [AdminLiveMapController::class, 'index'], 'admin');
+$router->get('/admin/live-map/{id}', [AdminLiveMapController::class, 'route'], 'admin');
+$router->get('/admin/performance', [AdminPerformanceController::class, 'index'], 'admin');
+$router->get('/admin/performance/{id}', [AdminPerformanceController::class, 'show'], 'admin');
 
-$router->get('/admin/hr/attendance',          [AdminHrAttendanceController::class, 'index'],    'admin');
-$router->delete('/admin/hr/attendance/{id}',  [AdminHrAttendanceController::class, 'destroy'],  'admin');
-// Last on this prefix — /summary, /me and /boundaries must all be tried first.
-$router->get('/admin/hr/attendance/{id}',     [AdminHrAttendanceController::class, 'show'],     'admin');
 
 // Who am I — the UI reads this to pick a navigation set (§5.1).
 $router->get('/admin/me',                          [AdminMeController::class, 'show'],               'admin');
@@ -668,6 +640,10 @@ $router->get('/admin/tech/collect/{id}', [AdminTechController::class, 'collectOp
 $router->post('/admin/tech/collect/{id}', [AdminTechController::class, 'takePayment'], 'admin');
 $router->get('/admin/tech/bills/{id}', [AdminTechController::class, 'bill'], 'admin');
 $router->get('/admin/tech/attendance', [AdminTechController::class, 'attendance'], 'admin');
+$router->post('/admin/tech/location', [AdminLiveMapController::class, 'store'], 'admin');
+$router->get('/admin/tech/leave', [AdminLeaveController::class, 'mine'], 'admin');
+$router->post('/admin/tech/leave', [AdminLeaveController::class, 'ask'], 'admin');
+$router->post('/admin/tech/leave/{id}/withdraw', [AdminLeaveController::class, 'withdraw'], 'admin');
 $router->post('/admin/tech/attendance/punch', [AdminTechController::class, 'punch'], 'admin');
 $router->get('/admin/collections', [AdminCollectionController::class, 'index'], 'admin');
 $router->post('/admin/collections', [AdminCollectionController::class, 'store'], 'admin');

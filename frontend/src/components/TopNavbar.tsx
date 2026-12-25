@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 // Headset, not LifeBuoy: the ring-and-spokes life ring reads as a wheel or a
 // target at 20px, which is not "talk to someone".
-import { ChevronDown, Headset, Keyboard, LogOut, Maximize2, Minimize2, Settings, UserRound } from "lucide-react";
+import { CalendarClock, ChevronDown, Headset, Keyboard, LogOut, Maximize2, Minimize2, Settings, UserRound } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -176,6 +176,9 @@ export function TopNavbar() {
               <button type="button" onClick={() => { setAccountOpen(false); navigate("/profile"); }} className={MENU_ROW}>
                 <UserRound className="h-4 w-4 text-muted-foreground" /> My profile
               </button>
+              {staffRole && staffRole !== "admin" && modules?.includes("dashboard_attendance") && (
+                <Link to="/my-attendance" onClick={() => setAccountOpen(false)} className={MENU_ROW}><CalendarClock className="h-4 w-4 text-muted-foreground" /> My attendance</Link>
+              )}
               {seesSettings && (
                 <Link to="/settings" onClick={() => setAccountOpen(false)} className={cn(MENU_ROW, "sm:hidden")}>
                   <Settings className="h-4 w-4 text-muted-foreground" /> Settings

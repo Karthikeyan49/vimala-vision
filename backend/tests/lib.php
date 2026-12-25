@@ -76,12 +76,12 @@ final class T
         if (self::$token[$who] === '') throw new RuntimeException("no login for $who: {$r['message']}");
     }
 
-    /** The owner and one login of each role; two technicians. */
+    /** The owner and one login of each role; three technicians. */
     public static function people(): void
     {
         self::sql("INSERT INTO users (name, email, phone, password_hash, user_type, tenant_id) VALUES ('Owner Test', 'owner@example.com', '9000000001', ?, 'admin', 1)", [password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4])]);
         self::login('owner', 'owner@example.com');
-        foreach (['office' => 'office', 'store' => 'store', 'accounts' => 'accounts', 'tech1' => 'field_technician', 'tech2' => 'field_technician'] as $who => $role) {
+        foreach (['office' => 'office', 'store' => 'store', 'accounts' => 'accounts', 'tech1' => 'field_technician', 'tech2' => 'field_technician', 'tech3' => 'field_technician'] as $who => $role) {
             $n = 9000000010 + count(self::$staff);
             $e = self::save('owner', '/admin/employees', ['name' => ucfirst($who) . ' Test', 'phone' => (string)$n, 'staff_role' => $role]);
             self::$staff[$who] = (int)$e['id'];

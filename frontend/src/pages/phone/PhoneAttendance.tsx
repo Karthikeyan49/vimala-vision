@@ -17,8 +17,8 @@ const ORDER: PunchKey[] = ["in", "lunch_out", "lunch_in", "out"];
 const metres = (a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) => { const r = Math.PI / 180; const x = (b.longitude - a.longitude) * r * Math.cos(((a.latitude + b.latitude) / 2) * r); const y = (b.latitude - a.latitude) * r; return Math.round(Math.sqrt(x * x + y * y) * 6371000); };
 
 /** One large button for the next punch. Away from the office it says how far, and the server refuses it as well. */
-export default function PhoneAttendance({ onChange }: { onChange: () => Promise<void> }) {
-  const { data: d, setData, loading, error, reload } = usePhoneData<Data>("/admin/tech/attendance");
+export default function PhoneAttendance({ onChange, base }: { onChange: () => Promise<void>; /** The office staff's own address for the same thing. */ base?: string }) {
+  const { data: d, setData, loading, error, reload } = usePhoneData<Data>(base ? `${base}/me` : "/admin/tech/attendance");
   const [busy, setBusy] = useState<PunchKey | null>(null);
   const [away, setAway] = useState<{ far: number; name: string } | null>(null);
   const [place, setPlace] = useState("");
@@ -31,7 +31,7 @@ export default function PhoneAttendance({ onChange }: { onChange: () => Promise<
   }, [offices, next]);
   const punch = async (kind: PunchKey) => {
     setBusy(kind);
-    try { const p = await getPosition(); const r = await api.post<Pick<Data, "today" | "next">>("/admin/tech/attendance/punch", { punch: kind, latitude: p.latitude, longitude: p.longitude, accuracy: p.accuracy }); if (d) setData({ ...d, ...r.data }); toast.success(r.message); void reload(); void onChange(); } catch (e) { toast.error(errorMessage(e)); }
+    try { const p = await getPosition(); const r = await api.post<Pick<Data, "today" | "next">>(base ? `${base}/punch` : "/admin/tech/attendance/punch", { punch: kind, latitude: p.latitude, longitude: p.longitude, accuracy: p.accuracy }); if (d) setData({ ...d, ...r.data }); toast.success(r.message); void reload(); void onChange(); } catch (e) { toast.error(errorMessage(e)); }
     setBusy(null);
   };
   const reason = !offices?.length ? "The office location is not set yet. Tell the office." : place || (away ? `You are ${away.far >= 1000 ? `${(away.far / 1000).toFixed(1)} km` : `${away.far} m`} from ${away.name}` : "");
@@ -49,7 +49,7 @@ export default function PhoneAttendance({ onChange }: { onChange: () => Promise<
               {d.next.includes("out") && next !== "out" && <BigButton variant="outline" disabled={!!busy || !!reason} title={reason || undefined} onClick={() => void punch("out")}>Evening out, no lunch today</BigButton>}
             </div>
           ) : <p className="flex items-center justify-center gap-2 py-6 text-lg font-semibold text-success"><Check className="h-6 w-6" /> Done for today{d.today.hours !== null && `, ${d.today.hours} hours`}</p>}
-          <PhoneLeave />
+          <PhoneLeave base={base ? "/admin/leave/mine" : undefined} />
           {d.days.length > 0 && <Block title="Last days"><div className="divide-y">{d.days.map((x) => <Row key={x.date} title={formatDate(x.date)} meta={x.hours !== null ? `${x.hours} h` : undefined} sub={x.in ? `${formatTime(x.in)}${x.out ? ` to ${formatTime(x.out)}` : ""}` : statusLabel(x.status)} end={x.late > 0 ? <Pill tone="warning">{x.late} min late</Pill> : x.lunch_over > 0 ? <Pill tone="warning">Lunch +{x.lunch_over} min</Pill> : undefined} />)}</div></Block>}
         </div>
       )}

@@ -149,8 +149,7 @@ class AdminTechController
 
     public function attendance(Request $r): void
     {
-        $me = $this->me($r); $a = Punches::row($me);
-        Response::success(['today' => Punches::format($a), 'next' => Punches::next($a), 'offices' => Punches::offices(), 'days' => array_map(static fn(array $x): array => ['date' => $x['date'], 'status' => $x['status']] + Punches::format($x), Database::fetchAll('SELECT * FROM hr_attendance WHERE tenant_id = ? AND employee_id = ? AND date >= ? ORDER BY date DESC', [Vv::tenant(), $me, date('Y-m-01', strtotime('-1 month'))]))]);
+        Response::success(AdminHrAttendanceController::mine($this->me($r)));
     }
 
     public function punch(Request $r): void
