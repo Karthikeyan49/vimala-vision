@@ -303,8 +303,8 @@ $router->get('/admin/employees/{id}',              [AdminEmployeeController::cla
 $router->put('/admin/employees/{id}',              [AdminEmployeeController::class, 'update'],  'admin');
 // Registered above the {id} route: this router is first-match-wins, unlike
 // the React one, which ranks static segments over dynamic ones.
-$router->delete('/admin/employees/{id}/permanent', [AdminEmployeeController::class, 'purge'],   'admin');
-$router->delete('/admin/employees/{id}',           [AdminEmployeeController::class, 'destroy'], 'admin');
+$router->post('/admin/employees/{id}/leave',       [AdminEmployeeController::class, 'leave'],   'admin');
+$router->post('/admin/employees/{id}/back',        [AdminEmployeeController::class, 'back'],    'admin');
 
 $router->get('/admin/machines',                    [AdminMachineController::class, 'index'],   'admin');
 $router->post('/admin/machines',                   [AdminMachineController::class, 'store'],   'admin');
@@ -505,23 +505,10 @@ $router->get('/admin/inventory/dashboard', [AdminInventoryDashboardController::c
 // route guards are the outer fence, not the only one.
 require_once ROOT_PATH . '/helpers/ReportEngine.php';
 require_once ROOT_PATH . '/helpers/ReportCatalog.php';
-require_once ROOT_PATH . '/controllers/admin/AdminReportBuilderController.php';
+require_once ROOT_PATH . '/controllers/admin/AdminReportController.php';
 
-$router->get('/admin/reports/builder/catalog',        [AdminReportBuilderController::class, 'catalog'],      'admin');
-// Static '/presets' and the '{key}' form differ in segment count, so ordering
-// between them is not load-bearing — but '/saved' is listed before '/saved/{id}'
-// to keep the file readable in the same order a person would guess.
-$router->get('/admin/reports/builder/presets',        [AdminReportBuilderController::class, 'presets'],      'admin');
-$router->get('/admin/reports/builder/presets/{key}',  [AdminReportBuilderController::class, 'preset'],       'admin');
-$router->post('/admin/reports/builder/presets/{key}/run', [AdminReportBuilderController::class, 'runPreset'], 'admin');
-$router->post('/admin/reports/builder/run',           [AdminReportBuilderController::class, 'run'],          'admin');
-$router->post('/admin/reports/builder/export',        [AdminReportBuilderController::class, 'export'],       'admin');
-$router->get('/admin/reports/builder/saved',          [AdminReportBuilderController::class, 'savedIndex'],   'admin');
-$router->post('/admin/reports/builder/saved',         [AdminReportBuilderController::class, 'savedStore'],   'admin');
-$router->get('/admin/reports/builder/saved/{id}',     [AdminReportBuilderController::class, 'savedShow'],    'admin');
-$router->put('/admin/reports/builder/saved/{id}',     [AdminReportBuilderController::class, 'savedUpdate'],  'admin');
-$router->delete('/admin/reports/builder/saved/{id}',  [AdminReportBuilderController::class, 'savedDestroy'], 'admin');
-$router->post('/admin/reports/builder/saved/{id}/run',[AdminReportBuilderController::class, 'savedRun'],     'admin');
+$router->get('/admin/reports',                       [AdminReportController::class, 'index'],              'admin');
+$router->post('/admin/reports/run',                  [AdminReportController::class, 'run'],                'admin');
 
 // Per-module and role-aware dashboards. field_technician is included because
 // the role view is what a technician lands on after signing in.

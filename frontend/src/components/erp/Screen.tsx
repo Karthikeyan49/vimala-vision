@@ -11,6 +11,8 @@ export function Screen({
   title,
   description,
   subtitle,
+  backTo,
+  backLabel,
   actions,
   children,
   className,
@@ -21,13 +23,16 @@ export function Screen({
   description: string;
   /** One short line under the title, for the few pages that need one. */
   subtitle?: string;
+  /** A page under another one (one report): the way back. */
+  backTo?: string;
+  backLabel?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <RecordListPage className={className}>
-      <PageHead title={title} code={code} help={description} subtitle={subtitle} actions={actions} />
+      <PageHead title={title} code={code} help={description} subtitle={subtitle} backTo={backTo} backLabel={backLabel} actions={actions} />
       {children}
     </RecordListPage>
   );

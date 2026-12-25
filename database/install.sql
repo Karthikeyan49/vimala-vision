@@ -1631,28 +1631,6 @@ CREATE TABLE `roles` (
   UNIQUE KEY `uq_roles_name` (`tenant_id`,`name`),
   KEY `idx_roles_tenant` (`tenant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `saved_reports` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `tenant_id` int(11) NOT NULL DEFAULT 1,
-  `name` varchar(150) NOT NULL,
-  `description` varchar(500) NOT NULL DEFAULT '',
-  `dataset` varchar(60) NOT NULL,
-  `definition` longtext NOT NULL,
-  `preset_key` varchar(80) DEFAULT NULL,
-  `owner_user_id` int(11) NOT NULL DEFAULT 0,
-  `owner_name` varchar(150) NOT NULL DEFAULT '',
-  `is_shared` tinyint(1) NOT NULL DEFAULT 1,
-  `is_pinned` tinyint(1) NOT NULL DEFAULT 0,
-  `run_count` int(11) NOT NULL DEFAULT 0,
-  `last_run_at` datetime DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_saved_reports_name` (`tenant_id`,`name`),
-  KEY `idx_saved_reports_tenant` (`tenant_id`,`is_shared`),
-  KEY `idx_saved_reports_owner` (`tenant_id`,`owner_user_id`),
-  KEY `idx_saved_reports_dataset` (`tenant_id`,`dataset`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `settings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tenant_id` int(11) NOT NULL DEFAULT 1,

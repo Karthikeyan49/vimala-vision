@@ -66,25 +66,25 @@ const SaleForm = page(() => import("./pages/store/Sales"), "SaleForm");
 const SaleDetail = page(() => import("./pages/store/Sales"), "SaleDetail");
 const CustomerDues = page(() => import("./pages/store/Dues"));
 const CustomerDuesDetail = page(() => import("./pages/store/Dues"), "CustomerDuesDetail");
-const InventoryAssets = lazy(() => import("./pages/InventoryAssets"));
-const MachineFormPage = lazy(() => import("./pages/MachineFormPage"));
-const MachineDetail = lazy(() => import("./pages/MachineDetail"));
-const InventoryDashboard = lazy(() => import("./pages/InventoryDashboard"));
-const MaterialApprovals = lazy(() => import("./pages/MaterialApprovals"));
+const Assets = page(() => import("./pages/store/Assets"));
+const AssetForm = page(() => import("./pages/store/Assets"), "AssetFormPage");
+const AssetDetail = page(() => import("./pages/store/Assets"), "AssetDetailPage");
+const StoreOverview = page(() => import("./pages/store/Overview"));
+const MaterialApprovals = page(() => import("./pages/store/Approvals"));
 
 // Staff
-const Employees = lazy(() => import("./pages/Employees"));
-const EmployeeFormPage = lazy(() => import("./pages/Employees").then((module) => ({ default: module.EmployeeFormPage })));
-const EmployeeDetail = lazy(() => import("./pages/EmployeeDetail"));
+const Employees = page(() => import("./pages/staff/Employees"));
+const EmployeeForm = page(() => import("./pages/staff/Employees"), "EmployeeFormPage");
+const EmployeeDetail = page(() => import("./pages/staff/Employees"), "EmployeeDetailPage");
 const LeaveRegister = lazy(() => import("./pages/LeaveRegister"));
 const HrAttendance = lazy(() => import("./pages/HrAttendance"));
 const HrAttendanceDetail = lazy(() => import("./pages/HrAttendanceDetail"));
 
-const Reports = lazy(() => import("./pages/Reports"));
+const Reports = page(() => import("./pages/reports/Reports"));
 
 // Settings
-const SettingsPage = lazy(() => import("./pages/Settings"));
-const UserManagement = lazy(() => import("./pages/UserManagement"));
+const Business = page(() => import("./pages/settings/Business"));
+const Users = page(() => import("./pages/settings/Users"));
 const Lists = page(() => import("./pages/settings/Lists"));
 
 // The technician's phone
@@ -191,16 +191,16 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/areas", Areas], ["/areas/new", AreaForm], ["/areas/:id/edit", AreaForm], ["/areas/:id", AreaDetail],
   ["/plans", Plans],
   ["/inventory/items", Items], ["/inventory/items/new", ItemForm], ["/inventory/items/:id/edit", ItemForm], ["/inventory/items/:id", ItemDetail],
-  ["/inventory/stock", Stock], ["/inventory/dashboard", InventoryDashboard], ["/inventory/material-approvals", MaterialApprovals],
-  ["/inventory/assets", InventoryAssets], ["/inventory/assets/new", MachineFormPage], ["/machines/:id", MachineDetail],
+  ["/inventory/stock", Stock], ["/inventory/dashboard", StoreOverview], ["/inventory/material-approvals", MaterialApprovals],
+  ["/inventory/assets", Assets], ["/inventory/assets/new", AssetForm], ["/inventory/assets/:id/edit", AssetForm], ["/machines/:id", AssetDetail],
   ["/inventory/purchases", PurchaseOrders], ["/inventory/purchases/new", PurchaseForm], ["/inventory/purchases/:id/edit", PurchaseForm], ["/inventory/purchases/:id/confirm", PurchaseForm], ["/inventory/purchases/:id", PurchaseDetail],
   ["/purchase-requests", PurchaseRequests], ["/purchase-requests/new", PurchaseForm], ["/purchase-requests/:id/edit", PurchaseForm], ["/purchase-requests/:id", PurchaseDetail],
   ["/goods-receipt", GoodsReceipts], ["/goods-receipt/new", GoodsReceiptForm], ["/goods-receipt/:id", GoodsReceiptDetail],
   ["/vendors", Suppliers], ["/vendors/new", SupplierForm], ["/vendors/:id/edit", SupplierForm], ["/vendors/:id", SupplierDetail],
   ["/sales", Sales], ["/sales/new", SaleForm], ["/sales/dues", CustomerDues], ["/sales/dues/:id", CustomerDuesDetail], ["/sales/:id/edit", SaleForm], ["/sales/:id", SaleDetail],
-  ["/employees", Employees], ["/employees/new", EmployeeFormPage], ["/employees/:id/edit", EmployeeFormPage], ["/employees/:id", EmployeeDetail],
+  ["/employees", Employees], ["/employees/new", EmployeeForm], ["/employees/:id/edit", EmployeeForm], ["/employees/:id", EmployeeDetail],
   ["/hr/attendance", HrAttendance], ["/hr/attendance/new", HrAttendance], ["/hr/attendance/:id", HrAttendanceDetail], ["/hr/leave", LeaveRegister],
-  ["/reports", Reports], ["/settings", SettingsPage], ["/user-management", UserManagement], ["/lists", Lists],
+  ["/reports", Reports], ["/settings", Business], ["/user-management", Users], ["/lists", Lists],
   ["/contact", Contact], ["/profile", MyProfile],
 ];
 

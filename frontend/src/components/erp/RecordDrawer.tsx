@@ -166,7 +166,8 @@ export function Facts({ items, cols = 3, title = "Details" }: { items: [string, 
       ))}
     </dl>
   );
-  return inRecord && !nested ? <Panel title={title}>{grid}</Panel> : grid;
+  const body = shown.length ? grid : <p className="text-sm text-muted-foreground">Nothing saved yet</p>;
+  return inRecord && !nested ? <Panel title={title}>{body}</Panel> : body;
 }
 
 /** The rules behind a screen, folded into one quiet line: read once, then out of the way. */
