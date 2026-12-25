@@ -358,6 +358,11 @@ class Mptv
         int $attempts = 5
     ): array {
         $lastError = null;
+        // Inside a save, the highest number is read as it was when the save began, so a second try would read the same
+        // one again. One person at a time takes the next number, and the other waits until that save is finished.
+        if (Database::getInstance()->inTransaction()) {
+            Database::execute("INSERT INTO document_sequences (doc_type, period, tenant_id) VALUES (?, 'code', ?) ON DUPLICATE KEY UPDATE next_value = next_value + 1", [mb_substr($prefix, 0, 20), $tenantId]);
+        }
 
         for ($try = 0; $try < $attempts; $try++) {
             $code = self::nextCode($table, $column, $prefix, $tenantId, $pad);
@@ -504,7 +509,7 @@ class Mptv
         $row = Database::fetch(
             "SELECT MAX(CAST(SUBSTRING_INDEX(`$column`, '-', -1) AS UNSIGNED)) AS max_num
                FROM `$table`
-              WHERE tenant_id = ? AND `$column` LIKE ?",
+              WHERE tenant_id = ? AND `$column` LIKE ?" . (Database::getInstance()->inTransaction() ? ' LOCK IN SHARE MODE' : ''),
             [$tenantId, $prefix . '-%']
         );
         $next = ((int)($row['max_num'] ?? 0)) + 1;

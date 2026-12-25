@@ -243,6 +243,10 @@ require_once ROOT_PATH . '/controllers/admin/AdminWebPushController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminProductsController.php';
 
 // ─── the business — require helpers, middleware and controllers ─────────────────────
+// Helpers and controllers named below are loaded when they are first used.
+spl_autoload_register(static function (string $class): void {
+    foreach (['/controllers/admin/', '/helpers/'] as $dir) if (is_file(ROOT_PATH . "$dir$class.php")) { require_once ROOT_PATH . "$dir$class.php"; return; }
+});
 require_once ROOT_PATH . '/helpers/Mptv.php';
 require_once ROOT_PATH . '/helpers/Vv.php';
 require_once ROOT_PATH . '/helpers/Connections.php';
@@ -271,7 +275,6 @@ require_once ROOT_PATH . '/controllers/admin/AdminAttendanceBoundaryController.p
 require_once ROOT_PATH . '/controllers/admin/AdminHubController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminGeoController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMachineMovementController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminTicketMaterialController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMptvVendorController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMptvPurchaseRequestController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminGlobalSearchController.php';
@@ -281,13 +284,10 @@ require_once ROOT_PATH . '/controllers/admin/AdminInventoryDashboardController.p
 require_once ROOT_PATH . '/controllers/admin/AdminMptvGoodsReceiptController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMptvSaleController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminOperatorDuesController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminMptvServiceController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminStaffAccessController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminStaffRoleController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminHrAttendanceController.php';
 // ─── v2 ────────────────────────────────────────────────────────────────
-require_once ROOT_PATH . '/controllers/admin/AdminStockIssueController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminAssetPurchaseController.php';
 
 // ─── the business routes ────────────────────────────────────────────────────────────
 
@@ -344,15 +344,7 @@ $router->post('/admin/web-push/test',              [AdminWebPushController::clas
 // The desk's cross-ticket queue is a STATIC path, so it is registered before
 // anything shaped like /admin/tickets/{id} could swallow it. Nothing here moves
 // stock except approve(); the controller explains why at length.
-$router->get('/admin/ticket-materials/pending',    [AdminTicketMaterialController::class, 'pending'],  'admin');
 // The inventory manager's approve / send back, by line (migration 208).
-$router->post('/admin/ticket-materials/{material_id}/approve', [AdminTicketMaterialController::class, 'approveById'], 'admin');
-$router->post('/admin/ticket-materials/{material_id}/reject',  [AdminTicketMaterialController::class, 'rejectById'],  'admin');
-$router->get('/admin/tickets/{id}/materials',      [AdminTicketMaterialController::class, 'index'],    'admin');
-$router->post('/admin/tickets/{id}/materials',     [AdminTicketMaterialController::class, 'store'],    'admin');
-$router->delete('/admin/tickets/{id}/materials/{material_id}',         [AdminTicketMaterialController::class, 'destroy'], 'admin');
-$router->post('/admin/tickets/{id}/materials/{material_id}/approve',   [AdminTicketMaterialController::class, 'approve'], 'admin');
-$router->post('/admin/tickets/{id}/materials/{material_id}/reject',    [AdminTicketMaterialController::class, 'reject'],  'admin');
 // The verb matrix is the real gate here: `accept` belongs to field_technician
 // alone and the controller re-checks that the ticket is that technician's own,
 // so the route list only has to let the technician reach it.
@@ -481,14 +473,6 @@ $router->get('/admin/operator-dues/{id}',          [AdminOperatorDuesController:
 
 // ─── Returns & Service (migration 204) — a sold unit back, to service and home ─
 // Static paths before /{id}. Governed by the service_returns module.
-$router->get('/admin/service-cases',                   [AdminMptvServiceController::class, 'index'],       'admin');
-$router->get('/admin/service-cases/returnable',        [AdminMptvServiceController::class, 'returnable'],  'admin');
-$router->post('/admin/service-cases',                  [AdminMptvServiceController::class, 'store'],       'admin');
-$router->get('/admin/service-cases/{id}',              [AdminMptvServiceController::class, 'show'],        'admin');
-$router->post('/admin/service-cases/{id}/send',        [AdminMptvServiceController::class, 'send'],        'admin');
-$router->post('/admin/service-cases/{id}/back',        [AdminMptvServiceController::class, 'back'],        'admin');
-$router->post('/admin/service-cases/{id}/replacement', [AdminMptvServiceController::class, 'replacement'], 'admin');
-$router->post('/admin/service-cases/{id}/close',       [AdminMptvServiceController::class, 'close'],       'admin');
 
 // ─── Inventory dashboard — the whole lifecycle on one page ───────────────────
 // Its own endpoint rather than another section of the generic module dashboard:
@@ -579,23 +563,11 @@ $router->delete('/admin/staff-roles/{key}',        [AdminStaffRoleController::cl
 
 
 // ─── v2 §7.3 — stock issued to a technician, and returned ─────────────
-$router->get('/admin/stock-issues/outstanding',       [AdminStockIssueController::class, 'outstanding'], 'admin');
-$router->post('/admin/stock-issues/{id}/return',      [AdminStockIssueController::class, 'returnStock'], 'admin');
-$router->get('/admin/stock-issues',                   [AdminStockIssueController::class, 'index'],       'admin');
 // After the static /outstanding path above, so "outstanding" is never read as an id.
-$router->get('/admin/stock-issues/{id}',              [AdminStockIssueController::class, 'show'],        'admin');
-$router->post('/admin/stock-issues',                  [AdminStockIssueController::class, 'store'],       'admin');
-$router->delete('/admin/stock-issues/{id}',           [AdminStockIssueController::class, 'destroy'],     'admin');
 
 // Asset Purchases — the client's "precious materials" bill register.
 // /summary before /{id} or "summary" is read as an id, the same first-match
 // rule the stock-issue block above follows.
-$router->get('/admin/asset-purchases/summary',        [AdminAssetPurchaseController::class, 'summary'], 'admin');
-$router->get('/admin/asset-purchases',                [AdminAssetPurchaseController::class, 'index'],   'admin');
-$router->get('/admin/asset-purchases/{id}',           [AdminAssetPurchaseController::class, 'show'],    'admin');
-$router->post('/admin/asset-purchases',               [AdminAssetPurchaseController::class, 'store'],   'admin');
-$router->put('/admin/asset-purchases/{id}',           [AdminAssetPurchaseController::class, 'update'],  'admin');
-$router->delete('/admin/asset-purchases/{id}',        [AdminAssetPurchaseController::class, 'destroy'], 'admin');
 
 // ─── v2 §6.9 — purchase order / quote uploads on a PR ────────────────
 // Phase-wise payment plan for a purchase (migration 165). The plan lives on its
@@ -641,6 +613,45 @@ $router->get('/admin/plans/{id}',                      [AdminPlanController::cla
 $router->put('/admin/plans/{id}',                      [AdminPlanController::class, 'update'], 'admin');
 
 // Tickets
+// New connections, shifting, daily upload, indents
+$router->get('/admin/new-connections', [AdminConnectionJobController::class, 'index'], 'admin');
+$router->post('/admin/new-connections', [AdminConnectionJobController::class, 'store'], 'admin');
+$router->get('/admin/new-connections/{id}', [AdminConnectionJobController::class, 'show'], 'admin');
+$router->get('/admin/new-connections/{id}/held', [AdminConnectionJobController::class, 'held'], 'admin');
+$router->post('/admin/new-connections/{id}/allot', [AdminConnectionJobController::class, 'allot'], 'admin');
+$router->post('/admin/new-connections/{id}/ask-materials', [AdminConnectionJobController::class, 'askMaterials'], 'admin');
+$router->post('/admin/new-connections/{id}/have-materials', [AdminConnectionJobController::class, 'haveMaterials'], 'admin');
+$router->post('/admin/new-connections/{id}/install', [AdminConnectionJobController::class, 'install'], 'admin');
+$router->post('/admin/new-connections/{id}/cancel', [AdminConnectionJobController::class, 'cancel'], 'admin');
+$router->post('/admin/new-connections/{id}/activate', [AdminConnectionJobController::class, 'activate'], 'admin');
+$router->get('/admin/shifting', [AdminConnectionJobController::class, 'index'], 'admin');
+$router->post('/admin/shifting', [AdminConnectionJobController::class, 'store'], 'admin');
+$router->get('/admin/shifting/{id}', [AdminConnectionJobController::class, 'show'], 'admin');
+$router->get('/admin/shifting/{id}/held', [AdminConnectionJobController::class, 'held'], 'admin');
+$router->post('/admin/shifting/{id}/allot', [AdminConnectionJobController::class, 'allot'], 'admin');
+$router->post('/admin/shifting/{id}/ask-materials', [AdminConnectionJobController::class, 'askMaterials'], 'admin');
+$router->post('/admin/shifting/{id}/have-materials', [AdminConnectionJobController::class, 'haveMaterials'], 'admin');
+$router->post('/admin/shifting/{id}/install', [AdminConnectionJobController::class, 'install'], 'admin');
+$router->post('/admin/shifting/{id}/cancel', [AdminConnectionJobController::class, 'cancel'], 'admin');
+$router->get('/admin/uploads', [AdminUploadController::class, 'index'], 'admin');
+$router->post('/admin/uploads', [AdminUploadController::class, 'store'], 'admin');
+$router->get('/admin/uploads/columns/{service}', [AdminUploadController::class, 'columns'], 'admin');
+$router->get('/admin/uploads/{id}', [AdminUploadController::class, 'show'], 'admin');
+$router->get('/admin/uploads/{id}/rows', [AdminUploadController::class, 'rows'], 'admin');
+$router->put('/admin/uploads/{id}/rows/{row_id}', [AdminUploadController::class, 'updateRow'], 'admin');
+$router->post('/admin/uploads/{id}/apply', [AdminUploadController::class, 'apply'], 'admin');
+$router->post('/admin/uploads/{id}/undo', [AdminUploadController::class, 'undo'], 'admin');
+$router->get('/admin/indents', [AdminIndentController::class, 'index'], 'admin');
+$router->post('/admin/indents', [AdminIndentController::class, 'store'], 'admin');
+$router->get('/admin/indents/held/{employee_id}', [AdminIndentController::class, 'held'], 'admin');
+$router->get('/admin/indents/{id}', [AdminIndentController::class, 'show'], 'admin');
+$router->post('/admin/indents/{id}/issue', [AdminIndentController::class, 'issue'], 'admin');
+$router->post('/admin/indents/{id}/cancel', [AdminIndentController::class, 'cancel'], 'admin');
+$router->post('/admin/indents/hand-back', [AdminIndentController::class, 'handBack'], 'admin');
+$router->get('/admin/ticket-materials/pending', [AdminIndentController::class, 'pending'], 'admin');
+$router->post('/admin/ticket-materials/{id}/approve', [AdminIndentController::class, 'approve'], 'admin');
+$router->post('/admin/ticket-materials/{id}/reject', [AdminIndentController::class, 'reject'], 'admin');
+
 $router->get('/admin/tickets',                         [AdminTicketController::class, 'index'], 'admin');
 $router->post('/admin/tickets',                        [AdminTicketController::class, 'store'], 'admin');
 $router->get('/admin/tickets/{id}',                    [AdminTicketController::class, 'show'], 'admin');

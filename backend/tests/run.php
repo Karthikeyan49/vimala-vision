@@ -35,7 +35,7 @@ echo 'install.sql loads into an empty database (' . $pdo->query('SELECT VERSION(
 
 // The classes, for rules that are tested without the API.
 require ROOT_PATH . '/tests/lib.php';
-foreach (['core/Database.php', 'core/Response.php', 'helpers/Vv.php', 'helpers/Connections.php', 'helpers/Phone.php'] as $f) if (is_file(ROOT_PATH . "/$f")) require_once ROOT_PATH . "/$f";
+spl_autoload_register(static function (string $c): void { foreach (['core', 'helpers'] as $d) if (is_file(ROOT_PATH . "/$d/$c.php")) { require_once ROOT_PATH . "/$d/$c.php"; return; } });
 
 $port = 18000 + getmypid() % 900;
 $log = sys_get_temp_dir() . "/$dbName.log";
@@ -47,7 +47,7 @@ T::people();
 foreach (glob(ROOT_PATH . '/tests/*.test.php') as $file) {
     if (isset($argv[1]) && !str_contains(basename($file), $argv[1])) continue;
     echo "\n" . basename($file, '.test.php') . "\n";
-    try { require $file; } catch (Throwable $e) { T::$bad[] = basename($file) . ' stopped: ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine(); echo '  STOPPED ' . $e->getMessage() . "\n"; }
+    try { (static function (string $path): void { require $path; })($file); } catch (Throwable $e) { T::$bad[] = basename($file) . ' stopped: ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine(); echo '  STOPPED ' . $e->getMessage() . "\n"; }
 }
 $errors = array_filter(explode("\n", (string)@file_get_contents($log)), static fn(string $l): bool => str_contains($l, 'Unhandled') || str_contains($l, 'PHP Warning') || str_contains($l, 'PHP Fatal'));
 foreach (array_unique($errors) as $l) echo "SERVER ERROR $l\n";
