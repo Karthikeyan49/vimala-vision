@@ -8,7 +8,7 @@ Branch: `claude/step-1-base`. Nothing is merged, nothing is deployed, no pull re
 | Step 3. Customers, upload | Done with made-up files. Not tried with a real portal file |
 | Step 4. Tickets, phone app | Done in the browser. Not tried on a real phone |
 | Step 5. Recharge, collection | Done |
-| Step 6. Store, returns, recovery | Items, stock, purchases, indents, approvals done. Returns and recovery not started |
+| Step 6. Store, returns, recovery | Done |
 | Step 7. Accounts, GST | Not started |
 | Step 8. Staff, messages, clean-up | Not started |
 
@@ -133,3 +133,29 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - An early recharge starts the day after the plan ends. A late one starts on the day it is paid. Please check this with the client.
 - When a customer pays at the office, the open Collection ticket closes by itself.
 - Google Pay and Online go to the bank account, office cash to the cash account.
+
+## Step 6: store, indents, returns, recovery
+
+### Finished
+
+- **Items and stock** (part A): common, for one customer, returnable. Critical level with a warning on the dashboard.
+- **Indents:** items asked for and given to staff, for a ticket, a job or general work. The balance goes down when they are given out. Each ONT and router goes out by its MAC.
+- **Material approvals:** what staff used without having it issued waits here. The stock goes down only after approval. Nobody approves their own use.
+- **Returns:** a replaced ONT is "return pending" in the technician's name until the store receives it. The store reads the MAC off it; another MAC is asked about first. Then: back on the shelf, to service, exchanged at half price, or scrapped.
+- **EPON to GPON** is its own reason.
+- **Unused items back** to the shelf.
+- **Recovery:** customers with no recharge for 3 months and those leaving in 3 days stand under "To decide". One ticket lists the ONT, splitter, patch cord, closure and cable. It closes when the store has received the last item.
+- **Where it has been:** Stock, "ONTs and routers by MAC", press one to see its whole way.
+- All nine lines of "Needs attention" on the dashboard work now.
+
+### Tested
+
+- API: 23 checks. A replaced ONT out and back by MAC, wrong MAC, broken items not on the shelf, service and back, exchange on the supplier's account, recovery to the closed ticket.
+- Browser at 1440 as office and store: two recovery tickets, ticking the items, receiving with a wrong and the right MAC, service, back on the shelf, history by MAC. Pages opened at 390.
+- **A serious fault was found and fixed:** when the server refused a form and the box was corrected, pressing Save again repeated the old refusal. This was in the shared form taken over in step 1, so it was in every form. There is a test for it now.
+
+### Choices made
+
+- "Exchange at half price" offers half the buying price and puts it on the supplier's account. The amount can be changed.
+- An ONT from before this system has no record in the store. When it comes back, the store says which item it is, and it gets its record by its MAC.
+- A service charge is written under Expenses, not on the return.

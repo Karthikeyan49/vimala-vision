@@ -65,6 +65,7 @@ final class Stock
             'category' => $product['category'], 'unit' => (string)$product['unit'], 'make' => $make, 'mac_address' => $mac, 'serial_no' => $mac, 'unit_price' => $product['unit_price'], 'buy_price' => $product['buy_price'],
             'gst_rate' => $product['gst_rate'], 'buy_gst_rate' => $product['buy_gst_rate'], 'hsn_code' => $product['hsn_code'], 'status' => 'in_stock', 'inwarded_at' => date('Y-m-d H:i:s'),
         ]);
+        Database::insert('unit_history', ['tenant_id' => Vv::tenant(), 'machine_id' => $id, 'what' => 'received', 'note' => mb_substr((string)($more['notes'] ?? ''), 0, 255)]);
         return $id;
     }
 }

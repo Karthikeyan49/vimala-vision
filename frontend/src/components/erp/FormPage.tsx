@@ -3,7 +3,7 @@ import { AlertTriangle, Loader2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { newIdempotencyKey } from "@/lib/api/client";
-import { errorMessage, isApiError } from "@/lib/api/errors";
+import { errorMessage, isApiError, isRefusal } from "@/lib/api/errors";
 import type { SubmitContext } from "./FormDialog";
 import { InFormContext } from "./formSurface";
 import { FormSections } from "./FormSections";
@@ -77,6 +77,7 @@ export function FormPage({
     last.current = which;
     setBusy(true);
     setError(null);
+    setWarning(null);
     let finish: ((saved: boolean) => void) | undefined;
     let saved = false;
     try {
@@ -98,6 +99,7 @@ export function FormPage({
       if (msg) toast.success(msg);
       setWarning(null);
     } catch (e) {
+      if (isRefusal(e)) keys.current[which] = newIdempotencyKey();
       if (isApiError(e) && WARNING_CODES.has(e.code)) {
         setWarning(e.message);
       } else {

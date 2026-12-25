@@ -357,6 +357,15 @@ $router->get('/admin/products',                    [AdminProductsController::cla
 $router->post('/admin/products',                   [AdminProductsController::class, 'store'],   'admin');
 $router->get('/admin/products/units',      [AdminProductsController::class, 'units'],    'admin');
 $router->post('/admin/products/{id}/stock', [AdminProductsController::class, 'addStock'], 'admin');
+// Returns, recovery, and one ONT or router by its MAC
+$router->get('/admin/returns', [AdminReturnController::class, 'index'], 'admin');
+$router->post('/admin/returns', [AdminReturnController::class, 'store'], 'admin');
+$router->get('/admin/returns/{id}', [AdminReturnController::class, 'show'], 'admin');
+$router->post('/admin/returns/{id}/receive', [AdminReturnController::class, 'receive'], 'admin');
+$router->post('/admin/returns/{id}/back', [AdminReturnController::class, 'back'], 'admin');
+$router->get('/admin/products/units/{id}', [AdminReturnController::class, 'unit'], 'admin');
+$router->get('/admin/recovery', [AdminRecoveryController::class, 'index'], 'admin');
+$router->post('/admin/recovery', [AdminRecoveryController::class, 'store'], 'admin');
 $router->get('/admin/products/{id}',               [AdminProductsController::class, 'show'],    'admin');
 $router->put('/admin/products/{id}',               [AdminProductsController::class, 'update'],  'admin');
 $router->delete('/admin/products/{id}',            [AdminProductsController::class, 'destroy'], 'admin');
