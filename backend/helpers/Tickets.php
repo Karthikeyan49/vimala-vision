@@ -121,6 +121,7 @@ final class Tickets
                 "SELECT m.id, m.quantity AS qty, m.uom, m.status, COALESCE(p.name, m.asset_type) AS name, m.recorded_at, e.name AS by_name
                    FROM ticket_materials m LEFT JOIN products p ON p.id = m.product_id LEFT JOIN employees e ON e.id = m.recorded_by
                   WHERE m.ticket_id = ? AND m.tenant_id = ? AND m.status <> 'rejected' ORDER BY m.id", [$id, Vv::tenant()]),
+            'recovery'  => $t['kind'] === 'recovery' ? self::recoveryItems($id) : [],
             'items'     => Database::fetchAll('SELECT id, direction, reason, item_name, make, mac, qty, uom, on_date FROM customer_items WHERE ticket_id = ? AND tenant_id = ? ORDER BY id', [$id, Vv::tenant()]),
             'history'   => Database::fetchAll('SELECT id, author_name AS done_by, note, created_at FROM ticket_notes WHERE ticket_id = ? ORDER BY id DESC', [$id]),
         ];
@@ -160,6 +161,7 @@ final class Tickets
                 'subject_type' => 'customer',
             ]);
             self::setCrew($r, $id, $staff);
+            if ($d['kind'] === 'recovery' && $k) self::listRecovery($id, $k);
             self::log($id, self::KIND_WORDS[$d['kind']] . ' ticket raised' . (($d['note'] ?? '') !== '' ? ': ' . $d['note'] : ''), Vv::userName($r));
             if ($staff) self::log($id, 'Given to ' . self::names($staff), Vv::userName($r));
             self::push($id, $no, $d['title'], $staff);
@@ -267,7 +269,8 @@ final class Tickets
             $date   = Vv::date($b, 'temp_date', 'Finish on', true);
             if ($date <= date('Y-m-d')) Vv::fail('temp_date', 'Choose tomorrow or a later day');
         }
-        return Vv::save(function () use ($r, $id, $employeeId, $result, $power, $found, $lat, $lng, $reason, $date): string {
+        $lines = Materials::readLines($b, 'items', true, false); $why = Vv::oneOf($b, 'items_reason', 'why the item was changed', ['replacement', 'epon_gpon'], 'replacement');
+        return Vv::save(function () use ($r, $id, $employeeId, $result, $power, $found, $lat, $lng, $reason, $date, $lines, $why): string {
             $t = Vv::lock('tickets', $id, 'Ticket');
             self::assertOpen($t);
             if ($t['kind'] !== 'issue') Response::error('This is not an issue ticket', 409);
@@ -283,7 +286,79 @@ final class Tickets
                 self::log($id, "Temporary fix: $reason. Finish on " . Vv::show($date) . ". $found. Power $power", Vv::userName($r));
             }
             if ($t['connection_id']) Database::update('customer_connections', ['power_level' => $power], ['id' => (int)$t['connection_id']]);
+            if ($lines) Materials::use($r, ['staff' => self::crewIds($id, $employeeId), 'ticket_id' => $id, 'customer_id' => $t['customer_id'] ? (int)$t['customer_id'] : null, 'connection_id' => $t['connection_id'] ? (int)$t['connection_id'] : null, 'reason' => $why], $lines);
             return $result;
+        });
+    }
+
+    /** The people on a ticket, the one who does it now first. @return int[] */
+    private static function crewIds(int $id, ?int $first): array
+    {
+        return array_values(array_unique(array_filter([$first, ...array_column(self::crews([$id])[$id] ?? [], 'id')])));
+    }
+
+    /** The money is in: nothing is left to do on the ticket. */
+    public static function finishCollection(Request $r, int $id, string $bill, ?int $employeeId): void
+    {
+        $t = Vv::lock('tickets', $id, 'Ticket');
+        if ($t['kind'] !== 'collection' || !in_array($t['status'], ['new', 'assigned', 'accepted'], true)) return;
+        $now = date('Y-m-d H:i:s');
+        Database::update('tickets', ['status' => 'closed', 'accepted_at' => $t['accepted_at'] ?? $now, 'accepted_by_employee_id' => $t['accepted_by_employee_id'] ?? $employeeId, 'resolved_at' => $now, 'closed_at' => $now, 'finished_by' => $employeeId, 'found' => "Collected, bill $bill"], ['id' => $id]);
+        self::log($id, "Collected, bill $bill", Vv::userName($r));
+    }
+
+    /** What a recovery has to bring back: the ONT we know of, and the other words of the list. */
+    private static function listRecovery(int $id, array $k): void
+    {
+        $put = static fn(string $label, string $make = '', string $mac = '') => Database::insert('recovery_items', ['tenant_id' => Vv::tenant(), 'ticket_id' => $id, 'label' => $label, 'make' => $make, 'mac' => $mac]);
+        $units = Database::fetchAll("SELECT COALESCE(p.name, m.name) AS name, m.make, m.mac_address FROM machines m LEFT JOIN products p ON p.id = m.product_id WHERE m.tenant_id = ? AND m.connection_id = ? AND m.status = 'active' ORDER BY m.id", [Vv::tenant(), (int)$k['id']]);
+        foreach ($units as $u) $put($u['name'], $u['make'], $u['mac_address']);
+        $known = array_column($units, 'mac_address');
+        foreach (Database::fetchAll("SELECT label FROM list_options WHERE tenant_id = ? AND list_key = 'recovery_item' AND is_active = 1 ORDER BY sort, id", [Vv::tenant()]) as $w) {
+            if (strcasecmp($w['label'], 'ONT') === 0) { if (!$units || ($k['mac'] !== '' && !in_array($k['mac'], $known, true))) $put('ONT', $k['make'], $k['mac']); }
+            else $put($w['label']);
+        }
+    }
+
+    public static function recoveryItems(int $id): array
+    {
+        return array_map(static fn(array $x): array => ['id' => (int)$x['id'], 'label' => $x['label'], 'make' => $x['make'], 'mac' => $x['mac'], 'qty' => (float)$x['qty'], 'recovered' => $x['recovered'] === null ? null : (bool)$x['recovered'], 'reason' => $x['reason'], 'return_id' => $x['return_id'] === null ? null : (int)$x['return_id'], 'return_no' => $x['return_no'], 'return_status' => $x['return_status']],
+            Database::fetchAll('SELECT i.*, r.return_no, r.status AS return_status FROM recovery_items i LEFT JOIN item_returns r ON r.id = i.return_id WHERE i.tenant_id = ? AND i.ticket_id = ? ORDER BY i.id', [Vv::tenant(), $id]));
+    }
+
+    /**
+     * Every item is ticked as recovered, or has a reason why not. What came along is in the technician's name until the
+     * store receives it, and the connection is disconnected.
+     */
+    public static function finishRecovery(Request $r, int $id, array $b, ?int $employeeId): void
+    {
+        $said = []; foreach ((array)($b['items'] ?? []) as $x) if (is_array($x) && !empty($x['id'])) $said[(int)$x['id']] = $x;
+        Vv::save(function () use ($r, $id, $said, $employeeId): void {
+            $t = Vv::lock('tickets', $id, 'Ticket');
+            self::assertOpen($t);
+            if ($t['kind'] !== 'recovery') Response::error('This is not a recovery ticket', 409);
+            if (!$t['assigned_employee_id'] && !$employeeId) Response::error('Give the ticket to staff first', 409);
+            $crew = self::crewIds($id, $employeeId); $c = ['staff' => $crew, 'ticket_id' => $id, 'customer_id' => (int)$t['customer_id'], 'connection_id' => (int)$t['connection_id']]; $got = 0;
+            foreach (self::recoveryItems($id) as $i) {
+                $x = $said[$i['id']] ?? []; $yes = $x['recovered'] ?? null;
+                if ($yes === null || $yes === '') Vv::fail('items', "Tick {$i['label']}: recovered or not");
+                if (!filter_var($yes, FILTER_VALIDATE_BOOLEAN)) {
+                    $why = Vv::text($x, 'reason', "The reason for {$i['label']}", 255, true);
+                    Database::update('recovery_items', ['recovered' => 0, 'reason' => $why], ['id' => $i['id']]);
+                    continue;
+                }
+                $mac = $i['mac'] !== '' ? $i['mac'] : Connections::mac($x); $got++;
+                $unit = $mac !== '' ? Database::fetch("SELECT * FROM machines WHERE tenant_id = ? AND mac_address = ? AND status = 'active' LIMIT 1", [Vv::tenant(), $mac]) : null;
+                $ret = Materials::expect($r, $c, $unit ?: null, ['item_name' => $i['label'], 'make' => $i['make'] ?: ($unit['make'] ?? ''), 'mac' => $mac, 'qty' => $i['qty'], 'product_id' => $unit['product_id'] ?? null, 'reason' => 'recovery']);
+                Database::update('recovery_items', ['recovered' => 1, 'mac' => $mac, 'return_id' => $ret], ['id' => $i['id']]);
+            }
+            $now = date('Y-m-d H:i:s');
+            // Nothing came back: there is nothing for the store to receive.
+            Database::update('tickets', ['status' => $got ? 'fixed' : 'closed', 'resolved_at' => $now, 'closed_at' => $got ? null : $now, 'accepted_at' => $t['accepted_at'] ?? $now, 'accepted_by_employee_id' => $t['accepted_by_employee_id'] ?? $crew[0] ?? null, 'finished_by' => $employeeId ?? $crew[0] ?? null, 'found' => $got ? "$got items collected" : 'Nothing could be collected'], ['id' => $id]);
+            Database::update('customer_connections', ['status' => 'disconnected', 'disconnected_on' => date('Y-m-d'), 'disconnect_on' => null], ['id' => (int)$t['connection_id']]);
+            Connections::note((int)$t['customer_id'], (int)$t['connection_id'], 'disconnected', "Disconnected, items collected with {$t['ticket_number']}", Vv::userName($r));
+            Connections::syncCustomer((int)$t['customer_id']);
+            self::log($id, $got ? "$got items collected" : 'Nothing could be collected', Vv::userName($r));
         });
     }
 

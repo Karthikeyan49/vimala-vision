@@ -613,6 +613,32 @@ $router->get('/admin/plans/{id}',                      [AdminPlanController::cla
 $router->put('/admin/plans/{id}',                      [AdminPlanController::class, 'update'], 'admin');
 
 // Tickets
+// The technician's phone, and collections
+$router->get('/admin/tech/today', [AdminTechController::class, 'today'], 'admin');
+$router->get('/admin/tech/done', [AdminTechController::class, 'done'], 'admin');
+$router->get('/admin/tech/tickets/{id}', [AdminTechController::class, 'showTicket'], 'admin');
+$router->post('/admin/tech/tickets/{id}/accept', [AdminTechController::class, 'accept'], 'admin');
+$router->post('/admin/tech/tickets/{id}/photos', [AdminTechController::class, 'addPhoto'], 'admin');
+$router->get('/admin/tech/tickets/{id}/photos/{photo_id}', [AdminTechController::class, 'photo'], 'admin');
+$router->post('/admin/tech/tickets/{id}/finish', [AdminTechController::class, 'finish'], 'admin');
+$router->get('/admin/tech/jobs/{id}', [AdminTechController::class, 'showJob'], 'admin');
+$router->post('/admin/tech/jobs/{id}/install', [AdminTechController::class, 'install'], 'admin');
+$router->get('/admin/tech/materials', [AdminTechController::class, 'materials'], 'admin');
+$router->get('/admin/tech/items', [AdminTechController::class, 'items'], 'admin');
+$router->post('/admin/tech/items/ask', [AdminTechController::class, 'askItems'], 'admin');
+$router->get('/admin/tech/collect', [AdminTechController::class, 'collect'], 'admin');
+$router->get('/admin/tech/collect/{id}', [AdminTechController::class, 'collectOpen'], 'admin');
+$router->post('/admin/tech/collect/{id}', [AdminTechController::class, 'takePayment'], 'admin');
+$router->get('/admin/tech/bills/{id}', [AdminTechController::class, 'bill'], 'admin');
+$router->get('/admin/tech/attendance', [AdminTechController::class, 'attendance'], 'admin');
+$router->post('/admin/tech/attendance/punch', [AdminTechController::class, 'punch'], 'admin');
+$router->get('/admin/collections', [AdminCollectionController::class, 'index'], 'admin');
+$router->post('/admin/collections', [AdminCollectionController::class, 'store'], 'admin');
+$router->get('/admin/collections/open/{connection_id}', [AdminCollectionController::class, 'open'], 'admin');
+$router->post('/admin/collections/months/{id}/remove', [AdminCollectionController::class, 'removeMonth'], 'admin');
+$router->get('/admin/collections/{id}', [AdminCollectionController::class, 'show'], 'admin');
+$router->post('/admin/collections/{id}/cancel', [AdminCollectionController::class, 'cancel'], 'admin');
+
 // New connections, shifting, daily upload, indents
 $router->get('/admin/new-connections', [AdminConnectionJobController::class, 'index'], 'admin');
 $router->post('/admin/new-connections', [AdminConnectionJobController::class, 'store'], 'admin');
