@@ -26,7 +26,7 @@ export function sideBySide(now: Line[], before: Line[], side: Line["side"]) {
   return keys.map((key) => { const a = now.find((l) => l.key === key); const b = before.find((l) => l.key === key); return { key, label: (a ?? b)!.label, url: (a ?? b)!.url, now: a ? a.amount : 0, before: b ? b.amount : 0 }; });
 }
 
-const Money = ({ v, strong }: { v: number | null; strong?: boolean }) => v === null ? <span className="text-warning">Not known yet</span> : <span className={cn("tabular-nums", strong && "font-semibold", v < 0 && "text-destructive")}>{inr(v)}</span>;
+const Money = ({ v, strong }: { v: number | null; strong?: boolean }) => v === null ? <span className="text-warning">Not known yet</span> : <span className={cn("tabular-nums", strong && "font-semibold", strong && v < 0 && "text-destructive")}>{inr(v)}</span>;
 
 /** One half of the statement: its lines, then its total. On a phone the month before is left out. */
 function Rows({ title, rows, total, before }: { title: string; rows: ReturnType<typeof sideBySide>; total: number | null; before: number | null }) {

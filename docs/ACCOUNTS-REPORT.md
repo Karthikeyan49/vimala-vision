@@ -101,8 +101,8 @@ The pages show the same figures. To see it yourself, load it into an empty local
 
 ## Tested
 
-- `npm run typecheck`: 0 errors. `npm test`: 157 pass. `npm run build`: OK.
-- `php backend/tests/run.php`: 454 checks pass on MariaDB 10.11 and on MySQL 8.0. The new files are `20-accounts`, `21-messages` and `22-photo-cleanup`: totals, share split, a new share in the middle of a month, one bill with two services, cancelled entries, GST rounding, month limits, real bills and handovers, roles, photo dates.
+- `npm run typecheck`: 0 errors. `npm test`: 161 pass. `npm run build`: OK.
+- `php backend/tests/run.php`: 478 checks pass on MariaDB 10.11 and on MySQL 8.0. The new files are `20-accounts`, `21-messages` and `22-photo-cleanup`: totals, share split, a new share in the middle of a month, one bill with two services, cancelled entries, GST rounding, month limits, real bills and handovers, roles, photo dates.
 - `install.sql` loads into an empty database. `020_accounts_messages.sql` loads on top of an older one, twice, with no change the second time. Both on MariaDB and MySQL.
 - In Chromium at 1440 and 390 wide, by clicking: expense with photo and its cancelling, move money, change a share, pay a supplier and cancel it, GST Excel file (opened and read), send with the test sender, photo download and clean-up. No page error, no sideways scrolling.
 - As Owner, Accounts, Office, Store and Technician: those who may not open a page are sent away, and the server refuses the request.
@@ -119,7 +119,7 @@ The pages show the same figures. To see it yourself, load it into an empty local
 
 1. **Our share of online recharges counts as income** on the day the customer paid, also before the provider pays us. It has its own line in Profit & Loss.
 2. **Installation charges on a bill are fully ours**, as in the other part of the system. Only recharges are split.
-3. **Profit & Loss counts what was earned and bought**, not what was paid. Goods count on the day of the order. The value of goods still in the store is not taken off.
+3. **Profit & Loss counts what was earned and bought**, not what was paid. Goods count on the day of the order. An old item given back to the supplier at half price makes the costs smaller. The value of goods still in the store is not taken off.
 4. **GST is inside all Profit & Loss amounts.** GST paid to the government is entered as an expense.
 5. **CGST and SGST are always equal**, so an amount before GST can differ by one paisa from another way of rounding.
 6. **The purchase register uses the day the goods were received**, with the supplier's own bill number.

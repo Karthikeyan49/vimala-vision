@@ -153,6 +153,7 @@ $pl = T::get($A, "/admin/profit-loss?$M"); $l = array_column($pl['lines'], 'amou
 T::same('income 7,880.00', 7880, $pl['income']); T::same('costs 5,090.50', 5090.5, $pl['costs']); T::same('profit 2,789.50', 2789.5, $pl['profit']);
 T::ok('the full collection is shown but is not income', $pl['collected'] === 12423 && $l['share-RailWire'] === 5635.6 && $l['own'] === 590 && $l['sales'] === 354 && $l['purchases'] === 2360 && $l['expense-Salary'] === 800, $l);
 T::same('October: only 400.00', 400, T::get($A, '/admin/profit-loss?month=2026-10')['profit']);
+T::sql("INSERT INTO item_returns (return_no, item_name, status, amount, done_on) VALUES ('ACC-RET', 'Old ONT', 'exchanged', 450, '2026-10-15')"); $o = T::get($A, '/admin/profit-loss?month=2026-10'); T::same('an old item given back for 450 makes the costs smaller', [-450, 850], [$o['costs'], $o['profit']]); T::sql("DELETE FROM item_returns WHERE return_no = 'ACC-RET'");
 T::same('the year table has the same profit', 2789.5, array_column($pl['year'], 'profit', 'month')['2026-11']);
 
 // ── GST ───────────────────────────────────────────────────────────────────────

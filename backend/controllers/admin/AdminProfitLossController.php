@@ -36,6 +36,8 @@ class AdminProfitLossController
         $add('income', 'sales', 'Items sold', (float)Database::fetch('SELECT COALESCE(SUM(' . AdminMptvSaleController::totalSql() . "), 0) AS a FROM mptv_sales s WHERE s.tenant_id = ? AND s.status IN ('confirmed','invoiced','closed') AND s.sold_on BETWEEN ? AND ?", $p)['a'], '/sales');
         foreach (Database::fetchAll("SELECT type, SUM(amount) AS a FROM other_incomes WHERE tenant_id = ? AND status = 'posted' AND income_on BETWEEN ? AND ? GROUP BY type ORDER BY a DESC", $p) as $i) $add('income', 'income-' . $i['type'], $i['type'], (float)$i['a'], '/other-income');
         $add('cost', 'purchases', 'Purchases from suppliers', (float)Database::fetch("SELECT COALESCE(SUM(amount), 0) AS a FROM mptv_vendor_ledger WHERE tenant_id = ? AND kind = 'purchase' AND entry_date BETWEEN ? AND ?", $p)['a'], '/inventory/purchases');
+        // An old ONT exchanged with the supplier: we owe them less, so the purchases cost less.
+        $add('cost', 'exchanged', 'Old items given back to suppliers', -(float)Database::fetch("SELECT COALESCE(SUM(amount), 0) AS a FROM item_returns WHERE tenant_id = ? AND status = 'exchanged' AND done_on BETWEEN ? AND ?", $p)['a'], '/returns');
         foreach (Database::fetchAll("SELECT type, SUM(amount) AS a FROM expenses WHERE tenant_id = ? AND status = 'posted' AND expense_on BETWEEN ? AND ? GROUP BY type ORDER BY a DESC", $p) as $e) $add('cost', 'expense-' . $e['type'], $e['type'], (float)$e['a'], '/expenses');
         $total = static fn(string $side): float => round(array_sum(array_map(static fn($l) => $l['side'] === $side ? (float)$l['amount'] : 0.0, $lines)), 2);
         $income = $missing ? null : $total('income'); $costs = $total('cost');
