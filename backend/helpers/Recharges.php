@@ -82,7 +82,6 @@ final class Recharges
             if (!empty($l['recharge_id'])) self::paid((int)$l['recharge_id'], (float)$l['amount'], $c['collected_on'], $staff !== null ? 'staff' : 'office');
         }
         $name = (string)(Database::fetch('SELECT name FROM customers WHERE id = ?', [$c['customer_id']])['name'] ?? '');
-        if (!$with) Money::post($r, Money::accountFor($c['method']), $c['collected_on'], 'in', $amount, 'collection', $id, $no, $name, Money::METHODS[$c['method']]);
         Connections::note($c['customer_id'], $c['connection_id'], 'payment', Vv::inr($amount) . ' collected by ' . Money::METHODS[$c['method']] . ", bill $no", Vv::userName($r));
         Vv::audit($r, 'collect', 'collections', $id, null, ['bill' => $no, 'amount' => $amount, 'method' => $c['method']]);
         return $id;
@@ -106,7 +105,6 @@ final class Recharges
             if ($c['handover_id']) Response::error('The cash of this bill was handed over already. Cancel that handover first.', 409);
             foreach (Database::fetchAll('SELECT * FROM collection_lines WHERE collection_id = ?', [$id]) as $l) if ($l['recharge_id']) self::paid((int)$l['recharge_id'], -(float)$l['amount'], null, '');
             Database::update('collections', ['status' => 'cancelled', 'with_staff' => 0, 'cancel_reason' => $reason, 'cancelled_by' => Vv::userId($r), 'cancelled_at' => date('Y-m-d H:i:s')], ['id' => $id]);
-            Money::reverse($r, 'collection', $id, $reason);
             Connections::note((int)$c['customer_id'], $c['connection_id'] ? (int)$c['connection_id'] : null, 'payment', "Bill {$c['receipt_no']} cancelled: $reason", Vv::userName($r));
             Vv::audit($r, 'cancel', 'collections', $id, ['amount' => $c['amount']], ['reason' => $reason]);
         });

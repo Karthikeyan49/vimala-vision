@@ -55,10 +55,9 @@ class AdminHandoverController
             $sum = round(array_sum(array_column($rows, 'amount')), 2);
             if (abs($sum - $counted) > 0.004) Vv::fail('counted', 'The bills come to ' . Vv::inr($sum) . ', but ' . Vv::inr($counted) . ' was counted. Tick only the bills whose cash is here.');
             foreach ($rows as $x) if ($x['collected_on'] > $on) Vv::fail('handed_on', "Bill {$x['receipt_no']} is from " . Vv::show($x['collected_on']));
-            $account = Money::accountFor('cash');
+            $account = Books::accountOf(Books::methodRules(), 'cash', $on); if (!$account) Response::error('Add a cash account under Cash and bank first', 409);
             [$id, $no] = Mptv::insertWithCode('cash_handovers', 'handover_no', 'HO', Vv::tenant(), ['tenant_id' => Vv::tenant(), 'employee_id' => $e, 'amount' => $sum, 'handed_on' => $on, 'account_id' => $account, 'note' => $note, 'received_by' => Vv::userId($r)]);
             Database::execute('UPDATE collections SET with_staff = 0, handover_id = ? WHERE id IN (' . implode(',', $ids) . ')', [$id]);
-            Money::post($r, $account, $on, 'in', $sum, 'handover', $id, $no, $emp['name'], count($rows) . ' bills');
             Vv::audit($r, 'receive', 'cash_handovers', $id, null, ['amount' => $sum, 'bills' => $ids]);
             return $id;
         });
@@ -74,7 +73,6 @@ class AdminHandoverController
             if ($x['status'] === 'cancelled') Response::error('This handover is cancelled already', 409);
             Database::update('cash_handovers', ['status' => 'cancelled', 'note' => mb_substr(trim($x['note'] . " Cancelled: $why"), 0, 255)], ['id' => $id]);
             Database::execute('UPDATE collections SET with_staff = 1, handover_id = NULL WHERE handover_id = ?', [$id]);
-            Money::reverse($r, 'handover', $id, $why);
             Vv::audit($r, 'cancel', 'cash_handovers', $id, ['amount' => $x['amount']], ['reason' => $why]);
         });
         Response::success(self::one($id), 'Handover cancelled. The cash is with the staff again.');

@@ -1,116 +1,133 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CalendarDays, FilePlus2, FileText, Plus, ReceiptText, UserRound, Wallet } from "lucide-react";
+import { Ban, Banknote, CalendarDays, Camera, IndianRupee, Pencil, Percent, Plus, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
-import { Screen } from "@/components/erp/Screen";
-import { DrawerSection, Facts, RecordDrawer } from "@/components/erp/RecordDrawer";
-import { RecordRoute } from "@/components/erp/recordSurface";
-import { FormPage } from "@/components/erp/FormPage";
+import { FormDialog } from "@/components/erp/FormDialog";
 import { FormSummary } from "@/components/erp/FormSections";
+import { FormPageLoading, FormRoute, useRouteForm } from "@/components/erp/formSurface";
 import { PhotoInput, PhotoTile } from "@/components/erp/PhotoTile";
 import { RecordPicker, WordSelect } from "@/components/erp/Pickers";
-import { DateInput, DateRangeInput, FieldGroup, MoneyInput } from "@/components/forms";
+import { DrawerSection, Facts, RecordDrawer } from "@/components/erp/RecordDrawer";
+import { RecordRoute } from "@/components/erp/recordSurface";
+import { Screen, TabbedList } from "@/components/erp/Screen";
+import { CodeInput, DateInput, DateRangeInput, FieldGroup, MoneyInput, PercentInput, ReadonlyValue } from "@/components/forms";
 import { Field } from "@/components/list/Field";
 import { ListExport } from "@/components/list/ListExport";
 import { ListShell } from "@/components/list/ListShell";
+import { ListTabs } from "@/components/list/ListTabs";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRecord } from "@/hooks/useRecord";
 import { useServerList } from "@/hooks/useServerList";
 import { api, listFetcher } from "@/lib/api/admin";
 import { errorMessage } from "@/lib/api/errors";
-import { askReason } from "@/lib/confirm";
 import { formatDate, formatDateTime, inr, todayIso } from "@/lib/format";
 import { compressImage } from "@/lib/image";
+import { AccountSelect, cancelEntry, entryTabs, madeBy, type EntrySummary, type GstSplit, type People } from "./shared";
 
-interface Row { id: number; no: string; type: string; amount: number; on: string; account_id: number; account: string; who: string; note: string; status: "posted" | "cancelled"; cancel_reason: string; by_name: string | null; created_at: string; gst_amount?: number; gstin?: string; bill_no?: string; employee_id?: number | null; staff?: string | null; photo_id?: number | null }
-interface Sum { total: number; by_type: { type: string; amount: number; count: number }[] }
-/** Expenses and other income are the same page in two directions. */
-const KIND = {
-  expense: { api: "/admin/expenses", url: "/expenses", module: "expenses", code: "AC-02", title: "Expenses", one: "expense", icon: ReceiptText, list: "expense_type", who: "Paid to", account: "Paid from", about: "What the office spends: salary, rent, fuel and more. Items for the store go through a purchase order." },
-  income: { api: "/admin/other-income", url: "/other-income", module: "other_income", code: "AC-03", title: "Other income", one: "other income", icon: FilePlus2, list: "income_type", who: "Received from", account: "Received into", about: "Money that is not a recharge, an installation or a sale: scrap, repairs, commission and more." },
-} as const;
-type Kind = keyof typeof KIND;
-const fetchers = { expense: listFetcher<Row, Sum>(KIND.expense.api), income: listFetcher<Row, Sum>(KIND.income.api) };
+interface Expense { id: number; expense_no: string; type: string; amount: number; expense_on: string; account_id: number; account_name: string; note: string; paid_to: string; employee_id: number | null; staff_name: string | null; bill_no: string; gstin: string; gst_rate: number | null; status: "posted" | "cancelled"; photos: number }
+type ExpenseDetail = Omit<Expense, "photos"> & People & { gst: GstSplit | null; photos: { id: number; taken_at: string; removed: boolean }[] };
 
-function MoneyList({ kind }: { kind: Kind }) {
-  const k = KIND[kind]; const { canEdit } = useAuth(); const list = useServerList(fetchers[kind], { defaultSort: "date", defaultDir: "desc", filterKeys: ["type", "from", "to", "account_id"], byService: false });
+const fetchExpenses = listFetcher<Expense, EntrySummary>("/admin/expenses");
+
+export default function Expenses() {
+  const { canEdit } = useAuth();
+  const list = useServerList(fetchExpenses, { defaultSort: "date", defaultDir: "desc", filterKeys: ["status", "type", "from", "to"], defaultFilters: { status: "posted" }, tabKeys: ["status"], byService: false });
   return (
-    <Screen code={k.code} title={k.title} description={k.about}
-      actions={<>{canEdit(k.module) && <Button asChild><Link to={`${k.url}/new`}><Plus className="h-4 w-4" /> Add {k.one}</Link></Button>}
-        <ListExport list={list} spec={{ key: k.module, title: k.title, columns: [["no", "Number", (x) => x.no], ["date", "Date", (x) => formatDate(x.on)], ["type", "Type", (x) => x.type], ["who", k.who, (x) => x.who], ["amount", "Amount", (x) => (x.status === "posted" ? x.amount : 0)], ...(kind === "expense" ? [["gst", "GST in it", (x: Row) => x.gst_amount ?? 0] as [string, string, (x: Row) => number], ["bill", "Bill number", (x: Row) => x.bill_no ?? ""] as [string, string, (x: Row) => string]] : []), ["account", k.account, (x) => x.account], ["note", "Note", (x) => x.note], ["status", "Status", (x) => (x.status === "posted" ? "" : "Cancelled")]] }} /></>}>
-      <ListShell list={list} rowHref={(x) => `${k.url}/${x.id}`} searchPlaceholder={`Number, ${k.who.toLowerCase()} or note…`} itemLabel={k.title.toLowerCase()} empty={`No ${k.title.toLowerCase()} yet`} rowLabel={(x) => x.no}
-        mainFilter={<WordSelect list={k.list} value={list.filters.type} onChange={(v) => list.setFilter("type", v)} placeholder="All types" clearable aria-label="Type" />}
-        moreFilters={<><Field label="Dates"><DateRangeInput from={list.filters.from} to={list.filters.to} onChange={(a, b) => { list.setFilter("from", a); list.setFilter("to", b); }} /></Field><Field label={k.account}><RecordPicker kind="account" create={false} value={list.filters.account_id} clearLabel="All accounts" onChange={(o) => list.setFilter("account_id", String(o?.value ?? ""))} /></Field></>}
-        columns={[
-          { key: "no", label: "Number", sortKey: "number", render: (x) => <span className="whitespace-nowrap"><span className="font-medium text-foreground">{x.no}</span></span> }, { key: "date", label: "Date", sortKey: "date", render: (x) => formatDate(x.on) },
-          { key: "type", label: "Type", sortKey: "type", render: (x) => x.type }, { key: "who", label: k.who, sortKey: "who", render: (x) => <>{x.who || "—"}{x.note && <small className="block max-w-64 truncate text-xs text-muted-foreground">{x.note}</small>}</> },
-          { key: "account", label: k.account, minor: true, render: (x) => x.account }, { key: "amount", label: "Amount", sortKey: "amount", align: "right", render: (x) => (x.status === "cancelled" ? <><s className="text-muted-foreground">{inr(x.amount)}</s><small className="block text-xs text-destructive">Cancelled</small></> : inr(x.amount)) },
-        ]} />
-      {list.summary && list.summary.total > 0 && <p className="mt-3 text-right text-sm text-muted-foreground">Total of these, without cancelled ones: <span className="font-semibold text-foreground">{inr(list.summary.total)}</span></p>}
+    <Screen code="AC-02" title="Expenses" description="What the company spends: rent, fuel, salaries, repairs. Goods for the store are bought on Purchase orders and paid on Supplier payments." subtitle={list.summary ? `${inr(list.summary.amount)} spent in this list` : undefined}
+      actions={<>{canEdit("expenses") && <Button asChild><Link to="/expenses/new"><Plus className="h-4 w-4" /> Add expense</Link></Button>}
+        <ListExport list={list} spec={{ key: "expenses", title: "Expenses", columns: [["no", "Number", (e) => e.expense_no], ["date", "Date", (e) => formatDate(e.expense_on)], ["type", "Type", (e) => e.type], ["to", "Paid to", (e) => e.staff_name ?? e.paid_to], ["note", "Note", (e) => e.note], ["from", "Paid from", (e) => e.account_name], ["bill", "Bill number", (e) => e.bill_no], ["gstin", "GSTIN", (e) => e.gstin], ["gst", "GST %", (e) => e.gst_rate], ["amount", "Amount", (e) => e.amount], ["status", "Status", (e) => (e.status === "posted" ? "Saved" : "Cancelled")]] }} /></>}>
+      <TabbedList>
+        <ListTabs ariaLabel="Status" value={list.filters.status} onValueChange={(v) => list.setFilter("status", v)} tabs={entryTabs(list.summary)} />
+        <ListShell list={list} rowHref={(e) => `/expenses/${e.id}`} rowLabel={(e) => e.expense_no} searchPlaceholder="Number, note, paid to or bill…" itemLabel="expenses" empty="No expenses here"
+          mainFilter={<><WordSelect list="expense_type" value={list.filters.type} placeholder="All types" aria-label="Type" clearable onChange={(v) => list.setFilter("type", v)} />
+            <DateRangeInput from={list.filters.from} to={list.filters.to} presets={["month", "lastMonth"]} onChange={(from, to) => list.setFilters({ from, to })} /></>}
+          columns={[
+            { key: "number", label: "Expense", sortKey: "number", render: (e) => <span className="font-medium text-foreground">{e.expense_no}</span> },
+            { key: "date", label: "Date", sortKey: "date", render: (e) => formatDate(e.expense_on) }, { key: "type", label: "Type", sortKey: "type", render: (e) => e.type },
+            { key: "note", label: "Note", render: (e) => { const to = e.staff_name ?? e.paid_to; return <>{e.note || to || "—"}{e.note && to && <small className="block text-xs text-muted-foreground">{to}</small>}</>; } }, { key: "from", label: "Paid from", render: (e) => e.account_name },
+            { key: "photo", label: "Bill photo", minor: true, render: (e) => (e.photos ? <Camera className="h-4 w-4 text-muted-foreground" aria-label="Has a photo" /> : "—") }, { key: "amount", label: "Amount", sortKey: "amount", align: "right", render: (e) => <span className={e.status === "cancelled" ? "text-muted-foreground line-through" : "font-medium"}>{inr(e.amount)}</span> },
+          ]} />
+      </TabbedList>
     </Screen>
   );
 }
 
-function MoneyForm({ kind }: { kind: Kind }) {
-  const k = KIND[kind]; const navigate = useNavigate(); const [errors, setErrors] = useState<Record<string, string>>({}); const [account, setAccount] = useState(""); const [photo, setPhoto] = useState<File | null>(null);
-  const [form, setForm] = useState({ type: "", amount: "", on: todayIso(), account_id: "", who: "", note: "", gst_amount: "", gstin: "", bill_no: "", employee_id: null as number | null }); const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
+const blank = () => ({ type: "", amount: "", expense_on: todayIso(), account_id: "", account_name: "", note: "", paid_to: "", employee_id: "", bill_no: "", gstin: "", gst_rate: "" });
+type Form = ReturnType<typeof blank>;
+
+export function ExpenseFormPage() {
+  const navigate = useNavigate();
+  const { editId, form, setForm, error, dirty } = useRouteForm({ blank, load: async (id) => { const e = (await api.get<ExpenseDetail>(`/admin/expenses/${id}`)).data; return { type: e.type, amount: String(e.amount), expense_on: e.expense_on, account_id: String(e.account_id), account_name: e.account_name, note: e.note, paid_to: e.paid_to, employee_id: e.employee_id ? String(e.employee_id) : "", bill_no: e.bill_no, gstin: e.gstin, gst_rate: e.gst_rate === null ? "" : String(e.gst_rate) }; } });
+  if (!form) return <FormPageLoading error={error} what="the expense" />;
+  const back = editId ? `/expenses/${editId}` : "/expenses";
+  return <FormRoute backTo={back} backLabel={editId ? "Expense" : "Expenses"} dirty={dirty}><ExpenseForm id={editId} form={form as Form} set={(p) => setForm((f) => ({ ...f!, ...p }))} onClose={() => navigate(back)} onSaved={(id) => setTimeout(() => navigate(`/expenses/${id}`, { replace: true }), 0)} /></FormRoute>;
+}
+
+function ExpenseForm({ id, form, set, onClose, onSaved }: { id: number | null; form: Form; set: (p: Partial<Form>) => void; onClose: () => void; onSaved: (id: number) => void }) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [photo, setPhoto] = useState<File | null>(null);
+  const rate = Number(form.gst_rate) || 0; const amount = Number(form.amount) || 0;
   return (
-    <FormPage title={`New ${k.one}`} icon={k.icon} backTo={k.url} backLabel={k.title} submitLabel={`Save ${k.one}`} onCancel={() => navigate(k.url)} onFieldErrors={setErrors}
-      onSubmit={async ({ idempotencyKey, confirmed }) => {
-        setErrors({}); const r = await api.post<Row>(k.api, { ...form, confirm: confirmed }, { idempotencyKey });
-        // The expense is saved by now. A photo that fails is said, and can be added on its page.
-        if (photo) try { await sendPhoto(r.data.id, photo); } catch (e) { toast.error(`The photo was not saved: ${errorMessage(e)}`); }
-        setTimeout(() => navigate(`${k.url}/${r.data.id}`, { replace: true }), 0); return r;
-      }}
-      summary={<FormSummary rows={[{ label: "Type", value: form.type || "—" }, { label: "Date", value: formatDate(form.on) }, { label: k.account, value: account || "—" }, ...(Number(form.gst_amount) > 0 ? [{ label: "GST in it", value: inr(form.gst_amount) }] : []), { label: "Amount", value: inr(form.amount || 0), strong: true }]} />}>
-      <FieldGroup title={kind === "expense" ? "Expense" : "Income"}>
-        <Field label="Type" required error={errors.type}><WordSelect list={k.list} value={form.type} onChange={(type) => set({ type })} /></Field>
-        <Field label="Amount" required error={errors.amount}><MoneyInput value={form.amount} onChange={(amount) => set({ amount })} /></Field>
-        <Field label="Date" required error={errors.on}><DateInput value={form.on} max={todayIso()} onChange={(on) => set({ on })} presets={["today", "yesterday"]} /></Field>
-        <Field label={k.account} required error={errors.account_id}><RecordPicker kind="account" create={false} value={form.account_id} onChange={(o) => { set({ account_id: String(o?.value ?? "") }); setAccount(o?.label ?? ""); }} /></Field>
-        <Field label={k.who} error={errors.who}><Input value={form.who} onChange={(e) => set({ who: e.target.value })} /></Field>
-        {kind === "expense" && <Field label="Staff" error={errors.employee_id} hint="For a salary or an advance"><RecordPicker kind="staff" value={form.employee_id} clearLabel={form.employee_id ? "Nobody" : undefined} placeholder="Nobody" onChange={(o) => set({ employee_id: o ? Number(o.value) : null })} /></Field>}
-        <Field label="Note" className="sm:col-span-2"><Textarea rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={id ? "Edit expense" : "New expense"} submitLabel="Save expense" size="lg" onFieldErrors={setErrors}
+      summary={<FormSummary rows={[{ label: "Type", value: form.type || "—" }, { label: "Date", value: formatDate(form.expense_on) }, ...(rate ? [{ label: `GST inside, ${rate}%`, value: inr(amount * rate / (100 + rate)) }] : []), { label: "Amount", value: inr(amount), strong: true }]} />}
+      onSubmit={async ({ idempotencyKey }) => {
+        setErrors({});
+        const r = id ? await api.put<ExpenseDetail>(`/admin/expenses/${id}`, form, { idempotencyKey }) : await api.post<ExpenseDetail>("/admin/expenses", form, { idempotencyKey });
+        if (photo) { try { await sendPhoto(r.data.id, photo); } catch (e) { toast.error(`The expense is saved. The photo is not: ${errorMessage(e)}`); } }
+        onSaved(r.data.id); return r;
+      }}>
+      <FieldGroup title="Expense">
+        <Field label="Type" required error={errors.type}><WordSelect list="expense_type" value={form.type} aria-label="Type" onChange={(type) => set({ type })} /></Field>
+        {id ? <Field label="Amount" hint="To change the amount, date or account, cancel this expense and add it again"><ReadonlyValue>{inr(form.amount)}</ReadonlyValue></Field>
+          : <Field label="Amount" required error={errors.amount}><MoneyInput value={form.amount} onChange={(v) => set({ amount: v })} /></Field>}
+        {id ? <Field label="Date"><ReadonlyValue>{formatDate(form.expense_on)}</ReadonlyValue></Field>
+          : <Field label="Date" required error={errors.expense_on}><DateInput value={form.expense_on} max={todayIso()} presets={["today", "yesterday"]} onChange={(expense_on) => set({ expense_on })} /></Field>}
+        {id ? <Field label="Paid from"><ReadonlyValue>{form.account_name}</ReadonlyValue></Field>
+          : <Field label="Paid from" required error={errors.account_id}><AccountSelect page="expenses" aria-label="Paid from" value={form.account_id} onChange={(account_id) => set({ account_id })} /></Field>}
+        <Field label="Note" error={errors.note} className="sm:col-span-2"><Input value={form.note} maxLength={255} onChange={(e) => set({ note: e.target.value })} /></Field>
+        <Field label="Bill photo" className="sm:col-span-2"><PhotoInput label={photo ? photo.name : "Take or choose a photo"} done={!!photo} onPick={setPhoto} /></Field>
       </FieldGroup>
-      {kind === "expense" && <FieldGroup title="Bill" hint="With the GST filled in, it comes into the purchase register">
+      <FieldGroup title="More details" collapsible summary="Paid to, bill number and GST">
+        <Field label="Paid to staff" error={errors.employee_id} hint="For a salary or an advance"><RecordPicker kind="staff" value={form.employee_id} clearLabel="Not to staff" placeholder="Name" onChange={(o) => set({ employee_id: o?.value ?? "" })} /></Field>
+        {!form.employee_id && <Field label="Paid to" error={errors.paid_to}><Input value={form.paid_to} onChange={(e) => set({ paid_to: e.target.value })} /></Field>}
         <Field label="Bill number" error={errors.bill_no}><Input value={form.bill_no} onChange={(e) => set({ bill_no: e.target.value })} /></Field>
-        <Field label="GST in the amount" error={errors.gst_amount} hint="As the bill says"><MoneyInput value={form.gst_amount} onChange={(gst_amount) => set({ gst_amount })} /></Field>
-        <Field label="Their GSTIN" error={errors.gstin}><Input value={form.gstin} maxLength={15} onChange={(e) => set({ gstin: e.target.value.toUpperCase() })} placeholder="33ABCDE1234F1Z5" /></Field>
-        <Field label="Bill photo"><PhotoInput label={photo ? "Bill photo" : "Add a photo of the bill"} done={!!photo} camera={false} onPick={setPhoto} /></Field>
-      </FieldGroup>}
-    </FormPage>
+        <Field label="Seller's GSTIN" error={errors.gstin}><CodeInput value={form.gstin} onChange={(gstin) => set({ gstin })} length={15} kind="gstin" /></Field>
+        <Field label="GST on the bill" error={errors.gst_rate} hint="Then it is in the purchase register"><PercentInput value={form.gst_rate} onChange={(gst_rate) => set({ gst_rate })} /></Field>
+      </FieldGroup>
+    </FormDialog>
   );
 }
 
-async function sendPhoto(id: number, file: File) { const body = new FormData(); body.append("photo", await compressImage(file)); return api.post<Row>(`/admin/expenses/${id}/photo`, body); }
+async function sendPhoto(id: number, file: File) {
+  const form = new FormData();
+  form.append("photo", await compressImage(file).catch(() => file));
+  return (await api.post<ExpenseDetail>(`/admin/expenses/${id}/photos`, form)).data;
+}
 
-function MoneyPage({ kind }: { kind: Kind }) {
-  const k = KIND[kind]; const id = Number(useParams().id); const { canEdit } = useAuth(); const { data: x, loading, error, setData } = useRecord<Row>(k.api, id); const [busy, setBusy] = useState(false); const edit = canEdit(k.module) && x?.status === "posted";
-  const cancel = async () => { const reason = await askReason({ title: `Cancel ${x?.no}?`, body: `${inr(x?.amount ?? 0)} goes back in the cash and bank book. The entry stays in the list as cancelled.`, submit: `Cancel ${k.one}`, destructive: true }); if (!reason) return; try { const r = await api.post<Row>(`${k.api}/${id}/cancel`, { reason }); setData(r.data); toast.success(r.message); } catch (e) { toast.error(errorMessage(e)); } };
-  const add = async (f: File) => { setBusy(true); try { const r = await sendPhoto(id, f); setData(r.data); toast.success(r.message); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); } };
+export function ExpenseDetailPage() {
+  const id = Number(useParams().id);
+  const { canEdit } = useAuth();
+  const { data: e, loading, error, setData, reload } = useRecord<ExpenseDetail>("/admin/expenses", id);
+  const [busy, setBusy] = useState(false);
+  const live = !!e && e.status === "posted" && canEdit("expenses");
+  const add = async (file: File) => { setBusy(true); try { setData(await sendPhoto(id, file)); toast.success("Photo saved"); } catch (x) { toast.error(errorMessage(x)); } finally { setBusy(false); } };
   return (
-    <RecordRoute backTo={k.url} backLabel={k.title}>
-      <RecordDrawer open onOpenChange={() => undefined} loading={loading && !x} error={error} icon={k.icon} title={x?.type ?? k.title} eyebrow={x?.no} badge={x?.status === "cancelled" && <StatusBadge value="cancelled" />} subtitle={x?.who}
-        facts={x ? [{ icon: CalendarDays, label: "Date", value: formatDate(x.on) }, { icon: Wallet, label: k.account, value: x.account }, { icon: UserRound, label: kind === "expense" && x.staff ? "Staff" : k.who, value: x.staff ?? x.who }, { icon: FileText, label: kind === "expense" ? "Bill number" : "Written by", value: kind === "expense" ? x.bill_no : x.by_name }] : undefined}
-        actions={edit && <Button variant="outline" onClick={() => void cancel()}>Cancel {k.one}</Button>}
-        figures={x ? [{ label: "Amount", value: inr(x.amount), sub: x.status === "cancelled" ? "Cancelled" : x.type, icon: Wallet }, kind === "expense" ? { label: "GST in it", value: inr(x.gst_amount ?? 0), sub: x.gstin || "No GSTIN" } : { label: "Type", value: x.type, sub: x.no }, { label: "Date", value: formatDate(x.on), sub: x.by_name ? `By ${x.by_name}` : "" }, { label: k.account, value: x.account, sub: "Cash and bank" }] : undefined}>
-        {x && <>
-          {x.status === "cancelled" && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">Cancelled: {x.cancel_reason}</p>}
-          {kind === "expense" && <DrawerSection title="Bill photo" aside={false}><div className="flex flex-wrap items-start gap-4">{x.photo_id && <PhotoTile key={x.photo_id} path={`/admin/expenses/${id}/photo/${x.photo_id}`} label="Bill" note={x.bill_no} />}{edit && <PhotoInput label={x.photo_id ? "Take another" : "Add a photo of the bill"} busy={busy} camera={false} onPick={(f) => void add(f)} />}{!x.photo_id && !edit && <p className="text-sm text-muted-foreground">No photo</p>}</div></DrawerSection>}
-          <Facts title="Details" cols={2} items={[[k.who, x.who], ["Note", x.note], ["Written by", x.by_name], ["Saved on", formatDateTime(x.created_at)]]} />
+    <RecordRoute backTo="/expenses" backLabel="Expenses">
+      <RecordDrawer open onOpenChange={() => undefined} loading={loading && !e} error={error} icon={ReceiptText} title={e?.expense_no ?? "Expense"} eyebrow={e?.made_by ? `Saved by ${e.made_by}` : undefined} badge={e && <StatusBadge value={e.status} />} subtitle={e ? [e.type, e.staff_name ?? e.paid_to].filter(Boolean).join(" · ") : undefined}
+        actions={live && <><Button variant="outline" onClick={async () => { if (await cancelEntry(`/admin/expenses/${id}`, "Cancel this expense?")) void reload(); }}><Ban className="h-4 w-4" /> Cancel expense</Button><Button variant="outline" asChild><Link to={`/expenses/${id}/edit`}><Pencil className="h-4 w-4" /> Edit</Link></Button></>}
+        figures={e ? [{ label: "Amount", value: inr(e.amount), sub: e.status === "cancelled" ? "Not counted" : "Counted", icon: IndianRupee }, { label: "Date", value: formatDate(e.expense_on), sub: e.type, icon: CalendarDays }, { label: "Paid from", value: e.account_name, sub: "Cash and bank", icon: Banknote }, { label: "GST inside", value: e.gst ? inr(e.gst.cgst + e.gst.sgst + e.gst.igst) : "None", sub: e.gst ? `${inr(e.gst.taxable)} before GST` : "Not on the bill", icon: Percent }] : undefined}>
+        {e && <>
+          {e.status === "cancelled" && <p className="rounded-lg border bg-muted px-4 py-3 text-sm">Cancelled: {e.cancel_reason}</p>}
+          <DrawerSection title="Bill photo" aside={false}>
+            {e.photos.length > 0 && <div className="mb-3 flex flex-wrap gap-4">{e.photos.map((p, i) => <PhotoTile key={p.id} path={`/admin/expenses/${id}/photos/${p.id}`} label={`Bill ${i + 1}`} note={formatDateTime(p.taken_at)} removed={p.removed} />)}</div>}
+            {live ? <PhotoInput label="Add a photo" busy={busy} onPick={(f) => void add(f)} /> : !e.photos.length && <p className="text-sm text-muted-foreground">No photo</p>}
+          </DrawerSection>
+          <Facts title="Details" cols={2} items={[["Note", e.note], ["Paid to", e.staff_name ?? e.paid_to], ["Bill number", e.bill_no], ["Seller's GSTIN", e.gstin], ["GST", e.gst_rate ? `${e.gst_rate}%` : null], ...madeBy(e)]} />
         </>}
       </RecordDrawer>
     </RecordRoute>
   );
 }
-
-export default function Expenses() { return <MoneyList kind="expense" />; }
-export function ExpenseForm() { return <MoneyForm kind="expense" />; }
-export function ExpensePage() { return <MoneyPage kind="expense" />; }
-export function OtherIncome() { return <MoneyList kind="income" />; }
-export function IncomeForm() { return <MoneyForm kind="income" />; }
-export function IncomePage() { return <MoneyPage kind="income" />; }

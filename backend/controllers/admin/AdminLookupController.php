@@ -17,7 +17,6 @@ class AdminLookupController
         'supplier'   => ['vendors', 'purchase_requests', 'purchase_orders', 'supplier_payments', 'expenses', 'returns', 'products'],
         'item'       => ['products', 'stock', 'indents', 'returns', 'purchase_requests', 'purchase_orders', 'sales', 'tickets', 'new_connections', 'shifting'],
         'ticket'     => ['tickets', 'indents'],
-        'account'    => ['cash_bank', 'expenses', 'other_income', 'provider_share', 'supplier_payments', 'cash_handover', 'profit_loss'],
         'unit'       => ['stock', 'indents', 'returns', 'sales', 'new_connections', 'shifting', 'tickets'],
     ];
 
@@ -87,13 +86,6 @@ class AdminLookupController
         if ($s = Vv::service($r)) { $w .= " AND p.service IN (?, '')"; $p[] = $s; }
         if ($q !== '') { $w .= ' AND p.name LIKE ?'; $p[] = Vv::like($q); }
         return ["p.id AS value, p.name AS label, NULL AS hint, CONCAT('₹', FORMAT(p.amount, 2), ' · ', p.months, IF(p.months = 1, ' month', ' months')) AS meta, NULLIF(p.service, '') AS badge, p.amount, p.months, p.service", "FROM mptv_recharge_plans p WHERE $w", $p, 'p.service, p.amount, p.id'];
-    }
-
-    private function account(Request $r, string $q): array
-    {
-        $w = 'a.tenant_id = ? AND a.is_active = 1'; $p = [Vv::tenant()];
-        if ($q !== '') { $w .= ' AND a.name LIKE ?'; $p[] = Vv::like($q); }
-        return ["a.id AS value, a.name AS label, NULL AS hint, IF(a.kind = 'cash', 'Cash', 'Bank') AS meta, a.kind", "FROM money_accounts a WHERE $w", $p, 'a.sort, a.id'];
     }
 
     private function supplier(Request $r, string $q): array

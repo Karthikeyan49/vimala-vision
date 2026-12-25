@@ -417,7 +417,7 @@ class AdminMptvPurchaseRequestController
         Database::beginTransaction();
         try {
             // Negative: a payment REDUCES what the company owes (see mptv_vendor_ledger).
-            $entryId = VendorLedger::pay($request, $vendorId, $amount, $paidOn, [
+            $entryId = VendorLedger::post($tenantId, $vendorId, 'payment', -abs($amount), $paidOn, [
                 'payment_method'      => $method,
                 'reference'           => trim((string)$request->input('reference', '')),
                 'purchase_request_id' => $id,
@@ -487,14 +487,13 @@ class AdminMptvPurchaseRequestController
                 . ' still outstanding on this purchase', 422);
         }
 
-        Money::enough($request->body(), $account = Money::accountForWords($method), $amount);
-        VendorLedger::pay($request, $vendorId, $amount, $paidOn, [
+        VendorLedger::post($tenantId, $vendorId, 'payment', -abs($amount), $paidOn, [
             'payment_method'      => $method,
             'reference'           => trim((string)$request->input('reference', '')),
             'purchase_request_id' => $id,
             'notes'               => 'Payment against ' . ($pr['pr_number'] ?? ('purchase #' . $id)),
             'created_by'          => (int)($request->user['user_id'] ?? 0) ?: null,
-        ], $account);
+        ]);
 
         Response::success($this->phases($id, $tenantId), 'Payment recorded');
     }

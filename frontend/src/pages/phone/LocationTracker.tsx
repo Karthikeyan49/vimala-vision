@@ -16,7 +16,7 @@ export function worthKeeping(last: Point | null, next: Point): boolean { return 
 
 /**
  * Sends where this phone is, only between the morning and the evening punch, and only while the app is open: a browser
- * cannot do more. The Android app (step 9) goes on when the phone is locked. The server throws away what is outside.
+ * cannot do more. The Android app (step 2 of the plan) goes on when the phone is locked. The server throws away what is outside.
  */
 export function LocationTracker({ working }: { working: boolean }) {
   const [off, setOff] = useState(""); const last = useRef<Point | null>(null);

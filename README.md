@@ -10,7 +10,7 @@ This repository is public. Never commit customer data, portal files, passwords o
 
 ## State
 
-Step 1 of the plan is built on the branch `claude/step-1-base`: see [docs/STEP-1-REPORT.md](docs/STEP-1-REPORT.md). The later features are not built yet.
+Steps 1 and 3 to 8 of the plan are built on the branch `claude/step-1-base`: see [docs/BUILD-REPORT.md](docs/BUILD-REPORT.md) and, for the accounts, [docs/ACCOUNTS-REPORT.md](docs/ACCOUNTS-REPORT.md). The Android test (step 2), importing the customers (step 9) and testing with the client (step 10) are not done.
 
 ## Run on a computer
 

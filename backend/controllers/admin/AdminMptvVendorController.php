@@ -295,15 +295,7 @@ class AdminMptvVendorController
         Response::success(null, 'Vendor deleted');
     }
 
-    /**
-     * Post a payment against a vendor, or correct the balance by hand.
-     *
-     * A payment REDUCES what is owed whichever sign was typed — somebody
-     * entering "5000 paid" means the balance goes down by 5000, and asking a
-     * desk to type a minus sign is how a ledger gets a payment that increases
-     * the debt. An adjustment keeps the sign it was given, because that is the
-     * whole point of an adjustment, and it must say why.
-     */
+    /** Corrects a supplier's balance by hand: the sign is kept as given, and it must say why. */
     public function storeEntry(Request $request): void
     {
         $id       = (int)$request->param('id');
@@ -316,13 +308,9 @@ class AdminMptvVendorController
         );
         if (!$vendor) Response::error('Vendor not found', 404);
 
+        // A payment has one way in, so that it always reaches the cash and bank book and nothing of it gets lost.
         $kind = (string)($body['kind'] ?? 'payment');
-        if (!in_array($kind, ['payment', 'adjustment'], true)) {
-            Response::error('Only a payment or an adjustment can be posted by hand', 422);
-        }
-
-        // Paying is the accounts' work, wherever the button stands.
-        if (!Vv::may($request, 'supplier_payments', 'edit')) Response::error('Your role cannot pay suppliers', 403);
+        if ($kind !== 'adjustment') Response::error('Pay a supplier under Accounts, Supplier payments', 422);
 
         $raw = $body['amount'] ?? 0;
         if (!is_numeric($raw)) Response::error('Amount must be a number', 422);
@@ -330,17 +318,8 @@ class AdminMptvVendorController
         if (!is_finite($amount) || $amount == 0.0) Response::error('Amount cannot be zero', 422);
         if (abs($amount) > 9_999_999_999.99) Response::error('Amount is beyond the supported limit', 422);
 
-        $notes  = trim((string)($body['notes'] ?? ''));
-        $method = trim((string)($body['payment_method'] ?? ''));
-
-        if ($kind === 'payment') {
-            $amount = -abs($amount);
-            if ($method === '') Response::error('Say how the payment was made', 422);
-        } else {
-            if ($notes === '') Response::error('An adjustment has to say why', 422);
-            // A method on an adjustment would read as money having moved.
-            $method = '';
-        }
+        $notes = trim((string)($body['notes'] ?? ''));
+        if ($notes === '') Response::error('An adjustment has to say why', 422);
 
         $date = trim((string)($body['entry_date'] ?? ''));
         if ($date === '') $date = date('Y-m-d');
@@ -348,111 +327,14 @@ class AdminMptvVendorController
         $entryDate = date('Y-m-d', strtotime($date));
         $reference = mb_substr(trim((string)($body['reference'] ?? '')), 0, 60);
         $createdBy = (int)($request->user['user_id'] ?? 0) ?: null;
-        $account = null;
-        if ($kind === 'payment') { $account = !empty($body['account_id']) ? Money::readAccount($body) : Money::accountForWords($method); Money::enough($body, $account, abs($amount)); }
 
-        // A payment can be split across the purchases it settles. Each portion is
-        // one ledger row carrying its purchase_request_id, which is the exact link
-        // the PR reads its "paid" from (paid_total = SUM(-amount) of the ledger
-        // payments pointing at it). No portion may exceed what that purchase still
-        // owes. This is what connects a vendor payment to the purchase order.
-        $allocations = $body['allocations'] ?? null;
-        if ($kind === 'payment' && is_array($allocations) && $allocations !== []) {
-            $prepared = [];
-            $seen     = [];
-            $total    = 0.0;
-            foreach ($allocations as $idx => $a) {
-                $label = 'Allocation ' . ($idx + 1);
-                if (!is_array($a)) Response::error($label . ' is not valid', 422);
-                $prId = (int)($a['purchase_request_id'] ?? 0);
-                $amt  = round((float)($a['amount'] ?? 0), 2);
-                if ($prId <= 0) Response::error($label . ': choose a purchase order', 422);
-                if (isset($seen[$prId])) {
-                    Response::error('The same purchase appears twice — put it on one line', 422);
-                }
-                $seen[$prId] = true;
-                if ($amt <= 0) Response::error($label . ': the amount must be greater than zero', 422);
+        VendorLedger::post($tenantId, $id, $kind, round($amount, 2), $entryDate, [
+            'reference'  => $reference,
+            'notes'      => $notes,
+            'created_by' => $createdBy,
+        ]);
 
-                $pr = Database::fetch(
-                    'SELECT id, pr_number, vendor_id FROM purchase_requests WHERE id = ? AND tenant_id = ? LIMIT 1',
-                    [$prId, $tenantId]
-                );
-                if (!$pr) Response::error($label . ': purchase order not found', 404);
-                if ((int)($pr['vendor_id'] ?? 0) !== $id) {
-                    Response::error($label . ': that purchase order belongs to a different vendor', 422);
-                }
-                $prNo = (string)($pr['pr_number'] ?? ('#' . $prId));
-
-                // Grand total = taxable + the three GST amounts, the same figure
-                // the vendor's own purchase list totals a bill at.
-                $grand = (float)(Database::fetch(
-                    'SELECT COALESCE(SUM(i.amount + i.cgst + i.sgst + i.igst), 0) AS t
-                       FROM purchase_request_items i
-                      WHERE i.purchase_request_id = ? AND i.tenant_id = ?',
-                    [$prId, $tenantId]
-                )['t'] ?? 0);
-                $paid = (float)(Database::fetch(
-                    "SELECT COALESCE(SUM(-amount), 0) AS p FROM mptv_vendor_ledger
-                      WHERE purchase_request_id = ? AND tenant_id = ? AND kind = 'payment'",
-                    [$prId, $tenantId]
-                )['p'] ?? 0);
-                $outstanding = round($grand - $paid, 2);
-                if ($amt - $outstanding > 0.005) {
-                    Response::error(
-                        $prNo . ': only ' . number_format(max(0.0, $outstanding), 2)
-                        . ' is outstanding, so ' . number_format($amt, 2) . ' cannot be paid against it',
-                        422
-                    );
-                }
-
-                $prepared[] = ['pr_id' => $prId, 'amount' => $amt, 'label' => $prNo];
-                $total     += $amt;
-            }
-
-            if ($total > abs($amount) + 0.004) Response::error('The orders come to more than the payment', 422, ['amount' => 'The orders come to more than the payment']);
-
-            Database::beginTransaction();
-            try {
-                foreach ($prepared as $row) {
-                    VendorLedger::pay($request, $id, $row['amount'], $entryDate, [
-                        'payment_method'      => mb_substr($method, 0, 30),
-                        'reference'           => $reference,
-                        'purchase_request_id' => $row['pr_id'],
-                        'notes'               => $notes !== '' ? $notes : ('Payment against ' . $row['label']),
-                        'created_by'          => $createdBy,
-                    ], $account);
-                }
-                // What is more than the chosen orders is an advance: it is paid too, so the book shows what really left.
-                $rest = round(abs($amount) - $total, 2);
-                if ($rest > 0.004) VendorLedger::pay($request, $id, $rest, $entryDate, ['payment_method' => mb_substr($method, 0, 30), 'reference' => $reference, 'notes' => $notes !== '' ? $notes : 'Advance', 'created_by' => $createdBy], $account);
-                Database::commit();
-            } catch (\Throwable $e) {
-                Database::rollBack();
-                error_log('[MptvVendor] payment allocation failed: ' . $e->getMessage());
-                Response::error('Failed to record the payment', 500);
-            }
-
-            Response::success(
-                null,
-                'Payment of ' . number_format($total, 2) . ' recorded across '
-                . count($prepared) . (count($prepared) === 1 ? ' purchase order' : ' purchase orders'),
-                201
-            );
-            return;
-        }
-
-        // No allocation: a general payment or an adjustment, unconnected to a
-        // specific purchase — kept for corrections and opening balances.
-        $links = [
-            'payment_method' => mb_substr($method, 0, 30),
-            'reference'      => $reference,
-            'notes'          => $notes !== '' ? $notes : null,
-            'created_by'     => $createdBy,
-        ];
-        if ($kind === 'payment') VendorLedger::pay($request, $id, round(abs($amount), 2), $entryDate, $links, $account);
-        else VendorLedger::post($tenantId, $id, $kind, round($amount, 2), $entryDate, $links);
-
-        Response::success(null, $kind === 'payment' ? 'Payment recorded' : 'Adjustment recorded', 201);
+        Response::success(null, 'Adjustment recorded', 201);
     }
 
     // ── internals ────────────────────────────────────────────────────────────

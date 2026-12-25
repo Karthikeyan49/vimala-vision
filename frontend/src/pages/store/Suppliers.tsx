@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { FileText, IndianRupee, MapPin, Pencil, Phone, Plus, Truck } from "lucide-react";
 import { Screen } from "@/components/erp/Screen";
 import { DrawerSection, Facts, MiniTable, RecordDrawer } from "@/components/erp/RecordDrawer";
-import { RecordPicker } from "@/components/erp/Pickers";
 import { FormDialog } from "@/components/erp/FormDialog";
 import { FormPageLoading, FormRoute, useRouteForm } from "@/components/erp/formSurface";
 import { FormSummary } from "@/components/erp/FormSections";
@@ -94,12 +93,11 @@ export function SupplierDetailPage() {
   const navigate = useNavigate();
   const { canEdit } = useAuth();
   const { data: v, loading, error, reload } = useRecord<VendorDetail>("/admin/mptv-vendors", id);
-  const [pay, setPay] = useState(false);
   return (
     <RecordRoute backTo="/vendors" backLabel="Suppliers">
       <RecordDrawer open onOpenChange={() => undefined} loading={loading && !v} error={error} icon={Truck} title={v?.name ?? "Supplier"} eyebrow={v?.vendor_code} badge={v && <StatusBadge value={v.status} label={v.status === "active" ? "In use" : "Not in use"} />} subtitle={v?.contact_person}
         facts={v ? [{ icon: Phone, label: "Mobile", value: v.phone, href: v.phone ? `tel:${v.phone}` : undefined }, { icon: MapPin, label: "City", value: v.city }, { icon: FileText, label: "GSTIN", value: v.gstin }, { icon: IndianRupee, label: "Payment terms", value: v.payment_terms }] : undefined}
-        actions={v && <>{canEdit("vendors") && <Button variant="outline" asChild><Link to={`/vendors/${id}/edit`}><Pencil className="h-4 w-4" /> Edit</Link></Button>}{canEdit("supplier_payments") && <Button onClick={() => setPay(true)}><IndianRupee className="h-4 w-4" /> Pay supplier</Button>}</>}
+        actions={v && <>{canEdit("vendors") && <Button variant="outline" asChild><Link to={`/vendors/${id}/edit`}><Pencil className="h-4 w-4" /> Edit</Link></Button>}{canEdit("supplier_payments") && <Button asChild><Link to={`/supplier-payments/new?supplier=${id}`}><IndianRupee className="h-4 w-4" /> Pay supplier</Link></Button>}</>}
         figures={v ? [{ label: "We owe", value: inr(v.balance), tone: v.balance > 0 ? "warn" : "default", sub: v.balance > 0 ? "Not paid yet" : "Nothing to pay", icon: IndianRupee }, { label: "Bought", value: inr(v.purchase_total), sub: `${v.purchase_count} order${v.purchase_count === 1 ? "" : "s"}` }, { label: "Paid", value: inr(v.paid_total), sub: "In all" }, { label: "Last order", value: v.last_purchase_on ? formatDate(v.last_purchase_on) : "None yet", sub: v.credit_limit ? `Limit ${inr(v.credit_limit)}` : "No limit set" }] : undefined}>
         {v && <>
           <DrawerSection title="Purchases" aside={false}>
@@ -118,39 +116,6 @@ export function SupplierDetailPage() {
           {v.notes && <DrawerSection title="Notes"><p className="whitespace-pre-wrap text-sm">{v.notes}</p></DrawerSection>}
         </>}
       </RecordDrawer>
-      {pay && v && <PaySupplierDialog supplier={v} onClose={() => setPay(false)} onSaved={() => void reload()} />}
     </RecordRoute>
-  );
-}
-
-/** What the payment form needs to know about a supplier. */
-export interface PayableSupplier { id: number; name: string; balance: number; purchases: { id: number; pr_number: string; outstanding: number }[] }
-
-/** One payment, set against the orders it is for: the oldest unpaid ones first, unless changed. */
-export function PaySupplierDialog({ supplier, onClose, onSaved }: { supplier: PayableSupplier; onClose: () => void; onSaved: () => void }) {
-  const open = supplier.purchases.filter((p) => p.outstanding > 0).reverse();
-  const [form, setForm] = useState({ amount: supplier.balance > 0 ? String(supplier.balance) : "", payment_method: "Bank" as string, account_id: "", reference: "", entry_date: todayIso(), notes: "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
-  let left = Number(form.amount) || 0;
-  const split = open.map((p) => { const amount = Math.round(Math.min(left, p.outstanding) * 100) / 100; left = Math.round((left - amount) * 100) / 100; return { ...p, amount }; });
-  return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title={`Pay ${supplier.name}`} submitLabel="Save payment" size="md" onFieldErrors={setErrors}
-      onSubmit={async ({ idempotencyKey, confirmed }) => {
-        setErrors({});
-        const r = await api.post(`/admin/supplier-payments/${supplier.id}/pay`, { ...form, confirm: confirmed, kind: "payment", allocations: split.filter((s) => s.amount > 0).map((s) => ({ purchase_request_id: s.id, amount: s.amount })) }, { idempotencyKey });
-        onSaved(); return { ...r, message: "Payment saved" };
-      }}>
-      <FieldGroup>
-        <Field label="Amount" required error={errors.amount} hint={`We owe ${inr(supplier.balance)}`}><MoneyInput autoFocus value={form.amount} onChange={(amount) => set({ amount })} /></Field>
-        <Field label="Date" required error={errors.entry_date}><DateInput value={form.entry_date} onChange={(entry_date) => set({ entry_date })} max={todayIso()} presets={["today", "yesterday"]} /></Field>
-        <Field label="Paid by" required><SegmentedControl ariaLabel="Paid by" value={form.payment_method} onChange={(payment_method) => set({ payment_method, account_id: "" })} options={[...PAY_METHODS]} /></Field>
-        <Field label="Paid from" error={errors.account_id}><RecordPicker kind="account" create={false} value={form.account_id} clearLabel={form.account_id ? "Main account" : undefined} placeholder={form.payment_method === "Cash" ? "Main cash account" : "Main bank account"} onChange={(o) => set({ account_id: String(o?.value ?? "") })} /></Field>
-        <Field label="Reference"><Input value={form.reference} onChange={(e) => set({ reference: e.target.value })} /></Field>
-        <Field label="Note"><Input value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
-      </FieldGroup>
-      {split.length > 0 && <MiniTable rows={split} columns={[{ label: "Order", render: (p) => p.pr_number }, { label: "Left to pay", align: "right", render: (p) => inr(p.outstanding) }, { label: "This payment", align: "right", render: (p) => inr(p.amount) }]} />}
-      {left > 0 && split.length > 0 && <p className="text-sm text-muted-foreground">{inr(left)} is kept as an advance.</p>}
-    </FormDialog>
   );
 }

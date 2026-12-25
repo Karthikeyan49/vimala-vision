@@ -71,17 +71,6 @@ const ItemDetail = page(() => import("./pages/store/Items"), "ItemDetailPage");
 const Indents = page(() => import("./pages/store/Indents"));
 const IndentForm = page(() => import("./pages/store/Indents"), "IndentForm");
 const IndentPage = page(() => import("./pages/store/Indents"), "IndentPage");
-const CashBank = page(() => import("./pages/accounts/CashBank"));
-const Expenses = page(() => import("./pages/accounts/Expenses"));
-const ExpenseForm = page(() => import("./pages/accounts/Expenses"), "ExpenseForm");
-const ExpensePage = page(() => import("./pages/accounts/Expenses"), "ExpensePage");
-const OtherIncome = page(() => import("./pages/accounts/Expenses"), "OtherIncome");
-const IncomeForm = page(() => import("./pages/accounts/Expenses"), "IncomeForm");
-const IncomePage = page(() => import("./pages/accounts/Expenses"), "IncomePage");
-const ProviderShare = page(() => import("./pages/accounts/ProviderShare"));
-const SupplierPayments = page(() => import("./pages/accounts/SupplierPayments"));
-const Gst = page(() => import("./pages/accounts/Gst"));
-const ProfitLoss = page(() => import("./pages/accounts/ProfitLoss"));
 const Returns = page(() => import("./pages/store/Returns"));
 const ReturnForm = page(() => import("./pages/store/Returns"), "ReturnForm");
 const ReturnPage = page(() => import("./pages/store/Returns"), "ReturnPage");
@@ -113,6 +102,24 @@ const EmployeeForm = page(() => import("./pages/staff/Employees"), "EmployeeForm
 const EmployeeDetail = page(() => import("./pages/staff/Employees"), "EmployeeDetailPage");
 
 const Reports = page(() => import("./pages/reports/Reports"));
+
+// Accounts, messages, photo clean-up
+const CashBank = page(() => import("./pages/accounts/CashBank"));
+const Expenses = page(() => import("./pages/accounts/Expenses"));
+const ExpenseForm = page(() => import("./pages/accounts/Expenses"), "ExpenseFormPage");
+const ExpenseDetail = page(() => import("./pages/accounts/Expenses"), "ExpenseDetailPage");
+const OtherIncome = page(() => import("./pages/accounts/OtherIncome"));
+const OtherIncomeForm = page(() => import("./pages/accounts/OtherIncome"), "OtherIncomeFormPage");
+const OtherIncomeDetail = page(() => import("./pages/accounts/OtherIncome"), "OtherIncomeDetailPage");
+const ProviderShare = page(() => import("./pages/accounts/ProviderShare"));
+const SupplierPayments = page(() => import("./pages/accounts/SupplierPayments"));
+const SupplierPaymentForm = page(() => import("./pages/accounts/SupplierPayments"), "SupplierPaymentFormPage");
+const Gst = page(() => import("./pages/accounts/Gst"));
+const ProfitLoss = page(() => import("./pages/accounts/ProfitLoss"));
+const SendToArea = page(() => import("./pages/messages/SendToArea"));
+const SentMessages = page(() => import("./pages/messages/SentMessages"));
+const SentMessageDetail = page(() => import("./pages/messages/SentMessages"), "SentMessageDetailPage");
+const PhotoCleanup = page(() => import("./pages/settings/PhotoCleanup"));
 
 // Settings
 const Attendance = page(() => import("./pages/staff/Attendance"));
@@ -186,8 +193,7 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/areas", Areas], ["/areas/new", AreaForm], ["/areas/:id/edit", AreaForm], ["/areas/:id", AreaDetail],
   ["/due", Due], ["/collections", Collections], ["/collections/new", CollectForm], ["/collections/:id", BillPage], ["/cash-handover", Handovers], ["/cash-handover/new", HandoverForm], ["/cash-handover/:id", HandoverPage], ["/plans", Plans],
   ["/inventory/items", Items], ["/inventory/items/new", ItemForm], ["/inventory/items/:id/edit", ItemForm], ["/inventory/items/:id", ItemDetail],
-  ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage], ["/returns", Returns], ["/cash-bank", CashBank], ["/expenses", Expenses], ["/expenses/new", ExpenseForm], ["/expenses/:id", ExpensePage], ["/other-income", OtherIncome], ["/other-income/new", IncomeForm], ["/other-income/:id", IncomePage],
-  ["/provider-share", ProviderShare], ["/supplier-payments", SupplierPayments], ["/gst", Gst], ["/profit-loss", ProfitLoss], ["/returns/new", ReturnForm], ["/returns/:id", ReturnPage],
+  ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage], ["/returns", Returns], ["/returns/new", ReturnForm], ["/returns/:id", ReturnPage],
   ["/inventory/stock", Stock], ["/inventory/dashboard", StoreOverview], ["/inventory/material-approvals", MaterialApprovals],
   ["/inventory/assets", Assets], ["/inventory/assets/new", AssetForm], ["/inventory/assets/:id/edit", AssetForm], ["/machines/:id", AssetDetail],
   ["/inventory/purchases", PurchaseOrders], ["/inventory/purchases/new", PurchaseForm], ["/inventory/purchases/:id/edit", PurchaseForm], ["/inventory/purchases/:id/confirm", PurchaseForm], ["/inventory/purchases/:id", PurchaseDetail],
@@ -199,6 +205,11 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/hr/attendance", Attendance], ["/hr/attendance/:id", AttendancePage], ["/hr/leave", Leave], ["/my-attendance", MyAttendance], ["/live-map", LiveMap], ["/live-map/:id", RoutePage], ["/performance", Performance], ["/performance/:id", PerformancePage],
   ["/reports", Reports], ["/settings", Business], ["/user-management", Users], ["/lists", Lists],
   ["/contact", Contact], ["/profile", MyProfile],
+  // Accounts, messages, photo clean-up
+  ["/cash-bank", CashBank], ["/expenses", Expenses], ["/expenses/new", ExpenseForm], ["/expenses/:id/edit", ExpenseForm], ["/expenses/:id", ExpenseDetail],
+  ["/other-income", OtherIncome], ["/other-income/new", OtherIncomeForm], ["/other-income/:id/edit", OtherIncomeForm], ["/other-income/:id", OtherIncomeDetail],
+  ["/provider-share", ProviderShare], ["/supplier-payments", SupplierPayments], ["/supplier-payments/new", SupplierPaymentForm], ["/gst", Gst], ["/profit-loss", ProfitLoss],
+  ["/send-message", SendToArea], ["/sent-messages", SentMessages], ["/sent-messages/:id", SentMessageDetail], ["/photo-cleanup", PhotoCleanup],
 ];
 
 function ProtectedRoutes() {

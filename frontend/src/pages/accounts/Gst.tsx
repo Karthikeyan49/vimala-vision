@@ -1,68 +1,94 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Screen, TabbedList } from "@/components/erp/Screen";
-import { FigureRow } from "@/components/erp/FigureRow";
 import { MiniTable, type MiniColumn } from "@/components/erp/MiniTable";
-import { DateRangeInput, monthLabel } from "@/components/forms";
+import { FigureRow, Screen, TabbedList } from "@/components/erp/Screen";
+import { MonthInput } from "@/components/forms";
+import { monthLabel } from "@/components/forms/inputs";
 import { ListTabs } from "@/components/list/ListTabs";
+import { PaginationBar } from "@/components/PaginationBar";
+import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFetch } from "@/hooks/useRecord";
-import type { ExportColumn } from "@/lib/exportCsv";
-import { formatDate, formatQty, inr, monthStartIso, todayIso } from "@/lib/format";
+import { api } from "@/lib/api/admin";
+import { errorMessage } from "@/lib/api/errors";
+import { formatDate, formatQty, inr } from "@/lib/format";
+import { downloadGst, type GstData, type GstMonth, type GstRow, type GstTotal } from "./gstWorkbook";
+import { thisMonth } from "./ProviderShare";
+import { Notice, recordUrl } from "./shared";
 
-interface Tax { value: number; taxable: number; cgst: number; sgst: number; igst: number }
-interface Line extends Tax { kind: "recharge" | "installation" | "sale" | "order" | "expense"; id: number; date: string; bill: string; party: string; gstin: string; about: string; hsn?: string; qty?: number | null; unit?: string; rate: number }
-interface Hsn extends Tax { hsn: string; about: string; unit: string; rate: number; qty: number | null }
-type Total = Tax & { tax: number };
-interface Month { month: string; sold: Total | null; bought: Total }
-interface Data { year: [string, string]; covers: "full" | "share" | null; rate: number; state: string; gstin: string; sac: string; sold: Line[] | null; missing_share: string[]; bought: Line[]; waiting_orders: number; hsn: Hsn[] | null; totals: { sold: Total | null; bought: Total }; months: Month[] }
+const TAX: MiniColumn<GstTotal | GstRow>[] = [
+  { label: "Before GST", align: "right", render: (r) => inr(r.taxable) }, { label: "CGST", align: "right", render: (r) => inr(r.cgst) }, { label: "SGST", align: "right", render: (r) => inr(r.sgst) }, { label: "IGST", align: "right", render: (r) => (r.igst ? inr(r.igst) : "—") }, { label: "Total", align: "right", render: (r) => <span className="font-medium">{inr(r.total)}</span> },
+];
 
-const taxCols = <T extends Tax>(): MiniColumn<T>[] => [{ label: "Taxable", align: "right", render: (x) => inr(x.taxable) }, { label: "CGST", align: "right", render: (x) => inr(x.cgst) }, { label: "SGST", align: "right", render: (x) => inr(x.sgst) }, { label: "IGST", align: "right", render: (x) => inr(x.igst) }, { label: "Total", align: "right", render: (x) => inr(x.value) }];
-const col = <T,>(key: string, label: string, value: (r: T) => string | number | null | undefined): ExportColumn<T> => ({ key, label, value } as ExportColumn<T>);
-const taxExport = <T extends Tax>(): ExportColumn<T>[] => [col("taxable", "Taxable", (x) => x.taxable), col("cgst", "CGST", (x) => x.cgst), col("sgst", "SGST", (x) => x.sgst), col("igst", "IGST", (x) => x.igst), col("value", "Total", (x) => x.value)];
-const register: ExportColumn<Line>[] = [col("date", "Date", (x) => formatDate(x.date)), col("bill", "Bill", (x) => x.bill), col("party", "Name", (x) => x.party), col("gstin", "GSTIN", (x) => x.gstin), col("about", "What", (x) => x.about), col("hsn", "HSN or SAC", (x) => x.hsn), col("rate", "GST %", (x) => x.rate), ...taxExport<Line>()];
-const pageOf = (x: Line) => ({ recharge: `/collections/${x.id}`, installation: `/collections/${x.id}`, sale: `/sales/${x.id}`, order: `/inventory/purchases/${x.id}`, expense: `/expenses/${x.id}` })[x.kind];
-const footer = (t: Total) => [{ label: "Taxable", value: inr(t.taxable) }, { label: "GST", value: inr(t.tax) }, { label: "Total", value: inr(t.value), strong: true }];
-
-/** The registers for the auditor. Filing is done by the auditor. */
+/** The registers the auditor files from. Filing itself is not done here. */
 export default function Gst() {
-  const [params, setParams] = useSearchParams(); const tab = params.get("tab") ?? "months"; const navigate = useNavigate(); const { modules, role } = useAuth();
-  const [range, setRange] = useState({ from: monthStartIso(), to: todayIso() }); const { data: d, error } = useFetch<Data>("/admin/gst", range); const owner = role === "admin" && !modules; const may = (m: string) => !modules || modules.includes(m);
-  const open = (x: Line) => { const m = { recharge: "collections", installation: "collections", sale: "sales", order: "purchase_orders", expense: "expenses" }[x.kind]; if (may(m)) navigate(pageOf(x)); else toast.info("Your role cannot open this page"); };
-  const toSet = d && !d.covers; const set = <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/settings">Settings</Link>;
-  const excel = async () => {
-    if (!d) return; const { downloadSheets } = await import("@/lib/exportCsv");
-    downloadSheets(`gst-${range.from}-to-${range.to}`, [
-      ...(d.sold ? [{ name: "Sales register", columns: register, rows: d.sold }] : []), { name: "Purchase register", columns: register.filter((c) => c.key !== "hsn"), rows: d.bought },
-      ...(d.hsn ? [{ name: "HSN summary", columns: [col<Hsn>("hsn", "HSN or SAC", (x) => x.hsn), col<Hsn>("about", "What", (x) => x.about), col<Hsn>("unit", "Unit", (x) => x.unit), col<Hsn>("qty", "Quantity", (x) => x.qty), col<Hsn>("rate", "GST %", (x) => x.rate), ...taxExport<Hsn>()], rows: d.hsn }] : []),
-      { name: "Monthly totals", columns: [col<Month>("month", "Month", (m) => monthLabel(m.month.slice(0, 7))), col<Month>("sales", "Sales", (m) => m.sold?.value ?? "Not set"), col<Month>("out", "GST on sales", (m) => m.sold?.tax ?? "Not set"), col<Month>("buy", "Purchases", (m) => m.bought.value), col<Month>("in", "GST on purchases", (m) => m.bought.tax), col<Month>("diff", "Difference", (m) => (m.sold ? Math.round((m.sold.tax - m.bought.tax) * 100) / 100 : "Not set"))], rows: d.months },
-    ]);
-  };
+  const [params, setParams] = useSearchParams(); const { modules } = useAuth();
+  const tab = params.get("tab") ?? "sales"; const month = params.get("month") ?? thisMonth();
+  const go = (p: Record<string, string>) => setParams((old) => { const next = new URLSearchParams(old); Object.entries(p).forEach(([k, v]) => next.set(k, v)); return next; }, { replace: true });
+  const { data, error } = useFetch<GstData>("/admin/gst", { month });
+  const months = useFetch<{ rows: GstMonth[] }>(tab === "months" ? "/admin/gst/months" : null, { month });
+  const [busy, setBusy] = useState(false);
+  const maySet = !modules || modules.includes("settings");
+  const save = async () => { if (!data) return; setBusy(true); try { await downloadGst(data, (await api.get<{ rows: GstMonth[] }>("/admin/gst/months", { month })).data.rows); toast.success("Excel file saved"); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); } };
+  const waiting = !data ? null : data.covers === ""
+    ? <Notice title="Set what the GST bill covers first" action={maySet && <Button size="sm" asChild><Link to="/settings">Open Business settings</Link></Button>}>The full recharge, or only our share: the auditor decides. Until it is set there is no sales register, HSN summary or GST to pay.{!maySet && " The owner sets it in Settings, Business."}</Notice>
+    : data.no_share > 0 ? <Notice title="Set our share first" action={<Button size="sm" asChild><Link to={`/provider-share?month=${month}`}>Open Provider share</Link></Button>}>The GST bill covers only our share, and {inr(data.no_share)} of recharges in this month have no share set.</Notice> : null;
   return (
-    <Screen code="AC-06" title="GST" description="Sales and purchases with their GST, for the auditor. Prices have their GST in them. The auditor does the filing." actions={<Button disabled={!d} onClick={() => void excel()}><FileSpreadsheet className="h-4 w-4" /> Excel for the auditor</Button>}>
-      <div className="space-y-5">
-        <DateRangeInput presets={["month", "lastMonth", "fy"]} from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {toSet && <p className="rounded-lg border border-warning/50 bg-warning/10 px-4 py-3 text-sm"><span className="font-medium">It must be set what the recharge bill covers: the full recharge, or only our share.</span> Until then no GST on sales is shown. {owner ? <>Set it under {set}.</> : "The owner sets it under Settings."}</p>}
-        {d && d.missing_share.length > 0 && <p className="rounded-lg border border-warning/50 bg-warning/10 px-4 py-3 text-sm">Our share is not set for {d.missing_share.join(", ")}, so their recharges are not in these figures. {may("provider_share") && <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/provider-share">Set it under Provider share</Link>}</p>}
-        {d && !d.gstin && <p className="text-sm text-muted-foreground">Our own GSTIN is not entered yet{owner ? <> ({set})</> : ""}.</p>}
-        {d && <FigureRow items={[{ label: "GST on sales", value: d.totals.sold ? inr(d.totals.sold.tax) : "Not set", sub: d.totals.sold ? `On ${inr(d.totals.sold.taxable)}` : "See above" }, { label: "GST on purchases", value: inr(d.totals.bought.tax), sub: `On ${inr(d.totals.bought.taxable)}` }, { label: "Difference", value: d.totals.sold ? inr(d.totals.sold.tax - d.totals.bought.tax) : "—", sub: "Before the auditor's check" }, { label: "Rate for recharges", value: `${d.rate}%`, sub: d.covers ? (d.covers === "full" ? "On the full recharge" : "On our share") : "Not set" }]} />}
-        {d && (
-          <TabbedList>
-            <ListTabs ariaLabel="GST" value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })} tabs={[{ value: "months", label: "Monthly totals" }, { value: "sales", label: "Sales register", count: d.sold?.length }, { value: "purchases", label: "Purchase register", count: d.bought.length }, { value: "hsn", label: "HSN summary" }]} />
-            <div className="border border-t-0 bg-card p-4">
-              {tab === "months" && <><p className="mb-3 text-sm text-muted-foreground">Financial year {formatDate(d.year[0])} to {formatDate(d.year[1])}</p><MiniTable rows={d.months} columns={[{ label: "Month", render: (m) => <span className="font-medium">{monthLabel(m.month.slice(0, 7))}</span> }, { label: "Sales", align: "right", render: (m) => (m.sold ? inr(m.sold.value) : "Not set") }, { label: "GST on sales", align: "right", render: (m) => (m.sold ? inr(m.sold.tax) : "Not set") }, { label: "Purchases", align: "right", render: (m) => inr(m.bought.value) }, { label: "GST on purchases", align: "right", render: (m) => inr(m.bought.tax) }, { label: "Difference", align: "right", render: (m) => (m.sold ? <span className="font-semibold">{inr(m.sold.tax - m.bought.tax)}</span> : "—") }]} /></>}
-              {tab === "sales" && (d.sold ? <MiniTable rows={d.sold} empty="Nothing sold in these days" onRowClick={open} columns={[{ label: "Date", render: (x) => formatDate(x.date) }, { label: "Bill", render: (x) => x.bill }, { label: "Customer", render: (x) => <>{x.party}<small className="block text-xs text-muted-foreground">{[x.about, x.gstin].filter(Boolean).join(" · ")}</small></> }, { label: "HSN or SAC", render: (x) => x.hsn || <span className="text-warning">Not set</span> }, { label: "GST", align: "right", render: (x) => `${x.rate}%` }, ...taxCols<Line>()]} footer={footer(d.totals.sold!)} /> : <NotSet />)}
-              {tab === "purchases" && <><MiniTable rows={d.bought} empty="Nothing bought with GST in these days" onRowClick={open} columns={[{ label: "Date", render: (x) => formatDate(x.date) }, { label: "Bill", render: (x) => x.bill }, { label: "Supplier", render: (x) => <>{x.party || "—"}<small className="block text-xs text-muted-foreground">{x.about} · {x.gstin || <span className="text-warning">no GSTIN</span>}</small></> }, { label: "GST", align: "right", render: (x) => `${x.rate}%` }, ...taxCols<Line>()]} footer={footer(d.totals.bought)} /><p className="mt-3 text-xs text-muted-foreground">An order comes in on the day its last goods were received. Expenses are here when their GST was filled in.{d.waiting_orders > 0 && ` ${d.waiting_orders} order${d.waiting_orders === 1 ? " has" : "s have"} goods still to come and ${d.waiting_orders === 1 ? "is" : "are"} not here yet.`}</p></>}
-              {tab === "hsn" && (d.hsn ? <><MiniTable rows={d.hsn} empty="Nothing sold in these days" columns={[{ label: "HSN or SAC", render: (x) => x.hsn || <span className="text-warning">Not set</span> }, { label: "What", render: (x) => x.about }, { label: "Quantity", align: "right", render: (x) => (x.qty === null ? "—" : `${formatQty(x.qty)} ${x.unit}`) }, { label: "GST", align: "right", render: (x) => `${x.rate}%` }, ...taxCols<Hsn>()]} footer={footer(d.totals.sold!)} />{!d.sac && <p className="mt-3 text-sm text-warning">The SAC number for recharges is not entered. The auditor knows it; the owner sets it under Settings.</p>}</> : <NotSet />)}
-            </div>
-          </TabbedList>
-        )}
-      </div>
+    <Screen code="AC-06" title="GST" description="Sales register, purchase register, HSN summary and monthly totals for the auditor. Every price has its GST inside. Cancelled bills are left out. Filing is done by the auditor."
+      actions={<Button disabled={!data || busy} onClick={() => void save()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} Download Excel</Button>}>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {waiting}
+      {data?.covers === "share" && data.online_ours > 0 && <Notice title={`${inr(data.online_ours)} is not in the sales register`}>It is our share of recharges that customers paid to the provider online. Ask the auditor if we bill the provider for it.</Notice>}
+      {data && !waiting && !data.sac && <Notice title="The SAC for recharge is not set" action={maySet && <Button size="sm" variant="outline" asChild><Link to="/settings">Open Business settings</Link></Button>}>The HSN summary shows recharges as “Not set”.</Notice>}
+      <TabbedList>
+        <ListTabs ariaLabel="Register" value={tab} onValueChange={(v) => go({ tab: v })} tabs={[{ value: "sales", label: "Sales register", count: data?.sales?.length }, { value: "purchases", label: "Purchase register", count: data?.purchases.length }, { value: "hsn", label: "HSN summary", count: data?.hsn?.length }, { value: "months", label: "Monthly totals" }]} />
+        <section data-list-card="" className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <MonthInput value={month} onChange={(m) => go({ month: m })} />
+            {data && <p className="text-xs text-muted-foreground">{data.gstin ? `GSTIN ${data.gstin} · ` : "GSTIN not set · "}State {data.state} · GST on recharge {data.rate}%{data.covers && ` · Bill covers ${data.covers === "full" ? "the full recharge" : "only our share"}`}</p>}
+          </div>
+          {!data ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>
+            : tab === "purchases" ? <Register key={`p${month}`} rows={data.purchases} total={data.purchases_total} party="Supplier" empty="No purchases with GST in this month" />
+            : tab === "months" ? <Months rows={months.data?.rows} onOpen={(m) => go({ month: m, tab: "sales" })} />
+            : waiting ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing is shown until it is set.</p>
+            : tab === "hsn" ? <MiniTable rows={data.hsn!} empty="No sales in this month" columns={[{ label: "HSN or SAC", render: (h) => <span className="font-medium text-foreground">{h.hsn || "Not set"}</span> }, { label: "For", render: (h) => h.what }, { label: "GST", align: "right", render: (h) => `${h.rate}%` }, { label: "Quantity", align: "right", render: (h) => formatQty(h.qty) }, ...(TAX as MiniColumn<(typeof data.hsn & object)[number]>[])]} footer={[{ label: "Total", value: inr(data.sales_total!.total), strong: true }]} />
+            : <Register key={`s${month}`} rows={data.sales!} total={data.sales_total!} party="Customer" sales empty="No bills in this month" />}
+        </section>
+      </TabbedList>
     </Screen>
   );
 }
-const NotSet = () => <p className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">It must be set first what the recharge bill covers. See the note above.</p>;
+
+const PAGE = 50;
+
+/** One register: the totals on top, then the bills, fifty at a time. The Excel file has them all. */
+function Register({ rows, total, party, sales, empty }: { rows: GstRow[]; total: GstTotal; party: string; sales?: boolean; empty: ReactNode }) {
+  const navigate = useNavigate(); const [search, setSearch] = useState(""); const [page, setPage] = useState(1);
+  const q = search.trim().toLowerCase(); const shown = q ? rows.filter((r) => `${r.bill_no} ${r.party} ${r.gstin} ${r.what} ${r.hsn ?? ""}`.toLowerCase().includes(q)) : rows;
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE)); const at = Math.min(page, pages);
+  return (
+    <>
+      <FigureRow items={[{ label: "Before GST", value: inr(total.taxable) }, { label: "CGST", value: inr(total.cgst) }, { label: "SGST", value: inr(total.sgst) }, { label: "IGST", value: inr(total.igst) }, { label: "Total", value: inr(total.total) }]} />
+      {rows.length > 10 && <SearchInput containerClassName="w-full max-w-md" value={search} placeholder="Bill, name or GSTIN…" onChange={(e) => { setSearch(e.target.value); setPage(1); }} />}
+      <MiniTable<GstRow> rows={shown.slice((at - 1) * PAGE, at * PAGE)} empty={empty} onRowClick={(r) => { const url = recordUrl(r.src, r.record_id); if (url) navigate(url); }} columns={[
+        { label: "Date", render: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span> }, { label: sales ? "Bill" : "Supplier's bill", render: (r) => <span className="font-medium text-foreground">{r.bill_no || "Not entered"}</span> },
+        { label: party, render: (r) => <>{r.party || "—"}<small className="block text-xs text-muted-foreground">{r.gstin || "No GSTIN"}</small></> }, { label: "For", render: (r) => <>{r.what}<small className="block text-xs text-muted-foreground">{[sales && (r.hsn || "No HSN"), `${r.rate}%`].filter(Boolean).join(" · ")}</small></> }, ...(TAX as MiniColumn<GstRow>[]),
+      ]} />
+      {shown.length > PAGE && <PaginationBar page={at} totalPages={pages} total={shown.length} onPage={setPage} itemLabel="rows" />}
+    </>
+  );
+}
+
+function Months({ rows, onOpen }: { rows?: GstMonth[]; onOpen: (month: string) => void }) {
+  if (!rows) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>;
+  const unknown = <span className="text-warning">Not known yet</span>;
+  return (
+    <MiniTable<GstMonth> rows={rows} onRowClick={(m) => onOpen(m.month)} columns={[
+      { label: "Month", render: (m) => <span className="font-medium text-foreground">{monthLabel(m.month)}</span> }, { label: "Sales before GST", align: "right", render: (m) => m.sales ? inr(m.sales.taxable) : unknown }, { label: "GST on sales", align: "right", render: (m) => m.sales ? inr(m.sales.tax) : unknown },
+      { label: "Purchases before GST", align: "right", render: (m) => inr(m.purchases.taxable) }, { label: "GST on purchases", align: "right", render: (m) => inr(m.purchases.tax) }, { label: "Difference", align: "right", render: (m) => m.to_pay === null ? unknown : <span className="font-medium">{inr(m.to_pay)}</span> },
+    ]} />
+  );
+}

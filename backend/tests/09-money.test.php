@@ -12,7 +12,9 @@ $o = T::get('office', "/admin/collections/open/$kid"); T::same('100 is still ope
 $b2 = T::save('office', '/admin/collections', $pay(['recharge_ids' => [$o['unpaid'][0]['id']], 'amount' => '100', 'method' => 'gpay', 'reference' => 'GP1']));
 T::same('now paid', ['paid', 0.0], [T::one('SELECT status FROM recharges WHERE connection_id = ?', [$kid]), $b2['left']]);
 T::refused('a paid month cannot be paid twice', 'office', '/admin/collections', $pay(['recharge_ids' => [$o['unpaid'][0]['id']], 'amount' => '100']), 409, 'paid already');
-$cash = static fn(string $kind, int $kid): float => (float)T::one("SELECT COALESCE(SUM(CASE WHEN e.direction = 'in' THEN e.amount ELSE -e.amount END), 0) FROM money_entries e JOIN money_accounts a ON a.id = e.account_id JOIN collections b ON b.id = e.source_id AND e.source = 'collection' WHERE a.kind = ? AND b.connection_id = ?", [$kind, $kid]);
+// What the Cash and bank page shows for these bills, by account.
+$lines = static fn(array $bills, string $account): float => round(array_sum(array_map(static fn($l) => in_array($l['record_id'], $bills, true) && $l['account'] === $account ? (float)$l['amount'] : 0.0, T::get('accounts', '/admin/cash-bank?per_page=all&kind=collection&from=' . T::day(-60) . '&to=' . T::day(0)))), 2);
+$cash = static fn(string $kind, int $kid): float => $lines(array_map('intval', explode(',', (string)T::one('SELECT GROUP_CONCAT(id) FROM collections WHERE connection_id = ?', [$kid]))), $kind === 'cash' ? 'Cash' : 'Bank');
 T::same('200 in cash, 100 in the bank', [200.0, 100.0], [$cash('cash', $kid), $cash('bank', $kid)]);
 T::save('office', "/admin/collections/{$b2['id']}/cancel", ['reason' => 'Wrong customer']);
 T::same('cancelled: the month is open again and the bank is back', [100.0, 0.0], [(float)T::get('office', "/admin/collections/open/$kid")['due'], $cash('bank', $kid)]);
@@ -55,7 +57,7 @@ $w = T::get('office', '/admin/cash-handover/waiting/' . T::$staff['tech1']); $su
 T::refused('counted less than the bills', 'office', '/admin/cash-handover', ['employee_id' => T::$staff['tech1'], 'bill_ids' => $ids, 'counted' => (string)($sum - 10)], 422, 'counted');
 $h = T::save('office', '/admin/cash-handover', ['employee_id' => T::$staff['tech1'], 'bill_ids' => $ids, 'counted' => (string)$sum]);
 T::same('received: nothing with the technician', 0.0, (float)T::get('tech1', '/admin/tech/collect')['cash']);
-$book = static fn(): float => (float)T::one("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) FROM money_entries WHERE source = 'handover'"); T::same('and in the office cash', (float)$sum, $book());
+$book = static fn(): float => $lines(array_map('intval', $ids), 'Cash'); T::same('and in the office cash', (float)$sum, $book());
 T::refused('the same bills not twice', 'office', '/admin/cash-handover', ['employee_id' => T::$staff['tech1'], 'bill_ids' => $ids, 'counted' => (string)$sum], 409);
 T::refused('a handed over bill is not cancelled', 'office', "/admin/collections/{$ids[0]}/cancel", ['reason' => 'x'], 409, 'handed over');
 T::save('accounts', "/admin/cash-handover/{$h['id']}/cancel", ['reason' => 'Counted wrong']); T::same('cancelled: back with the technician', [(float)$sum, 0.0], [(float)T::get('tech1', '/admin/tech/collect')['cash'], $book()]);

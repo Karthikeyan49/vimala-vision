@@ -115,7 +115,7 @@ export function SaleDetail() {
   const [dialog, setDialog] = useState<"bill" | "pay" | null>(null);
   const edit = canEdit("sales");
   const act = async (path: string, body: unknown = {}) => { try { const r = await api.post<Sale>(`/admin/mptv-sales/${id}/${path}`, body); if (r.data?.items) setData(r.data); else await reload(); if (r.message) toast.success(r.message); } catch (e) { toast.error(errorMessage(e)); } };
-  const print = async () => { if (!s) return; const { downloadSaleInvoicePdf } = await import("@/lib/mptvInvoicePdf"); await downloadSaleInvoicePdf(s, { kind: s.invoice_kind === "tax" ? "tax-invoice" : s.invoice_no ? "invoice" : "order" } as never); };
+  const print = async () => { if (!s) return; const { downloadSaleInvoicePdf } = await import("@/lib/mptvInvoicePdf"); await downloadSaleInvoicePdf(s, { kind: s.invoice_kind === "tax" ? "tax-invoice" : s.invoice_no ? "invoice" : "order", pricesIncludeGst: true }); };
   const at = s ? ORDER.indexOf(s.status as (typeof ORDER)[number]) : -1;
   const next = !s || !edit ? null
     : s.status === "draft" ? <NextStepBanner step={{ title: "Confirm the sale", detail: "The items leave the stock.", action: null }} action={<Button size="sm" onClick={() => void act("confirm")}>Confirm sale</Button>} />

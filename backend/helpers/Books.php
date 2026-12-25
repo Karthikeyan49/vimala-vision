@@ -2,159 +2,182 @@
 declare(strict_types=1);
 
 /**
- * Our share, GST and profit, worked out from what is saved.
+ * The cash and bank book. It keeps no money of its own: every line is read from the record that made it (a customer's
+ * bill, an expense, a supplier payment...), so a cancelled record is out of every total at once and nothing can be
+ * counted twice.
  *
- * Nothing here is ever guessed: a service whose share is not entered gives null, never a number, and while Settings do
- * not say what the recharge bill covers there is no tax on recharges at all.
+ * Cash that a technician still holds (`with_staff`) is not in the office cash. It comes in on the day the office
+ * receives it.
  */
 final class Books
 {
-    private const LINES = "FROM collection_lines l JOIN collections b ON b.id = l.collection_id LEFT JOIN recharges x ON x.id = l.recharge_id WHERE b.tenant_id = ? AND b.status = 'posted'";
-    private const SERVICE = 'COALESCE(x.service, b.service)';
-    /** Our percent on the day the money was taken. NULL when no share was entered for that day. */
-    private const PERCENT = '(SELECT s.percent FROM provider_shares s WHERE s.tenant_id = b.tenant_id AND s.service = COALESCE(x.service, b.service) AND s.from_date <= b.collected_on ORDER BY s.from_date DESC LIMIT 1)';
+    /** Way of payment => what it is called. `other`: money taken without saying how. */
+    public const METHODS = ['cash' => 'Cash', 'gpay' => 'Google Pay', 'online' => 'Online', 'bank' => 'Bank', 'other' => 'Not said'];
 
-    /** @return array<string,array{full:float,ours:float,unset:float,bills:int}> recharges by service. `unset` is the part without a share. */
-    public static function recharges(?string $from, ?string $to): array
+    public const KINDS = [
+        'collection' => 'Customer bill', 'sale' => 'Item sale', 'dues' => 'Customer dues', 'income' => 'Other income',
+        'expense' => 'Expense', 'supplier' => 'Supplier payment', 'provider' => 'Provider payment', 'transfer' => 'Money moved',
+    ];
+
+    // ── Accounts ──────────────────────────────────────────────────────────────
+
+    public static function accounts(bool $all = true): array
     {
-        $out = []; [$w, $p] = self::between('b.collected_on', $from, $to);
-        $rows = Database::fetchAll('SELECT q.service, SUM(q.amount) AS full, SUM(ROUND(q.amount * q.pct / 100, 2)) AS ours, SUM(CASE WHEN q.pct IS NULL THEN q.amount ELSE 0 END) AS unset, COUNT(DISTINCT q.bill) AS bills FROM (SELECT b.id AS bill, l.amount, ' . self::SERVICE . ' AS service, ' . self::PERCENT . ' AS pct ' . self::LINES . " AND l.kind = 'recharge'$w) q GROUP BY q.service", [Vv::tenant(), ...$p]);
-        foreach ($rows as $x) $out[(string)$x['service']] = ['full' => round((float)$x['full'], 2), 'ours' => round((float)$x['ours'], 2), 'unset' => round((float)$x['unset'], 2), 'bills' => (int)$x['bills']];
+        return array_map(static fn(array $a): array => [
+            'id' => (int)$a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'opening_balance' => (float)$a['opening'], 'opening_on' => $a['opening_on'], 'is_active' => (bool)$a['is_active'],
+        ], Database::fetchAll('SELECT * FROM money_accounts WHERE tenant_id = ?' . ($all ? '' : ' AND is_active = 1') . " ORDER BY sort, id", [Vv::tenant()]));
+    }
+
+    /** The account a form names. It must be in use, and the day must not be before its opening balance. */
+    public static function readAccount(array $b, string $key, string $label, string $date, string $dateKey): array
+    {
+        $id = Vv::id($b, $key, $label, true);
+        $a = Database::fetch('SELECT * FROM money_accounts WHERE id = ? AND tenant_id = ?', [$id, Vv::tenant()]);
+        if (!$a) Vv::fail($key, "Choose $label");
+        if (!(int)$a['is_active']) Vv::fail($key, "{$a['name']} is not in use");
+        if ($a['opening_on'] !== null && $date < $a['opening_on']) Vv::fail($dateKey, "{$a['name']} starts on " . Vv::show($a['opening_on']) . '. Choose that day or a later one');
+        return $a;
+    }
+
+    /** "Google Pay", "gpay", "UPI" are one thing. What nobody named is `other`. */
+    public static function method(?string $said): string
+    {
+        $m = strtolower(preg_replace('/[^a-z]/i', '', (string)$said) ?? '');
+        return match (true) {
+            $m === 'cash' => 'cash',
+            in_array($m, ['gpay', 'googlepay', 'upi', 'phonepe', 'paytm'], true) => 'gpay',
+            $m === 'online' || $m === 'card' => 'online',
+            str_contains($m, 'bank') || in_array($m, ['neft', 'imps', 'rtgs', 'cheque', 'transfer'], true) => 'bank',
+            default => 'other',
+        };
+    }
+
+    /** method => [[starts_on, account_id], ...], the latest first. */
+    public static function methodRules(): array
+    {
+        $out = [];
+        foreach (Database::fetchAll('SELECT method, account_id, starts_on FROM money_method_accounts WHERE tenant_id = ? ORDER BY starts_on DESC, id DESC', [Vv::tenant()]) as $r) $out[$r['method']][] = [$r['starts_on'], (int)$r['account_id']];
         return $out;
     }
 
-    private static function between(string $col, ?string $from, ?string $to): array
+    /** The account that money of this way of payment went to on this day. */
+    public static function accountOf(array $rules, ?string $method, string $date): int
     {
-        $w = ''; $p = [];
-        if ($from) { $w .= " AND $col >= ?"; $p[] = $from; }
-        if ($to) { $w .= " AND $col <= ?"; $p[] = $to; }
-        return [$w, $p];
+        foreach ([self::method($method), 'other', 'cash'] as $m) foreach ($rules[$m] ?? [] as [$from, $id]) if ($from <= $date) return $id;
+        return 0;
     }
 
-    private static function sum(string $sql, array $p): float { return round((float)(Database::fetch($sql, $p)['v'] ?? 0), 2); }
-
-    /** @return array<int,array{label:string,amount:float}> */
-    private static function byType(string $table, string $date, string $from, string $to): array
-    {
-        return array_map(static fn(array $x): array => ['label' => $x['type'], 'amount' => (float)$x['v']], Database::fetchAll("SELECT type, SUM(amount) AS v FROM $table WHERE tenant_id = ? AND status = 'posted' AND $date BETWEEN ? AND ? GROUP BY type ORDER BY v DESC, type", [Vv::tenant(), $from, $to]));
-    }
+    // ── Where the money is written ────────────────────────────────────────────
 
     /**
-     * Profit & Loss from one day to another. `profit` is null as long as a service with collections has no share.
-     * Amounts are as billed, with their GST in them.
+     * Every record that moves money, one SELECT each, with the same columns: src, id, on_date, method, account_id,
+     * amount (in is plus, out is minus), ref, party, note, made_at. Each takes the tenant once.
      */
-    public static function profit(string $from, string $to): array
+    private static function sources(): array
     {
-        $t = Vv::tenant(); $in = []; $missing = []; $full = 0.0;
-        $re = self::recharges($from, $to);
-        foreach (Vv::SERVICES as $s) {
-            if (!isset($re[$s])) continue;
-            $x = $re[$s]; $full += $x['full'];
-            if ($x['unset'] > 0) $missing[] = $s;
-            $in[] = ['key' => 'share', 'label' => "$s: our share", 'amount' => $x['unset'] > 0 ? null : $x['ours'], 'full' => $x['full']];
-        }
-        // A bill without a service cannot be split.
-        foreach (array_diff(array_keys($re), Vv::SERVICES) as $s) { $full += $re[$s]['full']; $missing[] = $s === '' ? 'Without service' : $s; $in[] = ['key' => 'share', 'label' => 'Without service', 'amount' => null, 'full' => $re[$s]['full']]; }
-        $bsnl = self::sum("SELECT SUM(amount) AS v FROM provider_payments WHERE tenant_id = ? AND service = 'BSNL' AND direction = 'received' AND status = 'posted' AND paid_on BETWEEN ? AND ?", [$t, $from, $to]);
-        if ($bsnl > 0) $in[] = ['key' => 'bsnl', 'label' => 'BSNL: share they paid us', 'amount' => $bsnl];
-        $inst = self::sum('SELECT SUM(l.amount) AS v ' . self::LINES . " AND l.kind <> 'recharge' AND b.collected_on BETWEEN ? AND ?", [$t, $from, $to]);
-        if ($inst > 0) $in[] = ['key' => 'installation', 'label' => 'Installation charges', 'amount' => $inst];
-        $sales = self::sum('SELECT SUM(' . AdminMptvSaleController::totalSql() . ") AS v FROM mptv_sales s WHERE s.tenant_id = ? AND s.status NOT IN ('draft','void') AND s.sold_on BETWEEN ? AND ?", [$t, $from, $to]);
-        if ($sales > 0) $in[] = ['key' => 'sales', 'label' => 'Items sold', 'amount' => $sales];
-        foreach (self::byType('other_incomes', 'income_on', $from, $to) as $x) $in[] = ['key' => 'other'] + $x;
-
-        $out = [];
-        $bought = self::sum("SELECT SUM(amount) AS v FROM mptv_vendor_ledger WHERE tenant_id = ? AND kind = 'purchase' AND entry_date BETWEEN ? AND ?", [$t, $from, $to]);
-        if ($bought > 0) $out[] = ['key' => 'bought', 'label' => 'Items bought', 'amount' => $bought];
-        $back = self::sum("SELECT SUM(amount) AS v FROM item_returns WHERE tenant_id = ? AND status = 'exchanged' AND done_on BETWEEN ? AND ?", [$t, $from, $to]);
-        if ($back > 0) $out[] = ['key' => 'exchanged', 'label' => 'Less: old items given back to suppliers', 'amount' => -$back];
-        foreach (self::byType('expenses', 'expense_on', $from, $to) as $x) $out[] = ['key' => 'expense'] + $x;
-
-        $cost = round(array_sum(array_column($out, 'amount')), 2);
-        $income = $missing ? null : round(array_sum(array_column($in, 'amount')), 2);
-        return ['from' => $from, 'to' => $to, 'income' => $in, 'costs' => $out, 'collected' => round($full, 2), 'total_income' => $income, 'total_costs' => $cost, 'profit' => $income === null ? null : round($income - $cost, 2), 'missing' => array_values(array_unique($missing))];
+        return [
+            // A technician's cash comes in on the day it was handed over, to the account the office put it in.
+            "SELECT 'collection' AS src, b.id, COALESCE(o.handed_on, b.collected_on) AS on_date, b.method, o.account_id, b.amount, b.receipt_no AS ref, c.name AS party, b.reference AS note, b.created_at AS made_at
+               FROM collections b JOIN customers c ON c.id = b.customer_id LEFT JOIN cash_handovers o ON o.id = b.handover_id WHERE b.tenant_id = ? AND b.status = 'posted' AND b.with_staff = 0",
+            "SELECT 'sale' AS src, s.id, p.paid_on AS on_date, p.method, NULL AS account_id, p.amount, s.sale_code AS ref, c.name AS party, p.reference AS note, p.created_at AS made_at
+               FROM mptv_sale_payments p JOIN mptv_sales s ON s.id = p.sale_id LEFT JOIN customers c ON c.id = s.customer_id WHERE p.tenant_id = ? AND s.status <> 'void'",
+            // Typed on Customer dues, not on a sale: the sale's own payments are above.
+            "SELECT 'dues' AS src, l.customer_id AS id, l.entry_date AS on_date, '' AS method, NULL AS account_id, -l.amount AS amount, l.reference AS ref, c.name AS party, COALESCE(l.notes, '') AS note, l.created_at AS made_at
+               FROM mptv_operator_ledger l LEFT JOIN customers c ON c.id = l.customer_id WHERE l.tenant_id = ? AND l.kind = 'settlement' AND l.sale_id IS NULL",
+            "SELECT 'income' AS src, i.id, i.income_on AS on_date, '' AS method, i.account_id, i.amount, i.income_no AS ref, COALESCE(c.name, i.received_from) AS party, CONCAT_WS(' · ', i.type, NULLIF(i.note, '')) AS note, i.created_at AS made_at
+               FROM other_incomes i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.tenant_id = ? AND i.status = 'posted'",
+            "SELECT 'expense' AS src, e.id, e.expense_on AS on_date, '' AS method, e.account_id, -e.amount AS amount, e.expense_no AS ref, COALESCE(s.name, e.paid_to) AS party, CONCAT_WS(' · ', e.type, NULLIF(e.note, '')) AS note, e.created_at AS made_at
+               FROM expenses e LEFT JOIN employees s ON s.id = e.employee_id WHERE e.tenant_id = ? AND e.status = 'posted'",
+            "SELECT 'supplier' AS src, l.id, l.entry_date AS on_date, l.payment_method AS method, x.account_id, l.amount, l.reference AS ref, v.name AS party, COALESCE(l.notes, '') AS note, l.created_at AS made_at
+               FROM mptv_vendor_ledger l JOIN mptv_vendors v ON v.id = l.vendor_id LEFT JOIN supplier_payment_info x ON x.ledger_id = l.id WHERE l.tenant_id = ? AND l.kind = 'payment' AND " . self::LIVE_SUPPLIER,
+            "SELECT 'provider' AS src, p.id, p.paid_on AS on_date, '' AS method, p.account_id, CASE WHEN p.direction = 'in' THEN p.amount ELSE -p.amount END AS amount, p.reference AS ref, p.service AS party, p.note, p.created_at AS made_at
+               FROM provider_payments p WHERE p.tenant_id = ? AND p.status = 'posted'",
+            "SELECT 'transfer' AS src, t.id, t.moved_on AS on_date, '' AS method, t.from_account_id AS account_id, -t.amount AS amount, '' AS ref, CONCAT('To ', a.name) AS party, t.note, t.created_at AS made_at
+               FROM money_transfers t JOIN money_accounts a ON a.id = t.to_account_id WHERE t.tenant_id = ? AND t.status = 'posted'",
+            "SELECT 'transfer' AS src, t.id, t.moved_on AS on_date, '' AS method, t.to_account_id AS account_id, t.amount, '' AS ref, CONCAT('From ', a.name) AS party, t.note, t.created_at AS made_at
+               FROM money_transfers t JOIN money_accounts a ON a.id = t.from_account_id WHERE t.tenant_id = ? AND t.status = 'posted'",
+        ];
     }
 
-    // ── GST ───────────────────────────────────────────────────────────────────
+    /** A supplier payment that stands: neither cancelled, nor the opposite entry that cancelled one. */
+    public const LIVE_SUPPLIER = "NOT EXISTS (SELECT 1 FROM supplier_payment_info c WHERE c.status = 'cancelled' AND (c.ledger_id = l.id OR c.reversal_id = l.id))";
 
-    /** Splits an amount that has its GST in it. The two halves are always the same. */
-    public static function tax(float $gross, float $rate): array
+    /** Lines from $from to $to, oldest first, each with its account. */
+    public static function lines(string $from, string $to): array
     {
-        $half = round($gross * $rate / (100 + $rate) / 2, 2);
-        return ['value' => round($gross, 2), 'rate' => $rate, 'taxable' => round($gross - 2 * $half, 2), 'cgst' => $half, 'sgst' => $half, 'igst' => 0.0];
-    }
-
-    /** Every taxed line we sold: recharge bills, installation charges and items. Null while it is not decided what the recharge bill covers. */
-    public static function sold(string $from, string $to): ?array
-    {
-        $covers = Vv::setting('gst_bill_covers');
-        if (!in_array($covers, ['full', 'share'], true)) return null;
-        $rate = (float)Vv::setting('gst_rate', '18'); $sac = Vv::setting('recharge_sac'); $t = Vv::tenant(); $out = []; $missing = [];
-        foreach (Database::fetchAll('SELECT b.id, b.receipt_no, b.collected_on, c.name, c.gstin, l.kind, SUM(l.amount) AS amount, ' . self::SERVICE . ' AS service, ' . self::PERCENT . ' AS pct FROM (SELECT * FROM collection_lines) l JOIN collections b ON b.id = l.collection_id JOIN customers c ON c.id = b.customer_id LEFT JOIN recharges x ON x.id = l.recharge_id
-                WHERE b.tenant_id = ? AND b.status = \'posted\' AND b.collected_on BETWEEN ? AND ? GROUP BY b.id, b.receipt_no, b.collected_on, c.name, c.gstin, l.kind, x.service, b.service, b.tenant_id ORDER BY b.collected_on, b.id', [$t, $from, $to]) as $x) {
-            $gross = (float)$x['amount'];
-            if ($x['kind'] === 'recharge' && $covers === 'share') {
-                if ($x['pct'] === null) { $missing[(string)$x['service']] = true; continue; }
-                $gross = round($gross * (float)$x['pct'] / 100, 2);
+        $rules = self::methodRules(); $starts = array_column(self::accounts(), 'opening_on', 'id'); $out = [];
+        foreach (self::sources() as $sql) {
+            foreach (Database::fetchAll("SELECT * FROM ($sql) x WHERE x.on_date BETWEEN ? AND ?", [Vv::tenant(), $from, $to]) as $r) {
+                $acc = $r['account_id'] !== null ? (int)$r['account_id'] : self::accountOf($rules, $r['method'], $r['on_date']);
+                if (($starts[$acc] ?? null) !== null && $r['on_date'] < $starts[$acc]) continue;
+                $out[] = ['src' => $r['src'], 'record_id' => (int)$r['id'], 'date' => $r['on_date'], 'account_id' => $acc, 'amount' => round((float)$r['amount'], 2), 'ref' => (string)$r['ref'], 'party' => (string)$r['party'], 'note' => (string)$r['note'],
+                    'method' => $r['src'] === 'collection' || $r['src'] === 'sale' || $r['src'] === 'supplier' || $r['src'] === 'dues' ? self::METHODS[self::method($r['method'])] : '', 'made_at' => (string)$r['made_at']];
             }
-            $out[] = ['kind' => $x['kind'], 'id' => (int)$x['id'], 'date' => $x['collected_on'], 'bill' => $x['receipt_no'], 'party' => $x['name'], 'gstin' => $x['gstin'], 'about' => $x['kind'] === 'recharge' ? "Recharge {$x['service']}" : 'Installation', 'hsn' => $sac, 'qty' => null, 'unit' => ''] + self::tax($gross, $rate);
         }
-        // Items: the price has its GST in it, and a discount on the bill lowers every line by the same part.
-        $gross = '(SELECT COALESCE(SUM(g.quantity * g.unit_price), 0) FROM mptv_sale_items g WHERE g.sale_id = s.id)';
-        foreach (Database::fetchAll("SELECT s.id, COALESCE(NULLIF(s.invoice_no, ''), NULLIF(s.bill_number, ''), s.sale_code) AS bill, s.sold_on, COALESCE(c.name, '') AS name, COALESCE(c.gstin, '') AS gstin, COALESCE(p.name, m.name, 'Item') AS item, COALESCE(NULLIF(p.hsn_code, ''), m.hsn_code, '') AS hsn, COALESCE(p.unit, m.unit, '') AS unit, li.quantity, li.quantity * li.unit_price AS line, COALESCE(li.gst_rate, m.gst_rate, p.gst_rate, 0) AS rate, $gross AS gross, s.discount_amount
-                FROM mptv_sale_items li JOIN mptv_sales s ON s.id = li.sale_id LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN machines m ON m.id = li.unit_id LEFT JOIN products p ON p.id = COALESCE(li.product_id, m.product_id)
-                WHERE s.tenant_id = ? AND s.status NOT IN ('draft','void') AND s.sold_on BETWEEN ? AND ? ORDER BY s.sold_on, s.id, li.id", [$t, $from, $to]) as $x) {
-            $g = (float)$x['gross']; $net = $g > 0 ? round((float)$x['line'] * max(0, $g - (float)$x['discount_amount']) / $g, 2) : 0.0;
-            $out[] = ['kind' => 'sale', 'id' => (int)$x['id'], 'date' => $x['sold_on'], 'bill' => $x['bill'], 'party' => $x['name'], 'gstin' => $x['gstin'], 'about' => $x['item'], 'hsn' => $x['hsn'], 'qty' => (float)$x['quantity'], 'unit' => $x['unit']] + self::tax($net, (float)$x['rate']);
-        }
-        usort($out, static fn($a, $b) => [$a['date'], $a['kind'], $a['id']] <=> [$b['date'], $b['kind'], $b['id']]);
-        return ['rows' => $out, 'missing' => array_keys($missing)];
-    }
-
-    /** What we bought with GST: orders whose goods are all here, on the day the last of them came, and expenses with a GST amount. */
-    public static function bought(string $from, string $to): array
-    {
-        $t = Vv::tenant(); $out = []; $home = Vv::setting('mptv_place_of_supply', '33');
-        foreach (Database::fetchAll("SELECT q.id, COALESCE(NULLIF(q.po_number, ''), q.pr_number) AS no, q.bill_no, v.name, v.gstin, g.on_day, COALESCE(i.gst_rate, 0) AS rate, SUM(i.amount) AS taxable, SUM(i.cgst) AS cgst, SUM(i.sgst) AS sgst, SUM(i.igst) AS igst
-                FROM purchase_requests q JOIN (SELECT purchase_request_id, MAX(received_on) AS on_day FROM mptv_goods_receipts WHERE voided_at IS NULL GROUP BY purchase_request_id) g ON g.purchase_request_id = q.id JOIN purchase_request_items i ON i.purchase_request_id = q.id LEFT JOIN mptv_vendors v ON v.id = q.vendor_id
-                WHERE q.tenant_id = ? AND q.status = 'purchased' AND g.on_day BETWEEN ? AND ? GROUP BY q.id, q.po_number, q.pr_number, q.bill_no, v.name, v.gstin, g.on_day, i.gst_rate ORDER BY g.on_day, q.id", [$t, $from, $to]) as $x) {
-            $tax = (float)$x['cgst'] + (float)$x['sgst'] + (float)$x['igst'];
-            $out[] = ['kind' => 'order', 'id' => (int)$x['id'], 'date' => $x['on_day'], 'bill' => $x['bill_no'] ?: $x['no'], 'party' => (string)$x['name'], 'gstin' => (string)$x['gstin'], 'about' => "Order {$x['no']}", 'value' => round((float)$x['taxable'] + $tax, 2), 'rate' => (float)$x['rate'], 'taxable' => (float)$x['taxable'], 'cgst' => (float)$x['cgst'], 'sgst' => (float)$x['sgst'], 'igst' => (float)$x['igst']];
-        }
-        foreach (Database::fetchAll("SELECT * FROM expenses WHERE tenant_id = ? AND status = 'posted' AND gst_amount > 0 AND expense_on BETWEEN ? AND ? ORDER BY expense_on, id", [$t, $from, $to]) as $x) {
-            $g = (float)$x['gst_amount']; $taxable = round((float)$x['amount'] - $g, 2); $away = $x['gstin'] !== '' && substr($x['gstin'], 0, 2) !== $home; $half = round($g / 2, 2);
-            $out[] = ['kind' => 'expense', 'id' => (int)$x['id'], 'date' => $x['expense_on'], 'bill' => $x['bill_no'] ?: $x['expense_no'], 'party' => $x['paid_to'], 'gstin' => $x['gstin'], 'about' => $x['type'], 'value' => (float)$x['amount'], 'rate' => $taxable > 0 ? round($g / $taxable * 100, 1) : 0.0, 'taxable' => $taxable, 'cgst' => $away ? 0.0 : $half, 'sgst' => $away ? 0.0 : round($g - $half, 2), 'igst' => $away ? $g : 0.0];
-        }
-        usort($out, static fn($a, $b) => [$a['date'], $a['id']] <=> [$b['date'], $b['id']]);
+        usort($out, static fn(array $a, array $b): int => [$a['date'], $a['made_at'], $a['src'], $a['record_id'], $a['amount']] <=> [$b['date'], $b['made_at'], $b['src'], $b['record_id'], $b['amount']]);
         return $out;
     }
 
-    /** One line for each HSN or SAC and rate. */
-    public static function hsn(array $rows): array
+    /** account_id => what came in less what went out, on every day before $day. */
+    public static function before(string $day): array
     {
-        $out = [];
-        foreach ($rows as $x) {
-            $k = "{$x['hsn']}|{$x['rate']}|{$x['unit']}";
-            $out[$k] ??= ['hsn' => $x['hsn'], 'about' => $x['kind'] === 'sale' ? $x['about'] : 'Recharge and installation', 'unit' => $x['unit'], 'rate' => $x['rate'], 'qty' => null] + array_fill_keys(['value', 'taxable', 'cgst', 'sgst', 'igst'], 0.0);
-            if ($x['qty'] !== null) $out[$k]['qty'] = ($out[$k]['qty'] ?? 0) + $x['qty'];
-            self::add($out[$k], $x);
+        $rules = self::methodRules(); $starts = array_column(self::accounts(), 'opening_on', 'id'); $out = [];
+        foreach (self::sources() as $sql) {
+            foreach (Database::fetchAll("SELECT x.on_date, x.method, x.account_id, SUM(x.amount) AS amount FROM ($sql) x WHERE x.on_date < ? GROUP BY x.on_date, x.method, x.account_id", [Vv::tenant(), $day]) as $r) {
+                $acc = $r['account_id'] !== null ? (int)$r['account_id'] : self::accountOf($rules, $r['method'], $r['on_date']);
+                if (($starts[$acc] ?? null) !== null && $r['on_date'] < $starts[$acc]) continue;
+                $out[$acc] = round(($out[$acc] ?? 0) + (float)$r['amount'], 2);
+            }
         }
-        ksort($out);
-        return array_values($out);
+        return $out;
     }
 
-    public static function add(array &$to, array $x): void { foreach (['value', 'taxable', 'cgst', 'sgst', 'igst'] as $f) $to[$f] = round($to[$f] + $x[$f], 2); }
-
-    public static function total(array $rows): array { $t = array_fill_keys(['value', 'taxable', 'cgst', 'sgst', 'igst'], 0.0); foreach ($rows as $x) self::add($t, $x); return $t + ['tax' => round($t['cgst'] + $t['sgst'] + $t['igst'], 2)]; }
-
-    /** The financial year a day is in: April to March. */
-    public static function year(string $day): array { $y = (int)substr($day, 0, 4) - ((int)substr($day, 5, 2) < 4 ? 1 : 0); return ["$y-04-01", ($y + 1) . '-03-31']; }
-
-    /** @return array<int,array{0:string,1:string}> first and last day of each month up to today */
-    public static function months(string $from, string $to): array
+    /** Opening balance, money in, money out and closing balance of each account. */
+    public static function summary(string $from, string $to, ?array $lines = null): array
     {
-        $out = []; $to = min($to, date('Y-m-t'));
-        for ($m = substr($from, 0, 7) . '-01'; $m <= $to; $m = Vv::addMonths($m, 1)) $out[] = [$m, date('Y-m-t', strtotime($m))];
-        return $out;
+        $lines ??= self::lines($from, $to); $before = self::before($from); $sum = [];
+        foreach ($lines as $l) { $k = $l['amount'] >= 0 ? 'in' : 'out'; $sum[$l['account_id']][$k] = round(($sum[$l['account_id']][$k] ?? 0) + abs($l['amount']), 2); }
+        return array_map(static function (array $a) use ($before, $sum, $to): array {
+            $begun = $a['opening_on'] === null || $a['opening_on'] <= $to;
+            $open = $begun ? round($a['opening_balance'] + ($before[$a['id']] ?? 0), 2) : 0.0; $in = $sum[$a['id']]['in'] ?? 0.0; $out = $sum[$a['id']]['out'] ?? 0.0;
+            return $a + ['begun' => $begun, 'opening' => $open, 'money_in' => $in, 'money_out' => $out, 'closing' => round($open + $in - $out, 2)];
+        }, self::accounts());
+    }
+
+    /** What an account holds now. */
+    public static function balance(int $accountId): float
+    {
+        foreach (self::summary(date('Y-m-d'), date('Y-m-d')) as $a) if ($a['id'] === $accountId) return $a['closing'];
+        return 0.0;
+    }
+
+    /** Cash that technicians hold: collected, not received by the office. */
+    public static function withStaff(): array
+    {
+        return array_map(static fn(array $r): array => ['id' => (int)$r['id'], 'name' => $r['name'] ?? 'Nobody named', 'bills' => (int)$r['n'], 'amount' => (float)$r['amount']], Database::fetchAll(
+            "SELECT COALESCE(b.employee_id, 0) AS id, e.name, COUNT(*) AS n, SUM(b.amount) AS amount FROM collections b LEFT JOIN employees e ON e.id = b.employee_id
+              WHERE b.tenant_id = ? AND b.status = 'posted' AND b.with_staff = 1 GROUP BY COALESCE(b.employee_id, 0), e.name ORDER BY amount DESC", [Vv::tenant()]));
+    }
+
+    // ── Cancelling ────────────────────────────────────────────────────────────
+
+    /** A saved money entry is never deleted. Cancelled, it stays in its list with the reason and is out of every total. */
+    public static function cancel(Request $r, string $table, string $what): array
+    {
+        $id = (int)$r->param('id'); $reason = Vv::text($r->body(), 'reason', 'Reason', 255, true);
+        return Vv::save(static function () use ($r, $table, $what, $id, $reason): array {
+            $row = Vv::lock($table, $id, $what);
+            if ($row['status'] !== 'posted') Response::error("This $what is cancelled already", 409);
+            Database::update($table, ['status' => 'cancelled', 'cancel_reason' => $reason, 'cancelled_by' => Vv::userId($r), 'cancelled_at' => date('Y-m-d H:i:s')], ['id' => $id, 'tenant_id' => Vv::tenant()]);
+            Vv::audit($r, 'cancel', $table, $id, $row, ['reason' => $reason]);
+            return $row;
+        });
+    }
+
+    /** Who made and who cancelled an entry, for its page. */
+    public static function people(array $row): array
+    {
+        $name = static fn(mixed $id): ?string => $id ? (Database::fetch('SELECT name FROM users WHERE user_id = ?', [(int)$id])['name'] ?? null) : null;
+        return ['made_by' => $name($row['created_by'] ?? null), 'made_at' => $row['created_at'] ?? null, 'cancel_reason' => $row['cancel_reason'] ?? '', 'cancelled_by' => $name($row['cancelled_by'] ?? null), 'cancelled_at' => $row['cancelled_at'] ?? null];
     }
 }

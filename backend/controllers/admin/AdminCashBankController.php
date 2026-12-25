@@ -1,83 +1,118 @@
 <?php
 declare(strict_types=1);
 
-/** Accounts: Cash and bank. One book that every bill, handover, expense and payment writes into by itself. */
+/** Cash and bank: every account with its opening balance, money in, money out and closing balance, and each line behind them. */
 class AdminCashBankController
 {
-    private const FROM = 'FROM money_entries e JOIN money_accounts a ON a.id = e.account_id LEFT JOIN users u ON u.user_id = e.created_by WHERE e.tenant_id = ?';
-    /** Where a row came from => the page that shows it, and whose it is. */
-    public const SOURCES = ['collection' => 'Collection', 'handover' => 'Cash handover', 'expense' => 'Expense', 'income' => 'Other income', 'provider' => 'Provider share', 'supplier_payment' => 'Supplier payment', 'sale_payment' => 'Sale', 'dues' => 'Customer dues', 'transfer' => 'Transfer'];
-
+    /** GET /admin/cash-bank?from=&to=&account_id=&kind=&search= */
     public function index(Request $r): void
     {
-        $w = self::FROM; $p = [Vv::tenant()]; [$from, $to] = Vv::range($r); $acc = (int)$r->query('account_id', 0); if ($acc) Vv::find('money_accounts', $acc, 'Account');
-        if ($acc) { $w .= ' AND e.account_id = ?'; $p[] = $acc; }
-        $w .= ' AND e.entry_on BETWEEN ? AND ?'; array_push($p, $from, $to);
-        if (isset(self::SOURCES[$s = (string)$r->query('source', '')])) { $w .= ' AND e.source = ?'; $p[] = $s; }
-        if (in_array($d = (string)$r->query('direction', ''), ['in', 'out'], true)) { $w .= ' AND e.direction = ?'; $p[] = $d; }
-        if ($q = trim((string)$r->query('search', ''))) { $l = Vv::like($q); $w .= ' AND (e.party LIKE ? OR e.ref LIKE ? OR e.note LIKE ?)'; array_push($p, $l, $l, $l); }
-        [$rows, $page] = ListQuery::run($r, "e.*, a.name AS account, u.name AS by_name, EXISTS (SELECT 1 FROM money_entries x WHERE x.reversal_of = e.id) AS reversed", $w, $p, ['date' => 'e.entry_on', 'party' => 'e.party', 'amount' => 'e.amount'], 'date', 'desc');
-        $sum = ['from' => $from, 'to' => $to, 'opening' => 0.0, 'in' => 0.0, 'out' => 0.0, 'closing' => 0.0]; $accounts = [];
-        foreach (Money::accounts(true) as $a) {
-            $id = (int)$a['id']; $accounts[] = ['id' => $id, 'name' => $a['name'], 'kind' => $a['kind'], 'opening' => (float)$a['opening'], 'opening_on' => $a['opening_on'], 'is_active' => (bool)$a['is_active'], 'balance' => Money::balance($id)];
-            if ($acc && $acc !== $id) continue;
-            // The day before; an account that starts later starts with its opening balance.
-            $start = $a['opening_on'] ? max($from, $a['opening_on']) : $from;
-            $x = Database::fetch("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount END), 0) AS i, COALESCE(SUM(CASE WHEN direction = 'out' THEN amount END), 0) AS o FROM money_entries WHERE tenant_id = ? AND account_id = ? AND entry_on BETWEEN ? AND ?", [Vv::tenant(), $id, $start, $to]);
-            $sum['opening'] += Money::balance($id, Vv::addDays($start, -1)); $sum['in'] += (float)$x['i']; $sum['out'] += (float)$x['o'];
+        [$from, $to] = Vv::range($r);
+        if (Vv::days($from, $to) > 366) Response::error('Choose at most one year', 422);
+        $lines = Books::lines($from, $to); $accounts = Books::summary($from, $to, $lines);
+        $only = (int)$r->query('account_id', 0); $kind = (string)$r->query('kind', ''); $q = mb_strtolower(trim((string)$r->query('search', '')));
+        $names = array_column($accounts, 'name', 'id');
+        $shown = array_values(array_filter($accounts, static fn($a) => !$only || $a['id'] === $only));
+        // The balance after each line runs over the chosen account, whatever else is searched for.
+        $balance = array_sum(array_column($shown, 'opening')); $rows = [];
+        foreach ($lines as $i => $l) {
+            if ($only && $l['account_id'] !== $only) continue;
+            $balance = round($balance + $l['amount'], 2);
+            if (isset(Books::KINDS[$kind]) && $l['src'] !== $kind) continue;
+            if ($q !== '' && !str_contains(mb_strtolower("{$l['ref']} {$l['party']} {$l['note']} " . Books::KINDS[$l['src']]), $q)) continue;
+            $rows[] = ['id' => $i + 1, 'account' => $names[$l['account_id']] ?? 'No account', 'kind_name' => Books::KINDS[$l['src']], 'money_in' => $l['amount'] > 0 ? $l['amount'] : null, 'money_out' => $l['amount'] < 0 ? -$l['amount'] : null, 'balance' => $balance] + $l;
         }
-        $sum['closing'] = $sum['opening'] + $sum['in'] - $sum['out'];
-        Response::paginated(array_map([self::class, 'format'], $rows), $page, 200, ['accounts' => $accounts, 'book' => array_map(static fn($v) => is_float($v) ? round($v, 2) : $v, $sum),
-            'with_staff' => (float)Database::fetch("SELECT COALESCE(SUM(amount), 0) AS v FROM collections WHERE tenant_id = ? AND with_staff = 1 AND status = 'posted'", [Vv::tenant()])['v']]);
+        $dir = $r->query('dir') === 'asc' ? 'asc' : 'desc';
+        if ($dir === 'desc') $rows = array_reverse($rows);
+        [$page, $per, $all] = ListQuery::paging($r); $total = count($rows);
+        $sum = static fn(string $k): float => round(array_sum(array_column($shown, $k)), 2);
+        Response::paginated($all ? $rows : array_slice($rows, ($page - 1) * $per, $per), ['page' => $page, 'per_page' => $per, 'total' => $total, 'total_pages' => $all ? 1 : max(1, (int)ceil($total / $per)), 'sort' => 'date', 'dir' => $dir], 200, [
+            'from' => $from, 'to' => $to, 'accounts' => $accounts, 'total' => ['opening' => $sum('opening'), 'money_in' => $sum('money_in'), 'money_out' => $sum('money_out'), 'closing' => $sum('closing')], 'with_staff' => Books::withStaff(),
+        ]);
     }
 
-    private static function format(array $x): array
+    /** The accounts, and which one each way of payment goes to. */
+    public function setup(Request $r): void
     {
-        return ['id' => (int)$x['id'], 'entry_on' => $x['entry_on'], 'account' => $x['account'], 'direction' => $x['direction'], 'amount' => (float)$x['amount'], 'source' => $x['source'], 'source_word' => self::SOURCES[$x['source']] ?? $x['source'], 'source_id' => $x['source_id'] === null ? null : (int)$x['source_id'], 'ref' => $x['ref'], 'party' => $x['party'], 'note' => $x['note'], 'is_reversal' => $x['reversal_of'] !== null, 'reversed' => (bool)$x['reversed'], 'by_name' => $x['by_name'], 'created_at' => $x['created_at']];
+        $rules = Books::methodRules(); $today = date('Y-m-d'); $names = array_column(Books::accounts(), 'name', 'id'); $methods = [];
+        foreach (Books::METHODS as $m => $name) {
+            $id = Books::accountOf($rules, $m === 'other' ? '' : $m, $today);
+            $methods[] = ['method' => $m, 'name' => $name, 'account_id' => $id ?: null, 'account' => $names[$id] ?? null, 'history' => array_map(static fn($x) => ['starts_on' => $x[0], 'account' => $names[$x[1]] ?? ''], $rules[$m] ?? [])];
+        }
+        Response::success(['accounts' => Books::accounts(), 'methods' => $methods]);
     }
 
-    public function saveAccount(Request $r): void
+    /** What the forms offer under "Paid from" and "Received in". */
+    public function options(Request $r): void { Response::success(array_map(static fn($a) => ['id' => $a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'opening_on' => $a['opening_on']], Books::accounts(false))); }
+
+    private function readAccount(array $b, int $id): array
     {
-        $b = $r->body(); $id = (int)$r->param('id'); $old = $id ? Vv::find('money_accounts', $id, 'Account') : null;
-        $neg = is_string($b['opening'] ?? null) && str_starts_with(trim($b['opening']), '-'); $x = $b; if ($neg) $x['opening'] = substr(trim($b['opening']), 1);
-        $new = ['name' => Vv::text($b, 'name', 'Name', 80, true), 'opening' => ($neg ? -1 : 1) * Vv::money($x, 'opening', 'Opening balance'), 'opening_on' => Vv::date($b, 'opening_on', 'Opening date'), 'is_active' => array_key_exists('is_active', $b) ? (int)Vv::flag($b, 'is_active') : 1];
-        if (!$old) $new['kind'] = Vv::oneOf($b, 'kind', 'cash or bank', ['cash', 'bank']);
-        $kind = $old['kind'] ?? $new['kind'];
-        if ($kind === 'cash' && $neg) Vv::fail('opening', 'Cash cannot be less than nothing');
-        if ($new['opening'] != 0 && !$new['opening_on']) Vv::fail('opening_on', 'On which day was this counted?');
-        if (Database::fetch('SELECT id FROM money_accounts WHERE tenant_id = ? AND name = ? AND id <> ?', [Vv::tenant(), $new['name'], $id])) Vv::fail('name', 'This name is used already');
-        if ($old && $old['is_active'] && !$new['is_active'] && !Database::fetch('SELECT id FROM money_accounts WHERE tenant_id = ? AND kind = ? AND is_active = 1 AND id <> ? LIMIT 1', [Vv::tenant(), $kind, $id])) Vv::fail('is_active', "This is the only $kind account: bills are paid into it");
-        Vv::save(function () use ($r, $id, $old, $new): void {
-            if ($old) Database::update('money_accounts', $new, ['id' => $id]);
-            else $id = Database::insert('money_accounts', ['tenant_id' => Vv::tenant(), 'sort' => 1 + (int)Database::fetch('SELECT COALESCE(MAX(sort), 0) AS s FROM money_accounts WHERE tenant_id = ?', [Vv::tenant()])['s']] + $new);
-            Vv::audit($r, $old ? 'update' : 'create', 'money_accounts', $id, $old, $new);
+        $row = ['name' => Vv::text($b, 'name', 'Name', 80, true), 'opening_on' => Vv::date($b, 'opening_on', 'Date')];
+        $v = trim((string)(is_scalar($b['opening_balance'] ?? '') ? ($b['opening_balance'] ?? '') : 'x'));
+        if ($v !== '' && !preg_match('/^-?\d{1,10}(\.\d{1,2})?$/', $v)) Vv::fail('opening_balance', 'Opening balance must be an amount like 4500 or -4500.50');
+        $row['opening'] = $v === '' ? 0 : round((float)$v, 2);
+        if ((float)$row['opening'] !== 0.0 && $row['opening_on'] === null) Vv::fail('opening_on', 'Say from which day this balance is');
+        if ($row['opening_on'] !== null && $row['opening_on'] > date('Y-m-d')) Vv::fail('opening_on', 'Date cannot be after today');
+        if (Database::fetch('SELECT id FROM money_accounts WHERE tenant_id = ? AND name = ? AND id <> ?', [Vv::tenant(), $row['name'], $id])) Vv::fail('name', 'There is an account with this name');
+        return $row;
+    }
+
+    public function storeAccount(Request $r): void
+    {
+        $b = $r->body(); $row = $this->readAccount($b, 0) + ['kind' => Vv::oneOf($b, 'kind', 'Cash or Bank', ['cash', 'bank']), 'tenant_id' => Vv::tenant(), 'sort' => 1 + (int)(Database::fetch('SELECT MAX(sort) AS m FROM money_accounts WHERE tenant_id = ?', [Vv::tenant()])['m'] ?? 0)];
+        $id = Vv::save(static function () use ($r, $row): int { $id = Database::insert('money_accounts', $row); Vv::audit($r, 'add', 'money_accounts', $id, null, $row); return $id; });
+        Response::success(['id' => $id], 'Account saved', 201);
+    }
+
+    public function updateAccount(Request $r): void
+    {
+        $id = (int)$r->param('id'); $b = $r->body(); $row = $this->readAccount($b, $id) + ['is_active' => ($b['is_active'] ?? true) ? 1 : 0];
+        if (!$row['is_active']) {
+            foreach (Books::METHODS as $m => $name) if (Books::accountOf(Books::methodRules(), $m === 'other' ? '' : $m, date('Y-m-d')) === $id) Vv::fail('is_active', "$name money goes to this account. Choose another account for it first");
+            if (abs(Books::balance($id)) > 0.004) Vv::fail('is_active', 'There is money in this account. Move it first');
+        }
+        Vv::save(static function () use ($r, $id, $row): void {
+            $old = Vv::lock('money_accounts', $id, 'Account');
+            Database::update('money_accounts', $row, ['id' => $id, 'tenant_id' => Vv::tenant()]);
+            Vv::audit($r, 'edit', 'money_accounts', $id, array_intersect_key($old, $row), $row);
         });
-        Response::success(null, 'Account saved', $old ? 200 : 201);
+        Response::success(['id' => $id], 'Account saved');
     }
 
-    /** Cash taken to the bank, or money moved between banks: out of one and into the other. */
-    public function transfer(Request $r): void
+    /** Which account each way of payment goes to from a day on. The days before it stay as they were. */
+    public function saveMethods(Request $r): void
     {
-        $b = $r->body(); $from = Money::readAccount($b, 'from_id', 'where it leaves'); $to = Money::readAccount($b, 'to_id', 'where it goes'); if ($from === $to) Vv::fail('to_id', 'Choose another account');
-        $amount = Vv::money($b, 'amount', 'Amount', true); $on = Vv::pastDate($b, 'entry_on', 'Date'); $note = Vv::text($b, 'note', 'Note', 200); Money::enough($b, $from, $amount);
-        Vv::save(function () use ($r, $from, $to, $amount, $on, $note): void {
-            $names = [$from => Vv::find('money_accounts', $from, 'Account')['name'], $to => Vv::find('money_accounts', $to, 'Account')['name']];
-            Money::post($r, $from, $on, 'out', $amount, 'transfer', null, '', "To {$names[$to]}", $note); $id = (int)Database::getInstance()->lastInsertId();
-            Database::update('money_entries', ['source_id' => $id], ['id' => $id]);
-            Money::post($r, $to, $on, 'in', $amount, 'transfer', $id, '', "From {$names[$from]}", $note);
-            Vv::audit($r, 'transfer', 'money_entries', $id, null, ['from' => $from, 'to' => $to, 'amount' => $amount, 'on' => $on]);
+        $b = $r->body(); $from = Vv::date($b, 'starts_on', 'From', true); $rules = Books::methodRules(); $active = array_column(Books::accounts(false), 'id'); $new = [];
+        foreach (Books::METHODS as $m => $name) {
+            if (!array_key_exists($m, $b)) continue;
+            $id = Vv::id($b, $m, "an account for $name", true);
+            if (!in_array($id, $active, true)) Vv::fail($m, "Choose an account for $name");
+            if (Books::accountOf($rules, $m === 'other' ? '' : $m, $from) !== $id) $new[$m] = $id;
+        }
+        foreach (array_keys($new) as $m) if (($rules[$m][0][0] ?? '') > $from) Vv::fail('starts_on', Books::METHODS[$m] . ' was changed on ' . Vv::show($rules[$m][0][0]) . '. Choose that day or a later one');
+        if ($new && $from < date('Y-m-01')) Vv::warn($b, 'The money since ' . Vv::show($from) . ' moves to the new account, so balances of past months change.');
+        Vv::save(static function () use ($r, $new, $from): void {
+            foreach ($new as $m => $id) {
+                Database::execute('INSERT INTO money_method_accounts (tenant_id, method, account_id, starts_on, created_by) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE account_id = VALUES(account_id)', [Vv::tenant(), $m, $id, $from, Vv::userId($r)]);
+                Vv::audit($r, 'method_account', 'money_method_accounts', null, null, ['method' => $m, 'account_id' => $id, 'starts_on' => $from]);
+            }
         });
-        Response::success(null, 'Transfer saved', 201);
+        Response::success(null, 'Saved');
+    }
+
+    public function storeTransfer(Request $r): void
+    {
+        $b = $r->body(); $date = Vv::pastDate($b, 'moved_on', 'Date');
+        $from = Books::readAccount($b, 'from_account_id', 'where the money leaves', $date, 'moved_on'); $to = Books::readAccount($b, 'to_account_id', 'where the money goes', $date, 'moved_on');
+        if ($from['id'] === $to['id']) Vv::fail('to_account_id', 'Choose two different accounts');
+        $row = ['tenant_id' => Vv::tenant(), 'from_account_id' => (int)$from['id'], 'to_account_id' => (int)$to['id'], 'amount' => Vv::money($b, 'amount', 'Amount', true), 'moved_on' => $date, 'note' => Vv::text($b, 'note', 'Note'), 'created_by' => Vv::userId($r)];
+        $id = Vv::save(static function () use ($r, $row): int { $id = Database::insert('money_transfers', $row); Vv::audit($r, 'add', 'money_transfers', $id, null, $row); return $id; });
+        Response::success(['id' => $id], 'Money moved', 201);
     }
 
     public function cancelTransfer(Request $r): void
     {
-        $id = (int)$r->param('id'); $why = Vv::text($r->body(), 'reason', 'Reason', 200, true);
-        Vv::save(function () use ($r, $id, $why): void {
-            $e = Vv::lock('money_entries', $id, 'Transfer'); if ($e['source'] !== 'transfer' || (int)$e['source_id'] !== $id) Response::error('Only a transfer is cancelled here. Cancel the bill or the expense itself.', 409);
-            if (Database::fetch('SELECT id FROM money_entries WHERE reversal_of = ?', [$id])) Response::error('This transfer is cancelled already', 409);
-            Money::reverse($r, 'transfer', $id, $why); Vv::audit($r, 'cancel', 'money_entries', $id, null, ['reason' => $why]);
-        });
-        Response::success(null, 'Transfer cancelled');
+        Books::cancel($r, 'money_transfers', 'entry');
+        Response::success(null, 'Entry cancelled');
     }
 }

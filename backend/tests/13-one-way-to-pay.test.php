@@ -1,0 +1,15 @@
+<?php
+// Paying a supplier has one way in (Accounts, Supplier payments), and every payment and sale is in the one cash and bank book.
+$sup = T::save('store', '/admin/mptv-vendors', ['name' => 'One Way Supplier', 'phone' => '9200000066']); $it = T::save('store', '/admin/products', ['name' => 'One way splitter', 'type' => 'Splitter', 'kind' => 'customer', 'unit' => 'Piece', 'buy_price' => '100', 'price' => '118', 'gst_rate' => '18']);
+$po = T::save('store', '/admin/mptv-purchase-orders', ['vendor_id' => $sup['id'], 'request_date' => T::day(0), 'items' => [['item_kind' => 'stock', 'product_id' => $it['id'], 'product_name' => 'One way splitter', 'uom' => 'Piece', 'quantity' => 10, 'rate' => 100, 'amount' => 1000, 'gst_rate' => 18]]]);
+T::save('store', '/admin/mptv-goods-receipts', ['purchase_request_id' => $po['id'], 'received_on' => T::day(0), 'lines' => [['item_id' => $po['items'][0]['id'], 'quantity' => 10]]]);
+T::refused('the store does not pay, not on the order either', 'store', "/admin/mptv-purchase-orders/{$po['id']}/pay", ['amount' => 10, 'payment_method' => 'Cash'], 403);
+T::refused('nor on the supplier\'s own page', 'store', "/admin/mptv-vendors/{$sup['id']}/entries", ['kind' => 'payment', 'amount' => 10, 'payment_method' => 'Cash'], 422, 'Supplier payments');
+T::refused('a correction must say why', 'store', "/admin/mptv-vendors/{$sup['id']}/entries", ['kind' => 'adjustment', 'amount' => 10], 422, 'why');
+$bank = array_column(T::get('accounts', '/admin/supplier-payments/accounts'), 'id', 'kind')['bank']; $pay = ['supplier_id' => $sup['id'], 'order_id' => $po['id'], 'amount' => '1200', 'paid_on' => T::day(0), 'account_id' => $bank];
+T::refused('more than we owe is asked about', 'accounts', '/admin/supplier-payments', $pay, 409, 'advance'); T::save('accounts', '/admin/supplier-payments', $pay + ['confirm' => true]);
+$book = static fn(string $kind, string $who): float => round(array_sum(array_map(static fn($l) => $l['party'] === $who ? (float)$l['amount'] : 0.0, T::get('accounts', "/admin/cash-bank?per_page=all&kind=$kind&from=" . T::day(0) . '&to=' . T::day(0)))), 2);
+T::same('all 1200 is in the book, the 20 as an advance', [-1200.0, -20.0], [$book('supplier', 'One Way Supplier'), (float)T::get('store', "/admin/mptv-vendors/{$sup['id']}")['balance']]);
+$c = T::customer(['name' => 'One Way Buyer']); $sale = T::save('accounts', '/admin/mptv-sales', ['customer_id' => $c['id'], 'sold_on' => T::day(0), 'party_type' => 'customer', 'payment_mode' => 'cash', 'items' => [['product_id' => $it['id'], 'quantity' => 3, 'unit_price' => 118, 'gst_rate' => 18]]]);
+T::save('accounts', "/admin/mptv-sales/{$sale['id']}/confirm", []); $s = T::save('accounts', "/admin/mptv-sales/{$sale['id']}/payments", ['amount' => 354, 'method' => 'Cash', 'paid_on' => T::day(0)]); T::same('a sale paid in cash is in the book once', 354.0, $book('sale', 'One Way Buyer'));
+T::same('nothing keeps a second book', 0, (int)T::one("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('money_entries', 'message_batches', 'message_items')"));

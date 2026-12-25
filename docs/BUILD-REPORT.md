@@ -4,20 +4,21 @@ Branch: `claude/step-1-base`. Nothing is merged, nothing is deployed, no pull re
 
 | Part | State |
 |---|---|
-| A. Finish step 1 | Done, except Attendance, Leave and the technician's phone (they come new in steps 4 and 8) |
+| A. Finish step 1 | Done |
 | Step 3. Customers, upload | Done with made-up files. Not tried with a real portal file |
 | Step 4. Tickets, phone app | Done in the browser. Not tried on a real phone |
 | Step 5. Recharge, collection | Done |
 | Step 6. Store, returns, recovery | Done |
-| Step 7. Accounts, expenses, GST, Profit & Loss | Done, but two settings must be filled in first |
-| Step 8. Attendance, live map, performance, messages, photo clean-up | Attendance, live map and performance are done. Messages and photo clean-up are done on the branch `claude/accounts-messages`, not merged yet |
+| Step 7. Accounts, expenses, GST, Profit & Loss | Done, from the branch `claude/accounts-messages`. Our share and what the GST bill covers must be set first |
+| Step 8. Attendance, live map, performance | Done in the browser. Not tried on a real phone outdoors |
+| Step 8. Messages, photo clean-up | Done, from the branch `claude/accounts-messages`. Messages cannot be sent yet: there is no SMS or WhatsApp account |
 
-A page that is not finished still says "This page is not built yet."
+No page says "not built yet" any more. Steps 2 (Android test), 9 (importing the customers) and 10 (testing with the client) were not part of this work.
 
 ## How it is tested
 
 - `npm run typecheck`, `npm test`, `npm run build` in `frontend/`.
-- `php backend/tests/run.php`: new. It makes its own empty database from `database/install.sql`, starts the real API and tries the rules as the owner, office, store, accounts and two technicians. It takes about 5 seconds and drops its database at the end. The login in `.env` must be allowed to create a database.
+- `php backend/tests/run.php`: new. It makes its own empty database from `database/install.sql`, starts the real API and tries the rules as the owner, office, store, accounts and three technicians. It takes about 10 seconds and drops its database at the end. The login in `.env` must be allowed to create a database. After the merge: 538 checks pass on MariaDB 10.11 and on MySQL 8.0.
 - Pages opened in Chromium at 1440 and 390 wide, with made-up data (`scripts/dev-seed.php`).
 
 ## Part A: finish step 1
@@ -160,39 +161,29 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - An ONT from before this system has no record in the store. When it comes back, the store says which item it is, and it gets its record by its MAC.
 - A service charge is written under Expenses, not on the return.
 
-## Step 7: accounts
+## Step 7: accounts, and the merge with `claude/accounts-messages`
 
-### Finished
+The Accounts pages, Send to area, Sent messages and Photo clean-up are the ones from `claude/accounts-messages`. What they do, one month worked out by hand, and the choices are in **`docs/ACCOUNTS-REPORT.md`**. Pictures are in `docs/screens/accounts/`.
 
-- **Cash and bank:** one book. Bills, cash handovers, expenses, other income, provider payments, supplier payments, sales and customer dues write themselves into it. Opening balance with its day, more than one bank, and transfers. A cancelled entry gets an opposite line on the day it is cancelled.
-- **Expenses** with type, amount, date, paid from, bill photo and the GST inside. **Other income** works the same way.
-- **Provider share:** our percent for each service, from a day on. Every bill is split by the share of its own day. The page shows what each provider still has to get, and the payments.
-- **Supplier payments:** whom we owe, and what was paid. A payment can be cancelled.
-- **GST:** monthly totals, sales register, purchase register, HSN summary, and one Excel file with all four sheets.
-- **Profit & Loss** for any dates and by month, with only our share as income.
+### How the two branches were joined
 
-### What must be set before the figures can be used
+- Where the Accounts files clashed, the version of `claude/accounts-messages` was kept. My own Accounts pages, their server code and their tests were removed.
+- **Removed tables:** `money_entries`, `message_batches`, `message_items`, and my second copy of seven others. `install.sql` now makes every table once.
+- **One cash book.** It is read from the bills, sales, expenses and payments themselves. Nothing writes a second book any more.
+- **One way to pay a supplier.** "Pay supplier" on the Suppliers page and on an order now opens the form under Accounts, with the supplier, the order and the amount filled in. Only Accounts and the owner can pay; the store could do it before.
 
-- **Our share for RailWire, TIC and TCCL.** Until then the pages say "Share not set" and show no profit.
-- **What the recharge bill covers for GST** (full recharge or only our share). Until then no GST on sales is shown.
-- The opening balance of cash and bank, our GSTIN, and the SAC number for recharges.
+### Faults fixed on the way
 
-### Tested
+- **The printed bill of an item sale asked for too much.** The GST was added a second time: a sale of 354.00 was printed as 417.72. It prints 354.00 now.
+- **Paying more than the open orders** on the Suppliers page lost the rest. It is kept as an advance now.
+- The day of an earlier photo clean-up was not shown. It was a clash of the two tables.
 
-- API: 63 checks. One month (made-up) was worked out by hand first: income 2,906, costs 3,770, loss 864. The page gives the same. GST was worked out by hand for both choices, the full recharge and only our share.
-- A payment and its cancelling put cash and bank back exactly. The same bill typed twice, and more cash than there is, are asked about first.
-- Browser at 1440 and 390 as accounts person; office, store and technician are refused.
-- **Not tested:** the figures with the auditor, and the Excel file in the real Excel program.
+### Tested after the merge
 
-### Choices made
-
-- **BSNL:** customers pay BSNL themselves, so there is nothing to split. The share BSNL pays us is written down as "Money received" and is our income.
-- **Installation charges** are fully our income.
-- **Profit & Loss amounts have their GST in them.** Items bought count in the month of the order, not when they are used.
-- The purchase register takes an order on the day its last goods came. An order that is only partly here is not counted, and the page says so.
-- All sales are CGST and SGST, because the service is given in Tamil Nadu.
-- **Only accounts and the owner can pay suppliers.** The store could do it before.
-- If the GST rate or a share for old days is changed, the old months are worked out again. The page asks first for a share.
+- 538 server checks on MariaDB and on MySQL 8.0, 182 screen tests, type check with 0 errors, production build.
+- `020_accounts_messages.sql` run twice on an older database: no error, and a saved expense is still there.
+- Clicked through in the browser: pay an order, cash and bank, printed bill, daily upload with Apply and undo, collection, cash handover, returns, recovery, and the technician's phone without internet.
+- The pages opened at 1440 and 390. The store is sent away from the money pages.
 
 ## Step 8: attendance, leave, live map, performance
 
@@ -220,7 +211,7 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 
 ### What does not work yet
 
-- **In the browser the phone sends its place only while the app is open on the screen.** With the phone locked it stops. That needs the Android app (step 9).
+- **In the browser the phone sends its place only while the app is open on the screen.** With the phone locked it stops. That needs the Android app (step 2 of the plan).
 
 ### Choices made
 
@@ -238,3 +229,25 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - **Tested** with `TZ=Asia/Kolkata` and `TZ=UTC`, in `.xlsx`, `.xls`, `.xlsb`, CSV and web page files, with and without a time. The new tests fail with the old code. `npm test` now always runs them in both time zones.
 - Files saved in Excel's rare "Strict" kind hold dates in another way. They had the same fault and are fixed and tested as well.
 - **If a real portal file was uploaded before this fix, undo that upload and upload it again.**
+
+## What is left
+
+- **Android app** (step 2): the live map while the phone is locked.
+- **A real test on the staff's phones:** camera, GPS, notifications, printing.
+- **Real portal files:** the daily upload was tried only with made-up files.
+- **SMS or WhatsApp:** the part that talks to the company that sends them is not written. It depends on the account.
+- **Importing** about 2,300 customers and the opening stock (step 9), and **testing with the client** (step 10). No server was touched.
+- Some old files of the earlier system are still in the code but nothing uses them. They do no harm.
+
+## Questions for Karthikeyan
+
+1. **Our share** for RailWire, TIC, TCCL and BSNL, and from which day?
+2. **GST bill:** the full recharge or only our share? Which SAC number? This is for the auditor.
+3. **Office location** for the punches, the weekly off and the holidays.
+4. **Real portal files** of each service, to check the daily upload.
+5. **Logins:** 15 technicians and the office staff, but the quotation has 12. The system allows 50.
+6. **Late recharge:** when a customer pays some days after the end date, does the new month start on the day of payment or on the old end date? Now it starts on the day of payment, unless "next month" was agreed on the phone.
+7. **Cable TV (TCCL):** are make, MAC and power level also needed there before a connection is finished?
+8. **Live map and performance:** only the owner sees them now. Should office staff see them too?
+9. **SMS or WhatsApp**, and in whose name is the account?
+10. **BSNL's share:** income on the day the customer pays, as now, or when BSNL pays us?

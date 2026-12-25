@@ -1,86 +1,140 @@
 import { useState } from "react";
-import { HandCoins, IndianRupee, Percent, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { Screen } from "@/components/erp/Screen";
+import { useSearchParams } from "react-router-dom";
+import { HandCoins, IndianRupee, Percent } from "lucide-react";
 import { FormDialog } from "@/components/erp/FormDialog";
-import { Panel } from "@/components/erp/Panel";
 import { MiniTable } from "@/components/erp/MiniTable";
-import { RecordPicker } from "@/components/erp/Pickers";
-import { DateInput, DateRangeInput, FieldGroup, MoneyInput, PercentInput, SegmentedControl } from "@/components/forms";
+import { FigureRow, Screen, TabbedList } from "@/components/erp/Screen";
+import { DateInput, DateRangeInput, FieldGroup, MoneyInput, MonthInput, PercentInput, SegmentedControl } from "@/components/forms";
+import { monthLabel } from "@/components/forms/inputs";
 import { Field } from "@/components/list/Field";
+import { ListExport } from "@/components/list/ListExport";
+import { ListShell } from "@/components/list/ListShell";
+import { ListTabs } from "@/components/list/ListTabs";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFetch } from "@/hooks/useRecord";
-import { api } from "@/lib/api/admin";
-import { errorMessage } from "@/lib/api/errors";
-import { askReason, confirmAction } from "@/lib/confirm";
+import { useServerList } from "@/hooks/useServerList";
+import { api, listFetcher } from "@/lib/api/admin";
 import { formatDate, inr, monthStartIso, todayIso } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { serviceOptions, useService, type ServiceName } from "@/lib/service";
+import { AccountSelect, Notice, cancelEntry } from "./shared";
 
-interface Rate { id: number; percent: number; from_date: string }
-interface Svc { service: string; pays_us: boolean; percent: number | null; since: string | null; rates: Rate[]; collected: number; bills: number; ours: number | null; theirs: number | null; unset: number; paid: number; received: number; to_pay: number | null }
-interface Pay { id: number; service: string; direction: "paid" | "received"; amount: number; paid_on: string; account: string; reference: string; note: string; status: "posted" | "cancelled"; cancel_reason: string; by_name: string | null }
-const pct = (n: number) => `${Number(n.toFixed(2))}%`;
+interface Row { service: ServiceName; percent: number | null; percent_from: string | null; share_missing: boolean; collected: number; bills: number; ours: number | null; theirs: number | null; online: number; online_count: number; online_ours: number | null; paid: number; received: number; owed: number | null }
+interface Share { id: number; service: ServiceName; percent: number; from_date: string; note: string; status: "posted" | "cancelled"; cancel_reason: string; made_by: string | null }
+interface Data { month: string; from: string; to: string; rows: Row[]; no_service: number; not_set: ServiceName[]; shares: Share[] }
+interface Payment { id: number; service: ServiceName; direction: "in" | "out"; amount: number; paid_on: string; account_name: string; reference: string; note: string; status: "posted" | "cancelled"; cancel_reason: string; made_by: string | null }
+type Open = { kind: "share"; service: ServiceName | "" } | { kind: "pay"; service: ServiceName | ""; way: "in" | "out"; amount: number | null } | null;
 
-/** How much of each recharge is ours, what each provider still gets, and what was paid. Nothing is assumed: the share is typed in. */
+export const thisMonth = () => todayIso().slice(0, 7);
+const Unknown = () => <span className="text-warning">Set the share</span>;
+const sum = (rows: Row[], f: (r: Row) => number | null) => rows.some((r) => f(r) === null) ? null : rows.reduce((t, r) => t + (f(r) ?? 0), 0);
+
+/** Our part of each recharge, and what each provider is still to be paid. */
 export default function ProviderShare() {
-  const { canEdit } = useAuth(); const edit = canEdit("provider_share"); const [range, setRange] = useState({ from: monthStartIso(), to: todayIso() });
-  const { data, error, reload } = useFetch<{ services: Svc[]; payments: Pay[] }>("/admin/provider-share", range); const [share, setShare] = useState<Svc | null>(null); const [pay, setPay] = useState<Svc | null>(null);
-  const done = () => { setShare(null); setPay(null); void reload(); };
-  const cancel = async (p: Pay) => { const reason = await askReason({ title: "Cancel this payment?", body: `${inr(p.amount)}, ${p.service}`, submit: "Cancel payment", destructive: true }); if (!reason) return; try { const r = await api.post(`/admin/provider-share/payments/${p.id}/cancel`, { reason }); toast.success(r.message); void reload(); } catch (e) { toast.error(errorMessage(e)); } };
-  const missing = data?.services.filter((s) => !s.pays_us && s.percent === null).map((s) => s.service) ?? [];
+  const { canEdit } = useAuth(); const edit = canEdit("provider_share"); const service = useService();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") ?? "services"; const month = params.get("month") ?? thisMonth();
+  const go = (p: Record<string, string>) => setParams((old) => { const next = new URLSearchParams(p.tab ? "" : old); if (p.tab && old.get("month")) next.set("month", old.get("month")!); Object.entries(p).forEach(([k, v]) => next.set(k, v)); return next; }, { replace: true });
+  const { data, error, reload } = useFetch<Data>("/admin/provider-share", { month });
+  const [open, setOpen] = useState<Open>(null); const [round, setRound] = useState(0);
+  const saved = () => { setOpen(null); setRound((n) => n + 1); void reload(); };
+  const rows = (data?.rows ?? []).filter((r) => !service || r.service === service);
+  const missing = rows.filter((r) => r.share_missing).map((r) => r.service);
+  const shares = (data?.shares ?? []).filter((s) => !service || s.service === service);
   return (
-    <Screen code="AC-04" title="Provider share" description="A recharge is not all ours. Type our share of each service once; every bill is then split by the share of its day.">
-      <div className="space-y-5">
-        <DateRangeInput presets={["month", "lastMonth", "fy"]} from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {missing.length > 0 && <p className="rounded-lg border border-warning/50 bg-warning/10 px-4 py-3 text-sm">Our share must be set for {missing.join(", ")}. Until then no income or profit is shown for {missing.length === 1 ? "it" : "them"}.</p>}
-        <div className="grid items-start gap-5 md:grid-cols-2">
-          {data?.services.map((s) => (
-            <Panel key={s.service} title={s.service} icon={Percent} subtitle={s.pays_us ? "Customers pay BSNL themselves" : s.percent === null ? "Our share is not set" : `We keep ${pct(s.percent)}, ${s.service} gets ${pct(100 - s.percent)}`}
-              action={edit && <>{!s.pays_us && <Button size="sm" variant={s.percent === null ? "default" : "outline"} onClick={() => setShare(s)}>{s.percent === null ? "Set our share" : "Change share"}</Button>}<Button size="sm" variant={s.percent === null && !s.pays_us ? "outline" : "default"} onClick={() => setPay(s)}>{s.pays_us ? "Money received" : "Payment"}</Button></>}>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-                {(s.pays_us ? [["Received in all", inr(s.received)]] : [["Collected in these days", inr(s.collected)], ["Our share of it", s.ours === null ? null : inr(s.ours)], [`For ${s.service}`, s.theirs === null ? null : inr(s.theirs)], ["Paid to them, in all", inr(s.paid)], ...(s.received ? [["Received from them, in all", inr(s.received)]] : [])] as [string, string | null][]).map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className={cn("mt-0.5 font-semibold tabular-nums", value === null && "font-normal text-warning")}>{value ?? "Share not set"}</dd></div>)}
-              </dl>
-              {!s.pays_us && <p className="flex items-center justify-between gap-3 border-t pt-3 text-sm"><span className="text-muted-foreground">{s.to_pay !== null && s.to_pay < 0 ? "Paid in advance" : "Still to pay, up to today"}</span><span className={cn("text-base font-semibold tabular-nums", s.to_pay === null && "text-sm font-normal text-warning")}>{s.to_pay === null ? `${inr(s.unset)} has no share` : inr(Math.abs(s.to_pay))}</span></p>}
-              {s.rates.length > 1 && <p className="text-xs text-muted-foreground">Shares so far: {s.rates.map((r) => `${pct(r.percent)} from ${formatDate(r.from_date)}`).join(", ")}</p>}
-            </Panel>
-          ))}
-        </div>
-        {data && <Panel title="Payments" icon={HandCoins} flush><MiniTable rows={data.payments} empty="No payments to or from a provider yet" columns={[{ label: "Date", render: (p) => formatDate(p.paid_on) }, { label: "Service", render: (p) => <>{p.service}<small className="block text-xs text-muted-foreground">{[p.reference, p.note].filter(Boolean).join(" · ")}</small></> }, { label: "Account", render: (p) => p.account }, { label: "Paid", align: "right", render: (p) => (p.direction === "paid" ? inr(p.amount) : "") }, { label: "Received", align: "right", render: (p) => (p.direction === "received" ? <span className="text-success">{inr(p.amount)}</span> : "") }, { label: "", align: "right", render: (p) => (p.status === "cancelled" ? <StatusBadge value="cancelled" /> : edit ? <Button size="sm" variant="ghost" onClick={() => void cancel(p)}>Cancel</Button> : null) }]} /></Panel>}
-      </div>
-      {share && <ShareDialog svc={share} onClose={() => setShare(null)} onSaved={done} />}
-      {pay && <PayDialog svc={pay} onClose={() => setPay(null)} onSaved={done} />}
+    <Screen code="AC-04" title="Provider share" description="We keep a part of each recharge; the rest belongs to the provider. For a recharge we collected, we pay the provider their part. When the customer paid the provider online, the provider owes us our part. A new share starts on its own day and leaves the days before it alone."
+      actions={<>{edit && <Button onClick={() => setOpen({ kind: "pay", service, way: "out", amount: null })}><IndianRupee className="h-4 w-4" /> Pay provider</Button>}
+        <ListExport<Row> rows={rows} spec={{ key: "provider-share", title: `Provider share ${monthLabel(month)}`, columns: [["service", "Service", (r) => r.service], ["percent", "Our share %", (r) => r.percent], ["collected", "Collected", (r) => r.collected], ["ours", "Our share", (r) => r.ours], ["theirs", "To pay provider", (r) => r.theirs], ["online", "Paid online by customers", (r) => r.online], ["online_ours", "Our share of online", (r) => r.online_ours], ["paid", "Paid to provider", (r) => r.paid], ["received", "Received from provider", (r) => r.received], ["owed", "Balance at the end (minus: they owe us)", (r) => r.owed]] }}>
+          {edit && <><DropdownMenuItem onClick={() => setOpen({ kind: "share", service })}><Percent className="h-4 w-4" /> Set our share</DropdownMenuItem><DropdownMenuItem onClick={() => setOpen({ kind: "pay", service, way: "in", amount: null })}><HandCoins className="h-4 w-4" /> Received from provider</DropdownMenuItem></>}
+        </ListExport></>}>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {missing.length > 0 && <Notice title={`Set our share for ${missing.join(", ")} first`} action={edit && <Button size="sm" onClick={() => setOpen({ kind: "share", service: missing[0] })}>Set the share</Button>}>Until then the split, the amount to pay and the profit are not worked out. No figure is assumed.</Notice>}
+      {!!data?.no_service && <Notice title={`${inr(data.no_service)} was collected with no service on the bill`}>It cannot be split. Correct the bill.</Notice>}
+      <TabbedList>
+        <ListTabs ariaLabel="View" value={tab} onValueChange={(v) => go({ tab: v })} tabs={[{ value: "services", label: "By service" }, { value: "payments", label: "Payments" }, { value: "shares", label: "Shares", count: shares.filter((s) => s.status === "posted").length }]} />
+        {tab === "payments" ? <Payments key={round} edit={edit} onChanged={() => void reload()} />
+          : tab === "shares" ? (
+            <section data-list-card="" className="rounded-xl border bg-card p-4 shadow-sm">
+              <MiniTable<Share> rows={shares} empty="No share is set yet" columns={[
+                { label: "Service", render: (s) => <span className="font-medium text-foreground">{s.service}</span> }, { label: "Our share", align: "right", render: (s) => `${s.percent}%` }, { label: "From", render: (s) => formatDate(s.from_date) },
+                { label: "Note", render: (s) => <>{s.note || "—"}{s.status === "cancelled" && <small className="block text-xs text-muted-foreground">Cancelled: {s.cancel_reason}</small>}</> }, { label: "Set by", render: (s) => s.made_by ?? "—" }, { label: "Status", render: (s) => <StatusBadge value={s.status} /> },
+                { label: "", render: (s) => edit && s.status === "posted" ? <Button size="sm" variant="outline" onClick={async () => { if (await cancelEntry(`/admin/provider-share/shares/${s.id}`, `Cancel ${s.percent}% for ${s.service}?`)) saved(); }}>Cancel</Button> : null },
+              ]} />
+              {edit && <Button className="mt-4" variant="outline" onClick={() => setOpen({ kind: "share", service })}><Percent className="h-4 w-4" /> Set our share</Button>}
+            </section>
+          ) : (
+            <section data-list-card="" className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
+              <MonthInput value={month} onChange={(m) => go({ month: m })} />
+              <FigureRow items={[["Collected", (r: Row) => r.collected], ["Our share", (r: Row) => r.ours !== null && r.online_ours !== null ? r.ours + r.online_ours : null], ["To pay for this month", (r: Row) => r.theirs], ["Paid this month", (r: Row) => r.paid]].map(([label, f]) => { const v = data ? sum(rows, f as (r: Row) => number | null) : null; return { label: label as string, value: v === null ? (data ? "Not known yet" : "…") : inr(v), tone: v === null && data ? "warn" as const : "default" as const }; })} />
+              <MiniTable<Row> rows={rows} columns={[
+                { label: "Service", render: (r) => <><span className="font-medium text-foreground">{r.service}</span><small className="block text-xs text-muted-foreground">{r.percent === null ? "No share set" : r.percent_from! > data!.from ? `Our share ${r.percent}% from ${formatDate(r.percent_from)}` : `Our share ${r.percent}%`}</small></> },
+                { label: "Collected", align: "right", render: (r) => <>{inr(r.collected)}<small className="block text-xs text-muted-foreground">{r.bills} bill{r.bills === 1 ? "" : "s"}</small></> },
+                { label: "Our share", align: "right", render: (r) => r.ours === null ? <Unknown /> : inr(r.ours) }, { label: "To pay provider", align: "right", render: (r) => r.theirs === null ? <Unknown /> : inr(r.theirs) },
+                { label: "Paid online by customers", align: "right", render: (r) => r.online ? <>{inr(r.online)}<small className="block text-xs text-muted-foreground">{r.online_ours === null ? "Share not set" : `Our share ${inr(r.online_ours)}`}</small></> : "—" },
+                { label: "Paid to provider", align: "right", render: (r) => <>{inr(r.paid)}{r.received > 0 && <small className="block text-xs text-muted-foreground">{inr(r.received)} received</small>}</> },
+                { label: `Balance on ${formatDate(data?.to)}`, align: "right", render: (r) => r.owed === null ? <Unknown /> : r.owed < 0 ? <span className="text-success">{inr(-r.owed)}<small className="block text-xs">{r.service} owes us</small></span> : <span className={r.owed > 0 ? "font-medium text-warning" : ""}>{inr(r.owed)}{r.owed > 0 && <small className="block text-xs">to pay</small>}</span> },
+                { label: "", render: (r) => !edit ? null : r.percent === null ? <Button size="sm" variant="outline" onClick={() => setOpen({ kind: "share", service: r.service })}>Set share</Button> : r.owed ? <Button size="sm" variant="outline" onClick={() => setOpen({ kind: "pay", service: r.service, way: r.owed! < 0 ? "in" : "out", amount: Math.abs(r.owed!) })}>{r.owed < 0 ? "Receive" : "Pay"}</Button> : null },
+              ]} />
+            </section>
+          )}
+      </TabbedList>
+      {open?.kind === "share" && <ShareDialog service={open.service} onClose={() => setOpen(null)} onSaved={saved} />}
+      {open?.kind === "pay" && <PayDialog {...open} onClose={() => setOpen(null)} onSaved={saved} />}
     </Screen>
   );
 }
 
-function ShareDialog({ svc, onClose, onSaved }: { svc: Svc; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ percent: "", from_date: svc.percent === null ? "" : todayIso() }); const [errors, setErrors] = useState<Record<string, string>>({}); const n = Number(form.percent);
-  const remove = async (r: Rate) => { if (!(await confirmAction({ title: `Remove ${pct(r.percent)} from ${formatDate(r.from_date)}?`, body: "Bills of those days are split by the share before it, or have no share.", confirmLabel: "Remove", destructive: true }))) return; try { const x = await api.delete(`/admin/provider-share/${r.id}`); toast.success(x.message); onSaved(); } catch (e) { toast.error(errorMessage(e)); } };
+const fetchPayments = listFetcher<Payment, { posted: number; cancelled: number }>("/admin/provider-share/payments");
+
+function Payments({ edit, onChanged }: { edit: boolean; onChanged: () => void }) {
+  const list = useServerList(fetchPayments, { defaultSort: "date", defaultDir: "desc", filterKeys: ["status", "from", "to"], defaultFilters: { status: "all" } });
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title={`Our share of ${svc.service}`} submitLabel="Save share" size="md" onFieldErrors={setErrors} onSubmit={async ({ idempotencyKey, confirmed }) => { setErrors({}); const r = await api.post("/admin/provider-share", { ...form, service: svc.service, confirm: confirmed }, { idempotencyKey }); onSaved(); return r; }}>
+    <ListShell list={list} searchPlaceholder="Reference, note or provider…" itemLabel="payments" empty="No payments to or from providers" rowLabel={(p) => `${p.service} ${formatDate(p.paid_on)}`}
+      mainFilter={<DateRangeInput from={list.filters.from} to={list.filters.to} presets={["month", "lastMonth"]} onChange={(from, to) => list.setFilters({ from, to })} />}
+      rowActions={edit ? (p) => p.status === "posted" ? <DropdownMenuItem onClick={async () => { if (await cancelEntry(`/admin/provider-share/payments/${p.id}`, "Cancel this payment?")) { list.reload(); onChanged(); } }}>Cancel payment</DropdownMenuItem> : null : undefined}
+      columns={[
+        { key: "date", label: "Date", sortKey: "date", render: (p) => formatDate(p.paid_on) }, { key: "service", label: "Provider", sortKey: "service", render: (p) => <span className="font-medium text-foreground">{p.service}</span> },
+        { key: "way", label: "Payment", render: (p) => <>{p.direction === "out" ? "Paid to provider" : "Received from provider"}{p.status === "cancelled" && <small className="block text-xs text-muted-foreground">Cancelled: {p.cancel_reason}</small>}</> },
+        { key: "account", label: "Account", render: (p) => p.account_name }, { key: "ref", label: "Reference", render: (p) => <>{p.reference || "—"}{p.note && <small className="block text-xs text-muted-foreground">{p.note}</small>}</> },
+        { key: "status", label: "Status", render: (p) => <StatusBadge value={p.status} /> }, { key: "amount", label: "Amount", sortKey: "amount", align: "right", render: (p) => <span className={p.status === "cancelled" ? "text-muted-foreground line-through" : "font-medium"}>{inr(p.amount)}</span> },
+      ]} />
+  );
+}
+
+function ShareDialog({ service, onClose, onSaved }: { service: ServiceName | ""; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ service, percent: "", from_date: monthStartIso(), note: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
+  return (
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Set our share" description="The part of each recharge that is ours. Ask the provider or see their invoice; do not guess." submitLabel="Save share" size="md" onFieldErrors={setErrors}
+      onSubmit={async ({ idempotencyKey, confirmed }) => { setErrors({}); const r = await api.post("/admin/provider-share/shares", { ...form, confirm: confirmed }, { idempotencyKey }); onSaved(); return r; }}>
       <FieldGroup>
-        <Field label="Our share" required error={errors.percent} hint={form.percent && n >= 0 && n <= 100 ? `Of ₹100 we keep ${inr(n)} and ${svc.service} gets ${inr(100 - n)}` : "What we keep of each recharge"}><PercentInput value={form.percent} onChange={(percent) => setForm({ ...form, percent })} /></Field>
-        <Field label="From" required error={errors.from_date} hint="The day this share starts. For old bills choose an earlier day."><DateInput value={form.from_date} onChange={(from_date) => setForm({ ...form, from_date })} /></Field>
+        <Field label="Service" required error={errors.service} className="sm:col-span-2"><SegmentedControl ariaLabel="Service" value={form.service || null} onChange={(s) => set({ service: s })} options={serviceOptions} /></Field>
+        <Field label="Our share" required error={errors.percent} hint={Number(form.percent) > 0 && Number(form.percent) <= 100 ? `Of ₹100.00 we keep ${inr(form.percent)} and pay ${inr(100 - Number(form.percent))}` : "Per cent of the recharge"}><PercentInput value={form.percent} onChange={(percent) => set({ percent })} /></Field>
+        <Field label="From" required error={errors.from_date} hint="Recharges from this day on"><DateInput value={form.from_date} onChange={(from_date) => set({ from_date })} /></Field>
+        <Field label="Note" className="sm:col-span-2"><Input value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
       </FieldGroup>
-      {svc.rates.length > 0 && <MiniTable rows={svc.rates} columns={[{ label: "From", render: (r) => formatDate(r.from_date) }, { label: "Our share", align: "right", render: (r) => pct(r.percent) }, { label: "", align: "right", render: (r) => <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${pct(r.percent)}`} onClick={() => void remove(r)}><Trash2 className="h-4 w-4" /></Button> }]} />}
     </FormDialog>
   );
 }
 
-function PayDialog({ svc, onClose, onSaved }: { svc: Svc; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ direction: svc.pays_us ? "received" : "paid", amount: svc.to_pay && svc.to_pay > 0 ? String(svc.to_pay) : "", paid_on: todayIso(), account_id: "", reference: "", note: "" }); const [errors, setErrors] = useState<Record<string, string>>({}); const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
+function PayDialog({ service, way, amount, onClose, onSaved }: { service: ServiceName | ""; way: "in" | "out"; amount: number | null; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ service, direction: way, amount: amount ? String(amount) : "", paid_on: todayIso(), account_id: "", reference: "", note: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
+  const out = form.direction === "out";
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title={svc.pays_us ? `Money from ${svc.service}` : `Payment, ${svc.service}`} submitLabel="Save payment" size="md" onFieldErrors={setErrors} onSubmit={async ({ idempotencyKey, confirmed }) => { setErrors({}); const r = await api.post("/admin/provider-share/payments", { ...form, service: svc.service, confirm: confirmed }, { idempotencyKey }); onSaved(); return r; }}>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={out ? "Pay provider" : "Received from provider"} submitLabel="Save payment" size="md" onFieldErrors={setErrors}
+      onSubmit={async ({ idempotencyKey, confirmed }) => { setErrors({}); const r = await api.post("/admin/provider-share/payments", { ...form, confirm: confirmed }, { idempotencyKey }); onSaved(); return r; }}>
       <FieldGroup>
-        {!svc.pays_us && <Field label="Direction" required className="sm:col-span-2"><SegmentedControl ariaLabel="Direction" value={form.direction} onChange={(direction) => set({ direction })} options={[{ value: "paid", label: `Paid to ${svc.service}`, icon: IndianRupee }, { value: "received", label: `Received from ${svc.service}` }]} /></Field>}
-        <Field label="Amount" required error={errors.amount}><MoneyInput autoFocus value={form.amount} onChange={(amount) => set({ amount })} /></Field>
-        <Field label="Date" required error={errors.paid_on}><DateInput value={form.paid_on} max={todayIso()} onChange={(paid_on) => set({ paid_on })} presets={["today", "yesterday"]} /></Field>
-        <Field label={form.direction === "paid" ? "Paid from" : "Received into"} required error={errors.account_id}><RecordPicker kind="account" create={false} value={form.account_id} onChange={(o) => set({ account_id: String(o?.value ?? "") })} /></Field>
-        <Field label="Reference" error={errors.reference}><Input value={form.reference} onChange={(e) => set({ reference: e.target.value })} /></Field>
+        <Field label="Provider" required error={errors.service} className="sm:col-span-2"><SegmentedControl ariaLabel="Provider" value={form.service || null} onChange={(s) => set({ service: s })} options={serviceOptions} /></Field>
+        <Field label="Amount" required error={errors.amount}><MoneyInput value={form.amount} onChange={(a) => set({ amount: a })} /></Field>
+        <Field label="Date" required error={errors.paid_on}><DateInput value={form.paid_on} max={todayIso()} presets={["today", "yesterday"]} onChange={(paid_on) => set({ paid_on })} /></Field>
+        <Field label={out ? "Paid from" : "Received in"} required error={errors.account_id}><AccountSelect page="provider-share" aria-label={out ? "Paid from" : "Received in"} value={form.account_id} onChange={(account_id) => set({ account_id })} /></Field>
+        <Field label="Reference"><Input value={form.reference} onChange={(e) => set({ reference: e.target.value })} /></Field>
         <Field label="Note" className="sm:col-span-2"><Input value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
       </FieldGroup>
     </FormDialog>
