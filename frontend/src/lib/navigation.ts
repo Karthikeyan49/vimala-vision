@@ -74,13 +74,13 @@ export const sections: MenuSection[] = [
   {
     label: "Accounts",
     items: [
-      { title: "Cash and bank", url: "/cash-bank", icon: BookOpen, module: "cash_bank", notBuilt: true },
-      { title: "Expenses", url: "/expenses", icon: ReceiptText, module: "expenses", notBuilt: true },
-      { title: "Other income", url: "/other-income", icon: FilePlus2, module: "other_income", notBuilt: true },
-      { title: "Provider share", url: "/provider-share", icon: Building2, module: "provider_share", notBuilt: true },
-      { title: "Supplier payments", url: "/supplier-payments", icon: BadgeIndianRupee, module: "supplier_payments", notBuilt: true },
-      { title: "GST", url: "/gst", icon: FileSpreadsheet, module: "gst", notBuilt: true },
-      { title: "Profit & Loss", url: "/profit-loss", icon: BarChart3, module: "profit_loss", notBuilt: true },
+      { title: "Cash and bank", url: "/cash-bank", icon: BookOpen, module: "cash_bank" },
+      { title: "Expenses", url: "/expenses", icon: ReceiptText, module: "expenses" },
+      { title: "Other income", url: "/other-income", icon: FilePlus2, module: "other_income" },
+      { title: "Provider share", url: "/provider-share", icon: Building2, module: "provider_share" },
+      { title: "Supplier payments", url: "/supplier-payments", icon: BadgeIndianRupee, module: "supplier_payments" },
+      { title: "GST", url: "/gst", icon: FileSpreadsheet, module: "gst" },
+      { title: "Profit & Loss", url: "/profit-loss", icon: BarChart3, module: "profit_loss" },
     ],
   },
   {
@@ -217,7 +217,7 @@ const SINGULAR: Record<string, string> = {
   "/customers": "Customer", "/new-connections": "New connection", "/shifting": "Shifting", "/daily-upload": "Upload", "/tickets": "Ticket", "/recovery": "Recovery", "/areas": "Area", "/collections": "Bill",
   "/cash-handover": "Handover", "/plans": "Plan", "/inventory/items": "Item", "/inventory/stock": "Stock", "/inventory/assets": "Asset", "/machines": "Asset", "/sales": "Sale", "/sales/dues": "Customer dues",
   "/indents": "Indent", "/returns": "Return", "/inventory/purchases": "Purchase order", "/purchase-requests": "Purchase request", "/goods-receipt": "Goods receipt", "/vendors": "Supplier",
-  "/expenses": "Expense", "/other-income": "Other income", "/employees": "Employee", "/live-map": "Route", "/performance": "Performance", "/hr/attendance": "Attendance",
+  "/expenses": "Expense", "/other-income": "Other income", "/supplier-payments": "Supplier payment", "/employees": "Employee", "/live-map": "Route", "/performance": "Performance", "/hr/attendance": "Attendance",
 };
 
 /** The name of a page for its tab. A record page sets its own name when it has loaded (setTabTitle). */

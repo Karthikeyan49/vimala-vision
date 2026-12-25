@@ -82,6 +82,20 @@ const HrAttendanceDetail = lazy(() => import("./pages/HrAttendanceDetail"));
 
 const Reports = page(() => import("./pages/reports/Reports"));
 
+// Accounts, messages, photo clean-up
+const CashBank = page(() => import("./pages/accounts/CashBank"));
+const Expenses = page(() => import("./pages/accounts/Expenses"));
+const ExpenseForm = page(() => import("./pages/accounts/Expenses"), "ExpenseFormPage");
+const ExpenseDetail = page(() => import("./pages/accounts/Expenses"), "ExpenseDetailPage");
+const OtherIncome = page(() => import("./pages/accounts/OtherIncome"));
+const OtherIncomeForm = page(() => import("./pages/accounts/OtherIncome"), "OtherIncomeFormPage");
+const OtherIncomeDetail = page(() => import("./pages/accounts/OtherIncome"), "OtherIncomeDetailPage");
+const ProviderShare = page(() => import("./pages/accounts/ProviderShare"));
+const SupplierPayments = page(() => import("./pages/accounts/SupplierPayments"));
+const SupplierPaymentForm = page(() => import("./pages/accounts/SupplierPayments"), "SupplierPaymentFormPage");
+const Gst = page(() => import("./pages/accounts/Gst"));
+const ProfitLoss = page(() => import("./pages/accounts/ProfitLoss"));
+
 // Settings
 const Business = page(() => import("./pages/settings/Business"));
 const Users = page(() => import("./pages/settings/Users"));
@@ -202,6 +216,10 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/hr/attendance", HrAttendance], ["/hr/attendance/new", HrAttendance], ["/hr/attendance/:id", HrAttendanceDetail], ["/hr/leave", LeaveRegister],
   ["/reports", Reports], ["/settings", Business], ["/user-management", Users], ["/lists", Lists],
   ["/contact", Contact], ["/profile", MyProfile],
+  // Accounts, messages, photo clean-up
+  ["/cash-bank", CashBank], ["/expenses", Expenses], ["/expenses/new", ExpenseForm], ["/expenses/:id/edit", ExpenseForm], ["/expenses/:id", ExpenseDetail],
+  ["/other-income", OtherIncome], ["/other-income/new", OtherIncomeForm], ["/other-income/:id/edit", OtherIncomeForm], ["/other-income/:id", OtherIncomeDetail],
+  ["/provider-share", ProviderShare], ["/supplier-payments", SupplierPayments], ["/supplier-payments/new", SupplierPaymentForm], ["/gst", Gst], ["/profit-loss", ProfitLoss],
 ];
 
 function ProtectedRoutes() {
