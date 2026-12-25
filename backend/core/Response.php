@@ -22,13 +22,20 @@ class Response
         self::error('Validation failed', 422, $errors);
     }
 
-    public static function paginated(array $data, array $pagination, int $code = 200): never
+    /** `summary`: tab counts and totals for the same filters. */
+    public static function paginated(array $data, array $pagination, int $code = 200, mixed $summary = null): never
     {
         self::send([
             'success'    => true,
             'data'       => $data,
             'pagination' => $pagination,
-        ], $code);
+        ] + ($summary !== null ? ['summary' => $summary] : []), $code);
+    }
+
+    /** Nothing was saved: the screen shows the message with "Continue anyway". */
+    public static function warning(string $message): never
+    {
+        self::send(['success' => false, 'message' => $message, 'code' => 'please_confirm'], 409);
     }
 
     private static function send(array $body, int $code): never

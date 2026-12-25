@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useBlocker } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useBlocker, useLocation } from "react-router-dom";
+
+import { settleDialog } from "@/lib/confirm";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -61,6 +63,15 @@ import {
  */
 const dirtyForms = new Set<string>();
 
+/** What a form forgets when the user picks "Discard changes" (e.g. its saved draft). */
+const discardHandlers = new Map<string, () => void>();
+export interface UnsavedMessage { title: string; body: string }
+const messages = new Map<string, UnsavedMessage>();
+const queryPersistentForms = new Set<string>();
+const savingForms = new Set<string>();
+const updates = new Set<() => void>();
+const changed = () => updates.forEach((update) => update());
+
 type Listener = (proceed: () => void) => void;
 let listener: Listener | null = null;
 
@@ -84,6 +95,7 @@ export function hasUnsavedChanges(): boolean {
  */
 export function markFormSaved(id: string): void {
   dirtyForms.delete(id);
+  changed();
 }
 
 /**
@@ -92,13 +104,27 @@ export function markFormSaved(id: string): void {
  * Deregisters on unmount, so a form left by any route — guarded or not — never
  * leaves a stale flag behind that would block the next navigation.
  */
-export function useUnsavedChanges(isDirty: boolean, id: string): void {
+export function useUnsavedChanges(isDirty: boolean, id: string, onDiscard?: () => void, message?: UnsavedMessage, options?: { allowSearchChanges?: boolean }) {
+  const onDiscardRef = useRef(onDiscard);
+  onDiscardRef.current = onDiscard;
+  const messageRef = useRef(message);
+  messageRef.current = message;
+  useEffect(() => {
+    discardHandlers.set(id, () => onDiscardRef.current?.());
+    return () => { discardHandlers.delete(id); };
+  }, [id]);
+
   useEffect(() => {
     if (isDirty) dirtyForms.add(id);
     else dirtyForms.delete(id);
-  }, [isDirty, id]);
+    if (messageRef.current) messages.set(id, messageRef.current);
+    else messages.delete(id);
+    if (options?.allowSearchChanges) queryPersistentForms.add(id);
+    else queryPersistentForms.delete(id);
+    changed();
+  }, [isDirty, id, options?.allowSearchChanges]);
 
-  useEffect(() => () => { dirtyForms.delete(id); }, [id]);
+  useEffect(() => () => { dirtyForms.delete(id); messages.delete(id); queryPersistentForms.delete(id); changed(); }, [id]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -106,12 +132,26 @@ export function useUnsavedChanges(isDirty: boolean, id: string): void {
       // preventDefault is the modern signal; returnValue is what older
       // WebKit still reads. Both are needed for the prompt to appear
       // everywhere, and neither lets us choose the wording.
-      e.preventDefault();
-      e.returnValue = "";
+      if (dirtyForms.has(id)) { e.preventDefault(); e.returnValue = ""; }
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isDirty]);
+  }, [isDirty, id]);
+  const markClean = useCallback(() => markFormSaved(id), [id]);
+  const markDirty = useCallback(() => { dirtyForms.add(id); changed(); }, [id]);
+  const beginSave = useCallback(() => {
+    savingForms.add(id);
+    changed();
+    // Call after the promise settles. A save's own navigate() can happen inside
+    // the callback, before it returns: hold that navigation until its outcome is
+    // known, then clear synchronously on success. Failures keep the draft dirty.
+    return (saved: boolean) => {
+      if (saved) dirtyForms.delete(id);
+      savingForms.delete(id);
+      changed();
+    };
+  }, [id]);
+  return { markClean, markDirty, beginSave };
 }
 
 /**
@@ -123,6 +163,7 @@ export function useUnsavedChanges(isDirty: boolean, id: string): void {
  */
 export function useDiscardConfirm(): (proceed: () => void) => void {
   return (proceed: () => void) => {
+    if (savingForms.size) return;
     if (!hasUnsavedChanges() || !listener) {
       proceed();
       return;
@@ -133,10 +174,21 @@ export function useDiscardConfirm(): (proceed: () => void) => void {
 
 /** The dialog host. Mount once, above the routes. */
 export function UnsavedChangesGuard() {
+  const location = useLocation();
+  const previous = useRef(location.pathname + location.search);
   const [open, setOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
   // Held in a ref, not state: this is the continuation to run on confirm, and
   // re-rendering when it is set would reopen the dialog on its own state change.
   const pending = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const next = location.pathname + location.search;
+    // A confirmation belongs to the screen that opened it. Browser Back must
+    // not leave an orphaned commit popup able to submit an unmounted form.
+    if (previous.current !== next) settleDialog(null);
+    previous.current = next;
+  }, [location.pathname, location.search]);
+  useEffect(() => () => settleDialog(null), []);
 
   /*
    * Every in-app navigation, not just the ones a form remembered to wire up.
@@ -146,15 +198,37 @@ export function UnsavedChangesGuard() {
    * form's own Back and Cancel. It needs the data router created in App.tsx;
    * under <BrowserRouter> useBlocker throws.
    *
-   * Same-page navigations are let through: a filter that rewrites the query
-   * string, or a redirect back to the page you are already on, is not leaving.
+   * Query changes may replace a form too (POS tabs, a different receipt PO or
+   * ?open= record). Identical destinations and header scope changes pass through.
    */
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    hasUnsavedChanges() && currentLocation.pathname !== nextLocation.pathname);
+    nextLocation.pathname !== "/login" && hasUnsavedChanges() &&
+    (currentLocation.pathname !== nextLocation.pathname || (currentLocation.search !== nextLocation.search && [...dirtyForms].some((id) => !queryPersistentForms.has(id)))));
 
   useEffect(() => {
-    if (blocker.state === "blocked") setOpen(true);
-  }, [blocker.state]);
+    if (blocker.state !== "blocked" || savingForms.size) return;
+    if (!hasUnsavedChanges()) { setOpen(false); blocker.proceed(); }
+    else setOpen(true);
+  }, [blocker, revision]);
+
+  useEffect(() => {
+    const update = () => setRevision((n) => n + 1);
+    updates.add(update);
+    return () => { updates.delete(update); };
+  }, []);
+
+  useEffect(() => {
+    const forcedLogout = () => {
+      dirtyForms.clear();
+      savingForms.clear();
+      settleDialog(null);
+      pending.current = null;
+      setOpen(false);
+      if (blocker.state === "blocked") blocker.proceed();
+    };
+    window.addEventListener("erp:auth-expired", forcedLogout);
+    return () => window.removeEventListener("erp:auth-expired", forcedLogout);
+  }, [blocker]);
 
   useEffect(() => {
     listener = (proceed) => {
@@ -177,6 +251,8 @@ export function UnsavedChangesGuard() {
     setOpen(false);
     // Clear the flags before leaving: the form is unmounting anyway, and a
     // second guarded navigation firing off a stale flag would ask twice.
+    // "Discard" means discard: a form's saved draft must not come back next time.
+    for (const formId of dirtyForms) discardHandlers.get(formId)?.();
     dirtyForms.clear();
     // A blocked navigation is resumed through the blocker; an explicitly
     // guarded exit (a Cancel button that does not navigate) runs its own
@@ -185,6 +261,8 @@ export function UnsavedChangesGuard() {
     else go?.();
   };
 
+  const message = [...dirtyForms].map((id) => messages.get(id)).find(Boolean);
+
   return (
     <AlertDialog
       open={open}
@@ -192,18 +270,18 @@ export function UnsavedChangesGuard() {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+          <AlertDialogTitle>{message?.title ?? "Discard what you entered?"}</AlertDialogTitle>
           <AlertDialogDescription>
-            This form has changes that have not been saved. Leaving now discards them.
+            {message?.body ?? "You have changes in this form that are not saved."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           {/* "Keep editing" rather than "Cancel": next to "Discard changes",
               a bare Cancel is ambiguous about which action it cancels. */}
-          <AlertDialogCancel onClick={keepEditing}>Keep editing</AlertDialogCancel>
+          <AlertDialogCancel className="border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" onClick={keepEditing}>Keep editing</AlertDialogCancel>
           <AlertDialogAction
             onClick={discard}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            className="border border-destructive bg-background text-destructive hover:bg-destructive/10"
           >
             Discard changes
           </AlertDialogAction>

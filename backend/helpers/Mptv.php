@@ -18,18 +18,15 @@ class Mptv
      * flow rather than seniority tiers — see StaffAccess::TICKET_ACTIONS.
      * `field_technician` is a separate login on the /tech portal.
      */
-    public const STAFF_ROLES = [
-        'field_technician', 'l1_helpdesk', 'l2_technical', 'l3_lead', 'account_manager', 'admin',
-    ];
+    public const STAFF_ROLES = ['office', 'store', 'accounts', 'field_technician', 'admin'];
 
     /** How a staff role is written wherever a person reads it. */
     public const STAFF_ROLE_LABELS = [
-        'admin'            => 'Admin',
-        'l1_helpdesk'      => 'L1 Help Desk',
-        'l2_technical'     => 'L2 Technical',
-        'l3_lead'          => 'L3 Lead',
-        'account_manager'  => 'Account Manager',
-        'field_technician' => 'Field Technician',
+        'admin'            => 'Owner',
+        'office'           => 'Office staff',
+        'store'            => 'Store',
+        'accounts'         => 'Accounts',
+        'field_technician' => 'Technician',
     ];
 
     /**
@@ -52,34 +49,6 @@ class Mptv
         return ucwords(str_replace('_', ' ', (string)$role));
     }
 
-    /**
-     * The ticket lifecycle — migration 135 added `accepted`.
-     *
-     *   open → assigned → accepted → in_progress → resolved → closed
-     *
-     * `assigned` now means "a technician has been named but has not agreed to
-     * the job yet", and `accepted` is that agreement. The distinction is the
-     * whole point of the §2.5 timers: escalation timer 1 measures how long a
-     * named technician leaves a job unanswered, and a manager opening the page
-     * from a desk must not be able to stop that clock on their behalf.
-     */
-    public const TICKET_STATUSES    = ['open', 'assigned', 'accepted', 'in_progress', 'resolved', 'closed'];
-    public const TICKET_PRIORITIES  = ['low', 'medium', 'high', 'urgent'];
-    public const RESOLUTION_TYPES   = ['remote', 'in_person'];
-    /**
-     * Who raised a ticket. INFERRED from the signed-in user, never sent by the
-     * client — a "Raised by" dropdown let whoever was logged in claim to be
-     * somebody else, which made the field worthless for exactly the question it
-     * exists to answer.
-     *
-     * The staff roles are listed because they are the real answers now: the Help
-     * Desk raises most tickets.
-     */
-    public const RAISED_BY          = [
-        'field_technician', 'admin',
-        'l1_helpdesk', 'l2_technical', 'l3_lead', 'account_manager',
-    ];
-    public const LINE_TYPES         = ['local_line', 'main_line', 'sub_line'];
     // `on_order` is a unit that has been bought and has not arrived (migration
     // 142). It is a real status rather than an absent receipt date because the
     // rules that must not let it move — issuing, taking out — already read this
@@ -89,30 +58,13 @@ class Mptv
     // in_stock. It is deliberately not in_stock so a used unit cannot go out on
     // the next sale by default.
     public const MACHINE_STATUSES   = ['on_order', 'in_stock', 'issued', 'active', 'under_repair', 'returned', 'scrapped'];
-    public const RECHARGE_METHODS   = ['cash', 'upi', 'bank', 'cheque', 'other'];
-    public const RECHARGE_STATUSES  = ['pending', 'paid'];
     // `partially_received` sits between approved and purchased: some of the
     // goods have arrived and been booked in, and the request still owes the
     // rest. Recomputed from the goods receipts on every receive and every void
     // (migration 141), so it cannot drift away from what actually arrived.
     public const PR_STATUSES        = ['draft', 'submitted', 'approved', 'partially_received', 'rejected', 'purchased'];
 
-    /**
-     * How a direct customer is billed — migration 130.
-     *
-     *   monthly_date  a fixed day each month, e.g. always the 5th
-     *   rolling_30    30 days from the last cycle, so the date drifts
-     *
-     * Only these two. "Quarterly" and the rest are not offered because the business
-     * does not sell them, and an option nobody uses is an option somebody
-     * eventually picks by accident.
-     */
-    public const BILLING_CYCLES = ['monthly_date', 'rolling_30'];
 
-    /**
-     * Who a ticket can be about — migration 131.
-     */
-    public const TICKET_SUBJECTS = ['customer'];
 
     // ── v2 additions ─────────────────────────────────────────────────────────
     /** v2 §6.3 — how often a machine category is checked. */
@@ -142,8 +94,6 @@ class Mptv
      */
     public const LEDGER_KINDS = ['sale', 'settlement', 'adjustment'];
 
-    /** v2 §2.7 — which line the fault is on. Same vocabulary as LINE_TYPES. */
-    public const LINE_CATEGORIES = ['main_line', 'sub_line', 'local_line', 'internet'];
 
     /** The MySQL INTERVAL each §6.3 frequency means, in months. */
     public const MAINTENANCE_MONTHS = [
@@ -499,7 +449,7 @@ class Mptv
     }
 
     /**
-     * Next running code for a table, e.g. nextCode('hubs','hub_code','HUB') → 'HUB-0007'.
+     * Next running code for a table, e.g. nextCode('hubs','hub_code','AREA') → 'AREA-0007'.
      * Reads the highest existing numeric suffix rather than COUNT(*), so deleting a
      * row can never hand the same code out twice.
      *
@@ -538,6 +488,13 @@ class Mptv
             'mptv_vendors'      => 'vendor_code',
             // SRV-0001 — one Returns & Service case per returned unit (migration 204).
             'mptv_service_cases' => 'case_code',
+            'collections'       => 'receipt_no',
+            'cash_handovers'    => 'handover_no',
+            'connection_jobs'   => 'job_no',
+            'indents'           => 'indent_no',
+            'item_returns'      => 'return_no',
+            'expenses'          => 'expense_no',
+            'other_incomes'     => 'income_no',
         ];
         // Table/column are interpolated into SQL, so they must never come from input.
         if (!isset($allowedTables[$table]) || !in_array($column, (array)$allowedTables[$table], true)) {
@@ -997,205 +954,6 @@ class Mptv
 
         return $cache[$userId] = $row ? (int)$row['id'] : null;
     }
-
-    /**
-     * Run the two-stage escalation sweep for ONE tenant.
-     *
-     * Lifted out of AdminTicketController so it has two callers that cannot
-     * drift apart: the "Check escalations" button, and the cron job. It lived
-     * only in the controller, which meant a ticket escalated to L2 solely
-     * because somebody happened to open the Tickets page and press a button —
-     * an SLA measured in minutes cannot depend on that.
-     *
-     * Takes the tenant explicitly rather than reading Database::tenantId(),
-     * because the CLI job walks every tenant and there is no request to infer
-     * one from.
-     *
-     * @return array{level_1:int, level_2:int}
-     */
-    public static function escalationSweep(int $tenantId, string $now = ''): array
-    {
-        $timer1 = self::acceptTimerMinutes();
-        $timer2 = self::resolveTimerMinutes();
-        $now    = $now !== '' ? $now : date('Y-m-d H:i:s');
-
-
-            
-            $raised = ['level_1' => 0, 'level_2' => 0];
-
-            /*
-             * ── Level 1: not accepted, OR accepted but not resolved, in time ─────
-             *
-             * Two ways a job reaches L2 Technical, both here so a ticket can only
-             * ever raise Level 1 once (escalation_level = 0):
-             *
-             *   a) never accepted — accept_due_at (or T1 from assign/create for the
-             *      rows migration 135 predates) has passed and accepted_at is null.
-             *   b) accepted but not resolved — resolve_due_at (accepted_at + T2, or
-             *      that fallback for a pre-192 accepted row) has passed. Acceptance
-             *      used to stop the clock entirely; this is the half that was
-             *      missing, so a technician who accepts and then sits on a job is
-             *      caught, not lost.
-             */
-            $level1 = Database::fetchAll(
-                "SELECT id, ticket_number, assigned_employee_id, accepted_at FROM tickets
-                  WHERE tenant_id = ?
-                    AND status NOT IN ('resolved','closed')
-                    AND escalation_level = 0
-                    AND (
-                          (accepted_at IS NULL
-                           AND COALESCE(
-                                 accept_due_at,
-                                 DATE_ADD(COALESCE(assigned_at, created_at), INTERVAL ? MINUTE)
-                               ) <= NOW())
-                       OR (accepted_at IS NOT NULL
-                           AND COALESCE(
-                                 resolve_due_at,
-                                 DATE_ADD(accepted_at, INTERVAL ? MINUTE)
-                               ) <= NOW())
-                    )",
-                [$tenantId, $timer1, $timer2]
-            );
-            $role1 = self::ESCALATION_ROLES[1];
-            foreach ($level1 as $t) {
-                $accepted = !empty($t['accepted_at']);
-                $message = 'Ticket ' . $t['ticket_number'] . ' — '
-                    . ($accepted
-                        ? 'the technician accepted it but did not resolve it within ' . $timer2 . ' minutes.'
-                        : ((int)($t['assigned_employee_id'] ?? 0) > 0
-                            ? 'the assigned technician did not accept it within ' . $timer1 . ' minutes.'
-                            : 'nobody was put on it within ' . $timer1 . ' minutes.'));
-
-                self::recordEscalation($tenantId, (int)$t['id'], 1, $role1, $message);
-                Database::update(
-                    'tickets',
-                    ['escalation_level' => 1, 'escalated_at' => $now],
-                    ['id' => (int)$t['id'], 'tenant_id' => $tenantId]
-                );
-                self::logTicketNote(
-                    (int)$t['id'],
-                    'ESCALATION 1 — ' . $message . ' Now with ' . self::staffRoleLabel($role1)
-                    . ', who has ' . $timer2 . ' minutes to resolve it.'
-                );
-                self::pushEscalation(
-                    $tenantId,
-                    (int)($t['assigned_employee_id'] ?? 0),
-                    (int)$t['id'],
-                    (string)$t['ticket_number'],
-                    1,
-                    ($accepted
-                        ? $t['ticket_number'] . ' was accepted but not resolved in time and is now with '
-                        : $t['ticket_number'] . ' was not accepted in time and is now with ')
-                    . self::staffRoleLabel($role1) . '.'
-                );
-                $raised['level_1']++;
-            }
-
-            /*
-             * ── Level 2: L2 did not resolve it in time ───────────────────────────
-             *
-             * Counted from escalated_at — the moment it reached L2 — not from
-             * created_at. COALESCE to created_at covers a level-1 row that predates
-             * this column and whose trail row is missing; migration 135 backfills
-             * the rest.
-             */
-            $level2 = Database::fetchAll(
-                "SELECT id, ticket_number, assigned_employee_id FROM tickets
-                  WHERE tenant_id = ?
-                    AND status NOT IN ('resolved','closed')
-                    AND escalation_level = 1
-                    AND COALESCE(escalated_at, created_at) <= DATE_SUB(NOW(), INTERVAL ? MINUTE)",
-                [$tenantId, $timer2]
-            );
-            $role2 = self::ESCALATION_ROLES[2];
-            foreach ($level2 as $t) {
-                $message = 'Ticket ' . $t['ticket_number'] . ' — still unresolved '
-                    . $timer2 . ' minutes after reaching ' . self::staffRoleLabel($role1) . '.';
-
-                self::recordEscalation($tenantId, (int)$t['id'], 2, $role2, $message);
-                Database::update(
-                    'tickets',
-                    ['escalation_level' => 2, 'escalated_at' => $now],
-                    ['id' => (int)$t['id'], 'tenant_id' => $tenantId]
-                );
-                self::logTicketNote(
-                    (int)$t['id'],
-                    'ESCALATION 2 — ' . $message . ' ' . self::staffRoleLabel($role2) . ' to take it over.'
-                );
-                self::pushEscalation(
-                    $tenantId,
-                    (int)($t['assigned_employee_id'] ?? 0),
-                    (int)$t['id'],
-                    (string)$t['ticket_number'],
-                    2,
-                    $t['ticket_number'] . ' is still unresolved and has gone to '
-                    . self::staffRoleLabel($role2) . '.'
-                );
-                $raised['level_2']++;
-            }
-
-
-        return $raised;
-    }
-
-    /**
-     * Tell the assigned technician, on their phone, that their job escalated.
-     *
-     * An escalation is raised by a sweep the technician is not present for — a
-     * cron run, or somebody in the office pressing "Check escalations". Until
-     * this existed, the ticket note and the dashboard panel told everybody
-     * EXCEPT the person holding the job, who found out when they next happened
-     * to open the portal. That is the same hole the assignment notification was
-     * built to close, one step later in the ticket's life.
-     *
-     * WebPush is loaded lazily and relative to this file: escalationSweep() runs
-     * from api/index.php, which requires the service, and ALSO from
-     * api/cron/escalate_tickets.php, which requires a deliberately short list of
-     * files and does not. Nothing here may throw — an escalation must be
-     * recorded whether or not a notification can be delivered.
-     */
-    private static function pushEscalation(
-        int $tenantId,
-        int $employeeId,
-        int $ticketId,
-        string $ticketNumber,
-        int $level,
-        string $reason,
-    ): void {
-        if ($employeeId <= 0) return;   // office work — nobody in the field to tell
-        try {
-            if (!class_exists('WebPush', false)) {
-                require_once __DIR__ . '/../services/WebPush.php';
-            }
-            WebPush::sendTicketEscalated($tenantId, $employeeId, $ticketId, $ticketNumber, $level, $reason);
-        } catch (Throwable $e) {
-            error_log('[Mptv] escalation notification failed: ' . $e->getMessage());
-        }
-    }
-
-
-    /**
-     * Record that an escalation reached a role — the trail the L2/L3 queue reads.
-     *
-     * Moved here with escalationSweep(); it was a controller instance method, so
-     * the extracted static sweep called $this-> on nothing and died with "Using
-     * $this when not in object context" the first time cron ran it.
-     */
-    private static function recordEscalation(int $tenantId, int $ticketId, int $level, string $role, string $message): void
-    {
-        try {
-            Database::execute(
-                'INSERT INTO ticket_escalations (tenant_id, ticket_id, level, notified_role, message)
-                 VALUES (?, ?, ?, ?, ?)
-                 ON DUPLICATE KEY UPDATE message = message',
-                [$tenantId, $ticketId, $level, $role, $message]
-            );
-        } catch (\Throwable $e) {
-            error_log('[Ticket] escalation insert failed for ticket ' . $ticketId . ': ' . $e->getMessage());
-        }
-    }
-
-    // ── Returned units (migration 204) ───────────────────────────────────────
 
     /** Whether sale lines carry `released_at` yet. Probed once per request. */
     public static function hasSaleReleased(): bool

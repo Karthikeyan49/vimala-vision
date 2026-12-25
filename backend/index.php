@@ -240,10 +240,12 @@ require_once ROOT_PATH . '/controllers/admin/AdminMachineController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminTicketController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminWebPushController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminProductsController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminAttendanceLogController.php';
 
 // ─── the business — require helpers, middleware and controllers ─────────────────────
 require_once ROOT_PATH . '/helpers/Mptv.php';
+require_once ROOT_PATH . '/helpers/Vv.php';
+require_once ROOT_PATH . '/helpers/Connections.php';
+require_once ROOT_PATH . '/helpers/Tickets.php';
 require_once ROOT_PATH . '/helpers/InventoryDeletionGuard.php';
 // Paging/sorting/counting for list endpoints. Required before the controllers
 // that call it, same reason as StaffAccess below.
@@ -258,7 +260,6 @@ require_once ROOT_PATH . '/helpers/ListQuery.php';
 // only the built-in six are recognised, exactly as before.
 require_once ROOT_PATH . '/models/StaffRole.php';
 require_once ROOT_PATH . '/helpers/StaffAccess.php';
-require_once ROOT_PATH . '/helpers/Wallet.php';
 require_once ROOT_PATH . '/helpers/OperatorLedger.php';
 require_once ROOT_PATH . '/helpers/VendorLedger.php';
 // Filing documents against a record. Required before the controllers that
@@ -268,14 +269,9 @@ require_once ROOT_PATH . '/controllers/admin/AdminAttendanceBoundaryController.p
 require_once ROOT_PATH . '/controllers/admin/AdminHubController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminGeoController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMachineMovementController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminRechargeController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminRechargePlanController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminWalletController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminTicketMaterialController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMptvVendorController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMptvPurchaseRequestController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminMptvReportsController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminMptvDashboardController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminGlobalSearchController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMeController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminAccessControlController.php';
@@ -294,97 +290,75 @@ require_once ROOT_PATH . '/controllers/admin/AdminAssetPurchaseController.php';
 
 // ─── the business routes ────────────────────────────────────────────────────────────
 
-$router->get('/admin/customers',                   [AdminCustomerController::class, 'index'],   'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/customers',                  [AdminCustomerController::class, 'store'],   'admin');
-$router->get('/admin/customers/facets',            [AdminCustomerController::class, 'facets'],  'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/customers/{id}',              [AdminCustomerController::class, 'show'],    'admin:executive_manager,report_manager,field_technician');
-$router->put('/admin/customers/{id}',              [AdminCustomerController::class, 'update'],  'admin');
-$router->delete('/admin/customers/{id}',           [AdminCustomerController::class, 'destroy'], 'admin');
 
-$router->get('/admin/employees',                   [AdminEmployeeController::class, 'index'],   'admin:executive_manager');
+$router->get('/admin/employees',                   [AdminEmployeeController::class, 'index'],   'admin');
 $router->post('/admin/employees',                  [AdminEmployeeController::class, 'store'],   'admin');
 // Above {id}: a literal segment must be matched before the wildcard.
-$router->get('/admin/employees/{id}/documents',                     [AdminEmployeeController::class, 'documents'],      'admin:executive_manager,report_manager');
-$router->post('/admin/employees/{id}/documents',                    [AdminEmployeeController::class, 'uploadDocument'], 'admin:executive_manager');
-$router->get('/admin/employees/{id}/documents/{attachment_id}/file', [AdminEmployeeController::class, 'documentFile'],  'admin:executive_manager,report_manager');
+$router->get('/admin/employees/{id}/documents',                     [AdminEmployeeController::class, 'documents'],      'admin');
+$router->post('/admin/employees/{id}/documents',                    [AdminEmployeeController::class, 'uploadDocument'], 'admin');
+$router->get('/admin/employees/{id}/documents/{attachment_id}/file', [AdminEmployeeController::class, 'documentFile'],  'admin');
 $router->delete('/admin/employees/{id}/documents/{attachment_id}',  [AdminEmployeeController::class, 'deleteDocument'], 'admin');
-$router->get('/admin/employees/{id}',              [AdminEmployeeController::class, 'show'],    'admin:executive_manager');
+$router->get('/admin/employees/{id}',              [AdminEmployeeController::class, 'show'],    'admin');
 $router->put('/admin/employees/{id}',              [AdminEmployeeController::class, 'update'],  'admin');
 // Registered above the {id} route: this router is first-match-wins, unlike
 // the React one, which ranks static segments over dynamic ones.
 $router->delete('/admin/employees/{id}/permanent', [AdminEmployeeController::class, 'purge'],   'admin');
 $router->delete('/admin/employees/{id}',           [AdminEmployeeController::class, 'destroy'], 'admin');
 
-$router->get('/admin/machines',                    [AdminMachineController::class, 'index'],   'admin:executive_manager,field_technician');
+$router->get('/admin/machines',                    [AdminMachineController::class, 'index'],   'admin');
 $router->post('/admin/machines',                   [AdminMachineController::class, 'store'],   'admin');
 // Manual stock receipt is an item + quantity operation, not a second item form.
 $router->post('/admin/machines/manual-stock',      [AdminMachineController::class, 'storeManualStock'], 'admin');
 // Bulk serial upload pre-check — the same roles that can receive goods.
-$router->post('/admin/machines/serials/check',     [AdminMachineController::class, 'checkSerials'], 'admin:executive_manager');
+$router->post('/admin/machines/serials/check',     [AdminMachineController::class, 'checkSerials'], 'admin');
 // the business §6.1/§6.4 — static path MUST come before /admin/machines/{id}
-$router->get('/admin/machines/alerts',             [AdminMachineController::class, 'alerts'],  'admin:executive_manager,report_manager');
+$router->get('/admin/machines/alerts',             [AdminMachineController::class, 'alerts'],  'admin');
 // Old stock — boxes handed back (service) held off the shelf.
-$router->get('/admin/machines/old-stock',          [AdminMachineController::class, 'oldStock'], 'admin:executive_manager');
-$router->post('/admin/machines/{id}/hub',          [AdminMachineController::class, 'assignHub'], 'admin:executive_manager');
-$router->get('/admin/machines/{id}/maintenance',   [AdminMachineController::class, 'maintenanceHistory'], 'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/machines/{id}/maintenance',  [AdminMachineController::class, 'recordMaintenance'], 'admin:executive_manager');
-$router->get('/admin/machines/{id}',               [AdminMachineController::class, 'show'],    'admin:executive_manager,field_technician');
+$router->get('/admin/machines/old-stock',          [AdminMachineController::class, 'oldStock'], 'admin');
+$router->post('/admin/machines/{id}/hub',          [AdminMachineController::class, 'assignHub'], 'admin');
+$router->get('/admin/machines/{id}/maintenance',   [AdminMachineController::class, 'maintenanceHistory'], 'admin');
+$router->post('/admin/machines/{id}/maintenance',  [AdminMachineController::class, 'recordMaintenance'], 'admin');
+$router->get('/admin/machines/{id}',               [AdminMachineController::class, 'show'],    'admin');
 $router->put('/admin/machines/{id}',               [AdminMachineController::class, 'update'],  'admin');
 $router->delete('/admin/machines/{id}',            [AdminMachineController::class, 'destroy'], 'admin');
 
-$router->get('/admin/tickets',                     [AdminTicketController::class, 'index'],    'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/tickets',                    [AdminTicketController::class, 'store'],    'admin:executive_manager,field_technician');
 // Installed technician PWAs register their browser push endpoint here. The
 // controller re-checks ownership, so a staff token cannot subscribe another
 // technician's device.
-$router->get('/admin/web-push/public-key',         [AdminWebPushController::class, 'publicKey'], 'admin:field_technician');
-$router->post('/admin/web-push/subscriptions',     [AdminWebPushController::class, 'subscribe'], 'admin:field_technician');
-$router->delete('/admin/web-push/subscriptions',   [AdminWebPushController::class, 'unsubscribe'], 'admin:field_technician');
+$router->get('/admin/web-push/public-key',         [AdminWebPushController::class, 'publicKey'], 'admin');
+$router->post('/admin/web-push/subscriptions',     [AdminWebPushController::class, 'subscribe'], 'admin');
+$router->delete('/admin/web-push/subscriptions',   [AdminWebPushController::class, 'unsubscribe'], 'admin');
 // Sends a real push to the CALLER'S OWN handsets. It is the only thing that can
 // prove the VAPID pair, the stored endpoint, the vendor's push service and the
 // phone's own notification setting all work — they fail silently and identically.
-$router->post('/admin/web-push/test',              [AdminWebPushController::class, 'selfTest'], 'admin:field_technician');
+$router->post('/admin/web-push/test',              [AdminWebPushController::class, 'selfTest'], 'admin');
 // the business §2.5/§4.2 — static paths MUST come before /admin/tickets/{id}
-$router->get('/admin/tickets/pending-followup',    [AdminTicketController::class, 'pendingFollowup'], 'admin:executive_manager,report_manager');
-$router->post('/admin/tickets/run-escalations',    [AdminTicketController::class, 'runEscalations'],  'admin:executive_manager,report_manager');
 // Migration 135 — the technician's accept step and the L2/L3 escalation queue.
 // `escalated` is a STATIC path, so it is registered above /admin/tickets/{id};
 // below it, "escalated" would be captured as an id and never reach the queue.
-$router->get('/admin/tickets/escalated',           [AdminTicketController::class, 'escalationQueue'], 'admin:executive_manager,report_manager,field_technician');
 // The polling feed behind every live ticket screen. Static, so it sits above
 // /admin/tickets/{id} for the same reason `escalated` does. Same audience as
 // the list it keeps current — the controller scopes a technician to their own.
-$router->get('/admin/tickets/changes',             [AdminTicketController::class, 'changes'],         'admin:executive_manager,report_manager,field_technician');
 
 // ─── the business — material used on a job (migration 157) ──────────────────────────
 // The desk's cross-ticket queue is a STATIC path, so it is registered before
 // anything shaped like /admin/tickets/{id} could swallow it. Nothing here moves
 // stock except approve(); the controller explains why at length.
-$router->get('/admin/ticket-materials/pending',    [AdminTicketMaterialController::class, 'pending'],  'admin:executive_manager,report_manager');
+$router->get('/admin/ticket-materials/pending',    [AdminTicketMaterialController::class, 'pending'],  'admin');
 // The inventory manager's approve / send back, by line (migration 208).
-$router->post('/admin/ticket-materials/{material_id}/approve', [AdminTicketMaterialController::class, 'approveById'], 'admin:executive_manager');
-$router->post('/admin/ticket-materials/{material_id}/reject',  [AdminTicketMaterialController::class, 'rejectById'],  'admin:executive_manager');
-$router->get('/admin/tickets/{id}/materials',      [AdminTicketMaterialController::class, 'index'],    'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/tickets/{id}/materials',     [AdminTicketMaterialController::class, 'store'],    'admin:executive_manager,field_technician');
-$router->delete('/admin/tickets/{id}/materials/{material_id}',         [AdminTicketMaterialController::class, 'destroy'], 'admin:executive_manager,field_technician');
-$router->post('/admin/tickets/{id}/materials/{material_id}/approve',   [AdminTicketMaterialController::class, 'approve'], 'admin:executive_manager');
-$router->post('/admin/tickets/{id}/materials/{material_id}/reject',    [AdminTicketMaterialController::class, 'reject'],  'admin:executive_manager');
+$router->post('/admin/ticket-materials/{material_id}/approve', [AdminTicketMaterialController::class, 'approveById'], 'admin');
+$router->post('/admin/ticket-materials/{material_id}/reject',  [AdminTicketMaterialController::class, 'rejectById'],  'admin');
+$router->get('/admin/tickets/{id}/materials',      [AdminTicketMaterialController::class, 'index'],    'admin');
+$router->post('/admin/tickets/{id}/materials',     [AdminTicketMaterialController::class, 'store'],    'admin');
+$router->delete('/admin/tickets/{id}/materials/{material_id}',         [AdminTicketMaterialController::class, 'destroy'], 'admin');
+$router->post('/admin/tickets/{id}/materials/{material_id}/approve',   [AdminTicketMaterialController::class, 'approve'], 'admin');
+$router->post('/admin/tickets/{id}/materials/{material_id}/reject',    [AdminTicketMaterialController::class, 'reject'],  'admin');
 // The verb matrix is the real gate here: `accept` belongs to field_technician
 // alone and the controller re-checks that the ticket is that technician's own,
 // so the route list only has to let the technician reach it.
-$router->post('/admin/tickets/{id}/accept',        [AdminTicketController::class, 'accept'],          'admin:executive_manager,field_technician');
 // The technician's whole second action: photo + GPS + defect category in one
 // call, which also resolves the ticket. Replaces the check-in / upload /
 // check-out / resolve chain the portal used to walk through.
-$router->post('/admin/tickets/{id}/complete',      [AdminTicketController::class, 'completeWithPhoto'], 'admin:executive_manager,field_technician');
-$router->get('/admin/tickets/{id}/notes',          [AdminTicketController::class, 'notes'],    'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/tickets/{id}/notes',         [AdminTicketController::class, 'addNote'],  'admin:executive_manager,field_technician');
-$router->post('/admin/tickets/{id}/view',          [AdminTicketController::class, 'markViewed'],       'admin:executive_manager,field_technician');
-$router->post('/admin/tickets/{id}/followup',      [AdminTicketController::class, 'startFollowup'],    'admin:executive_manager,report_manager');
-$router->get('/admin/tickets/{id}/suggest-technician', [AdminTicketController::class, 'suggestTechnician'], 'admin:executive_manager');
-$router->get('/admin/tickets/{id}',                [AdminTicketController::class, 'show'],     'admin:executive_manager,report_manager,field_technician');
-$router->put('/admin/tickets/{id}',                [AdminTicketController::class, 'update'],   'admin:executive_manager,field_technician');
-$router->delete('/admin/tickets/{id}',             [AdminTicketController::class, 'destroy'],  'admin');
 
 
 $router->get('/admin/products',                    [AdminProductsController::class, 'index'],   'admin');
@@ -398,80 +372,54 @@ $router->delete('/admin/products/{id}',            [AdminProductsController::cla
 $router->put('/admin/inventory/items/status',       [AdminInventoryItemController::class, 'setActive'], 'admin');
 $router->delete('/admin/inventory/items',           [AdminInventoryItemController::class, 'destroy'],   'admin');
 
-$router->get('/admin/attendance',                  [AdminAttendanceLogController::class, 'index'],    'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/attendance/open',             [AdminAttendanceLogController::class, 'open'],     'admin:executive_manager,field_technician');
-$router->post('/admin/attendance/check-in',        [AdminAttendanceLogController::class, 'checkIn'],  'admin:executive_manager,field_technician');
-$router->post('/admin/attendance/check-out',       [AdminAttendanceLogController::class, 'checkOut'], 'admin:executive_manager,field_technician');
-$router->post('/admin/attendance/manual',          [AdminAttendanceLogController::class, 'manual'],   'admin');
-$router->post('/admin/attendance/{id}/proof',      [AdminAttendanceLogController::class, 'uploadProof'], 'admin:executive_manager,field_technician');
-$router->get('/admin/attendance/{id}/proof',       [AdminAttendanceLogController::class, 'proof'],       'admin:executive_manager,report_manager,field_technician');
 // Migration 137 — the office accepts or sends back the proof photo, from the
 // ticket. field_technician is deliberately absent: the controller refuses a
 // technician outright, and the route should not imply otherwise.
-$router->post('/admin/attendance/{id}/proof/approve', [AdminAttendanceLogController::class, 'approveProof'], 'admin:executive_manager,report_manager');
 // Last GET on this prefix: /open and /{id}/proof are longer paths and must be
 // tried before a bare {id} can swallow them. Kept last for that reason — the
 // proof/approve POST above is a longer path on a different verb, so it is safe
 // above it and would be shadowed nowhere.
-$router->get('/admin/attendance/{id}',             [AdminAttendanceLogController::class, 'show'],     'admin:executive_manager,report_manager,field_technician');
-$router->put('/admin/attendance/{id}',             [AdminAttendanceLogController::class, 'update'],   'admin');
 
 // ─── the business — Hubs (req.md §9) ────────────────────────────────────────────────
 // Static paths registered before /{id} so /map and /nearest win the match.
-$router->get('/admin/hubs',                        [AdminHubController::class, 'index'],    'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/hubs/map',                    [AdminHubController::class, 'map'],      'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/hubs/nearest',                [AdminHubController::class, 'nearest'],  'admin:executive_manager,field_technician');
+$router->get('/admin/hubs',                        [AdminHubController::class, 'index'],    'admin');
 $router->post('/admin/hubs',                       [AdminHubController::class, 'store'],    'admin');
-$router->get('/admin/hubs/{id}',                   [AdminHubController::class, 'show'],     'admin:executive_manager,report_manager,field_technician');
+$router->get('/admin/hubs/{id}',                   [AdminHubController::class, 'show'],     'admin');
 $router->put('/admin/hubs/{id}',                   [AdminHubController::class, 'update'],   'admin');
 $router->delete('/admin/hubs/{id}',                [AdminHubController::class, 'destroy'],  'admin');
 
 // Resolving a shortened Maps link. Any signed-in admin may: it only
 // follows a Google redirect and hands back where it lands.
-$router->get('/admin/geo/resolve',                 [AdminGeoController::class, 'resolve'],        'admin:executive_manager,report_manager');
+$router->get('/admin/geo/resolve',                 [AdminGeoController::class, 'resolve'],        'admin');
 
 // ─── the business — Machine movements (req.md §6.5) ─────────────────────────────────
-$router->get('/admin/machine-movements',             [AdminMachineMovementController::class, 'index'],       'admin:executive_manager,field_technician');
-$router->get('/admin/machine-movements/outstanding', [AdminMachineMovementController::class, 'outstanding'], 'admin:executive_manager,field_technician');
+$router->get('/admin/machine-movements',             [AdminMachineMovementController::class, 'index'],       'admin');
+$router->get('/admin/machine-movements/outstanding', [AdminMachineMovementController::class, 'outstanding'], 'admin');
 // After /outstanding, so that static path is never captured as an id.
-$router->get('/admin/machine-movements/{id}',        [AdminMachineMovementController::class, 'show'],        'admin:executive_manager,field_technician');
-$router->post('/admin/machine-movements',            [AdminMachineMovementController::class, 'store'],       'admin:executive_manager,field_technician');
+$router->get('/admin/machine-movements/{id}',        [AdminMachineMovementController::class, 'show'],        'admin');
+$router->post('/admin/machine-movements',            [AdminMachineMovementController::class, 'store'],       'admin');
 $router->delete('/admin/machine-movements/{id}',     [AdminMachineMovementController::class, 'destroy'],     'admin');
 
 // ─── the business — Recharge (req.md §8) ────────────────────────────────────────────
 // Recharge plans — the name+amount a customer subscribes to. Registered before
 // /admin/recharges so the distinct prefix is unambiguous.
-$router->get('/admin/recharge-plans',              [AdminRechargePlanController::class, 'index'],   'admin:executive_manager,report_manager');
-$router->post('/admin/recharge-plans',             [AdminRechargePlanController::class, 'store'],   'admin:executive_manager');
-$router->put('/admin/recharge-plans/{id}',         [AdminRechargePlanController::class, 'update'],  'admin:executive_manager');
-$router->delete('/admin/recharge-plans/{id}',      [AdminRechargePlanController::class, 'destroy'], 'admin:executive_manager');
 // The single company wallet — top-up and read; recharges draw it down on their own.
-$router->get('/admin/wallet',                      [AdminWalletController::class, 'index'],         'admin:executive_manager,report_manager');
-$router->get('/admin/wallet/transactions',         [AdminWalletController::class, 'transactions'],  'admin:executive_manager,report_manager');
-$router->post('/admin/wallet/topup',               [AdminWalletController::class, 'topup'],         'admin:executive_manager');
-$router->get('/admin/recharges',                   [AdminRechargeController::class, 'index'],     'admin:executive_manager,report_manager');
-$router->get('/admin/recharges/follow-up',         [AdminRechargeController::class, 'followUp'],  'admin:executive_manager,report_manager');
-$router->get('/admin/recharges/summary',           [AdminRechargeController::class, 'summary'],   'admin:executive_manager,report_manager');
-$router->post('/admin/recharges',                  [AdminRechargeController::class, 'store'],     'admin:executive_manager');
-$router->get('/admin/recharges/{id}',              [AdminRechargeController::class, 'show'],      'admin:executive_manager,report_manager');
-$router->put('/admin/recharges/{id}',              [AdminRechargeController::class, 'update'],    'admin:executive_manager');
-$router->delete('/admin/recharges/{id}',           [AdminRechargeController::class, 'destroy'],   'admin');
 
 // ─── the business — Vendors (migration 156) ─────────────────────────────────────────
 // Who the business buys from, and what is still owed to them. `/entries` is a longer
 // path on POST than the collection, so the two cannot shadow each other.
-$router->get('/admin/mptv-vendors',                [AdminMptvVendorController::class, 'index'],      'admin:executive_manager,report_manager');
-$router->post('/admin/mptv-vendors',               [AdminMptvVendorController::class, 'store'],      'admin:executive_manager');
-$router->post('/admin/mptv-vendors/{id}/entries',  [AdminMptvVendorController::class, 'storeEntry'], 'admin:executive_manager');
-$router->get('/admin/mptv-vendors/{id}',           [AdminMptvVendorController::class, 'show'],       'admin:executive_manager,report_manager');
-$router->put('/admin/mptv-vendors/{id}',           [AdminMptvVendorController::class, 'update'],     'admin:executive_manager');
+$router->get('/admin/mptv-vendors',                [AdminMptvVendorController::class, 'index'],      'admin');
+$router->post('/admin/mptv-vendors',               [AdminMptvVendorController::class, 'store'],      'admin');
+$router->post('/admin/mptv-vendors/{id}/entries',  [AdminMptvVendorController::class, 'storeEntry'], 'admin');
+$router->get('/admin/mptv-vendors/{id}',           [AdminMptvVendorController::class, 'show'],       'admin');
+$router->put('/admin/mptv-vendors/{id}',           [AdminMptvVendorController::class, 'update'],     'admin');
 $router->delete('/admin/mptv-vendors/{id}',        [AdminMptvVendorController::class, 'destroy'],    'admin');
 
 // ─── the business — Purchase requests (req.md §6.8) ─────────────────────────────────
-$router->get('/admin/mptv-purchase-requests',            [AdminMptvPurchaseRequestController::class, 'index'],        'admin:executive_manager,field_technician');
-$router->post('/admin/mptv-purchase-requests',           [AdminMptvPurchaseRequestController::class, 'store'],        'admin:executive_manager,field_technician');
+$router->get('/admin/mptv-purchase-requests',            [AdminMptvPurchaseRequestController::class, 'index'],        'admin');
+$router->post('/admin/mptv-purchase-requests',           [AdminMptvPurchaseRequestController::class, 'store'],        'admin');
 $router->post('/admin/mptv-purchase-requests/{id}/status',[AdminMptvPurchaseRequestController::class, 'updateStatus'], 'admin');
-$router->get('/admin/mptv-purchase-requests/{id}',       [AdminMptvPurchaseRequestController::class, 'show'],         'admin:executive_manager,field_technician');
+$router->get('/admin/mptv-purchase-requests/{id}',       [AdminMptvPurchaseRequestController::class, 'show'],         'admin');
 $router->put('/admin/mptv-purchase-requests/{id}',       [AdminMptvPurchaseRequestController::class, 'update'],       'admin');
 $router->delete('/admin/mptv-purchase-requests/{id}',    [AdminMptvPurchaseRequestController::class, 'destroy'],      'admin');
 
@@ -479,19 +427,19 @@ $router->delete('/admin/mptv-purchase-requests/{id}',    [AdminMptvPurchaseReque
 // The same records, at the stage after a request is confirmed — under their
 // own prefix so their own grant (StaffAccess: purchase_orders) decides who may
 // confirm, send back, send to the vendor, receive and pay. Static paths first.
-$router->get('/admin/mptv-purchase-orders',               [AdminMptvPurchaseRequestController::class, 'indexOrders'], 'admin:executive_manager,field_technician');
-$router->post('/admin/mptv-purchase-orders',              [AdminMptvPurchaseRequestController::class, 'storeOrder'],  'admin:executive_manager');
+$router->get('/admin/mptv-purchase-orders',               [AdminMptvPurchaseRequestController::class, 'indexOrders'], 'admin');
+$router->post('/admin/mptv-purchase-orders',              [AdminMptvPurchaseRequestController::class, 'storeOrder'],  'admin');
 $router->post('/admin/mptv-purchase-orders/{id}/confirm', [AdminMptvPurchaseRequestController::class, 'confirm'],     'admin');
 $router->post('/admin/mptv-purchase-orders/{id}/reject',  [AdminMptvPurchaseRequestController::class, 'rejectOrder'], 'admin');
 $router->post('/admin/mptv-purchase-orders/{id}/send',    [AdminMptvPurchaseRequestController::class, 'markSent'],    'admin');
-$router->get('/admin/mptv-purchase-orders/{id}',          [AdminMptvPurchaseRequestController::class, 'show'],        'admin:executive_manager,field_technician');
+$router->get('/admin/mptv-purchase-orders/{id}',          [AdminMptvPurchaseRequestController::class, 'show'],        'admin');
 $router->put('/admin/mptv-purchase-orders/{id}',          [AdminMptvPurchaseRequestController::class, 'updateOrder'], 'admin');
-$router->post('/admin/mptv-purchase-orders/{id}/pay',                              [AdminMptvPurchaseRequestController::class, 'recordPayment'],  'admin:executive_manager');
-$router->post('/admin/mptv-purchase-orders/{id}/payment-phases',                   [AdminMptvPurchaseRequestController::class, 'addPhase'],       'admin:executive_manager');
-$router->post('/admin/mptv-purchase-orders/{id}/payment-phases/{phase_id}/settle', [AdminMptvPurchaseRequestController::class, 'settlePhase'],    'admin:executive_manager');
-$router->delete('/admin/mptv-purchase-orders/{id}/payment-phases/{phase_id}',      [AdminMptvPurchaseRequestController::class, 'deletePhase'],    'admin:executive_manager');
-$router->get('/admin/mptv-purchase-orders/{id}/documents',                         [AdminMptvPurchaseRequestController::class, 'documents'],      'admin:executive_manager,field_technician');
-$router->post('/admin/mptv-purchase-orders/{id}/documents',                        [AdminMptvPurchaseRequestController::class, 'uploadDocument'], 'admin:executive_manager');
+$router->post('/admin/mptv-purchase-orders/{id}/pay',                              [AdminMptvPurchaseRequestController::class, 'recordPayment'],  'admin');
+$router->post('/admin/mptv-purchase-orders/{id}/payment-phases',                   [AdminMptvPurchaseRequestController::class, 'addPhase'],       'admin');
+$router->post('/admin/mptv-purchase-orders/{id}/payment-phases/{phase_id}/settle', [AdminMptvPurchaseRequestController::class, 'settlePhase'],    'admin');
+$router->delete('/admin/mptv-purchase-orders/{id}/payment-phases/{phase_id}',      [AdminMptvPurchaseRequestController::class, 'deletePhase'],    'admin');
+$router->get('/admin/mptv-purchase-orders/{id}/documents',                         [AdminMptvPurchaseRequestController::class, 'documents'],      'admin');
+$router->post('/admin/mptv-purchase-orders/{id}/documents',                        [AdminMptvPurchaseRequestController::class, 'uploadDocument'], 'admin');
 $router->delete('/admin/mptv-purchase-orders/{id}/documents/{attachment_id}',      [AdminMptvPurchaseRequestController::class, 'deleteDocument'], 'admin');
 
 // ─── Goods receipts — one document per delivery (migration 141) ──────────────
@@ -502,59 +450,54 @@ $router->delete('/admin/mptv-purchase-orders/{id}/documents/{attachment_id}',   
 // template already owns /admin/goods-receipts (line ~486) against its own
 // purchase-order GRN tables, and this router is first-match-wins.
 $router->post('/admin/mptv-goods-receipts/{id}/void', [AdminMptvGoodsReceiptController::class, 'void'],  'admin');
-$router->get('/admin/mptv-goods-receipts',            [AdminMptvGoodsReceiptController::class, 'index'], 'admin:executive_manager,field_technician');
-$router->post('/admin/mptv-goods-receipts',           [AdminMptvGoodsReceiptController::class, 'store'], 'admin:executive_manager');
-$router->get('/admin/mptv-goods-receipts/{id}',       [AdminMptvGoodsReceiptController::class, 'show'],  'admin:executive_manager,field_technician');
+$router->get('/admin/mptv-goods-receipts',            [AdminMptvGoodsReceiptController::class, 'index'], 'admin');
+$router->post('/admin/mptv-goods-receipts',           [AdminMptvGoodsReceiptController::class, 'store'], 'admin');
+$router->get('/admin/mptv-goods-receipts/{id}',       [AdminMptvGoodsReceiptController::class, 'show'],  'admin');
 
 // ── Sales (migration 147) — an ONT or a box going to a customer ────────────
 // The literal /void path is declared BEFORE /{id}, because this router is
 // first-match-wins and {id} would otherwise swallow it.
 $router->post('/admin/mptv-sales/{id}/void',    [AdminMptvSaleController::class, 'void'],    'admin');
-$router->post('/admin/mptv-sales/{id}/confirm', [AdminMptvSaleController::class, 'confirm'], 'admin:executive_manager');
-$router->post('/admin/mptv-sales/{id}/invoice', [AdminMptvSaleController::class, 'invoice'], 'admin:executive_manager');
-$router->post('/admin/mptv-sales/{id}/close',   [AdminMptvSaleController::class, 'close'],   'admin:executive_manager');
+$router->post('/admin/mptv-sales/{id}/confirm', [AdminMptvSaleController::class, 'confirm'], 'admin');
+$router->post('/admin/mptv-sales/{id}/invoice', [AdminMptvSaleController::class, 'invoice'], 'admin');
+$router->post('/admin/mptv-sales/{id}/close',   [AdminMptvSaleController::class, 'close'],   'admin');
 // One step back down the pipeline. Confirmed -> draft puts the stock back, so
 // it is the same audience as confirm, not a wider one.
-$router->post('/admin/mptv-sales/{id}/revert',  [AdminMptvSaleController::class, 'revert'],  'admin:executive_manager');
+$router->post('/admin/mptv-sales/{id}/revert',  [AdminMptvSaleController::class, 'revert'],  'admin');
 // Registered above the {id} routes for the same reason /void is: a literal
 // segment has to be matched before the wildcard that would swallow it.
-$router->post('/admin/mptv-sales/{id}/payments', [AdminMptvSaleController::class, 'addPayment'],    'admin:executive_manager');
-$router->delete('/admin/mptv-sales/{id}/payments/{paymentId}', [AdminMptvSaleController::class, 'removePayment'], 'admin:executive_manager');
-$router->get('/admin/mptv-sales',            [AdminMptvSaleController::class, 'index'], 'admin:executive_manager');
-$router->post('/admin/mptv-sales',           [AdminMptvSaleController::class, 'store'], 'admin:executive_manager');
-$router->put('/admin/mptv-sales/{id}',       [AdminMptvSaleController::class, 'update'], 'admin:executive_manager');
-$router->get('/admin/mptv-sales/{id}',       [AdminMptvSaleController::class, 'show'],  'admin:executive_manager');
+$router->post('/admin/mptv-sales/{id}/payments', [AdminMptvSaleController::class, 'addPayment'],    'admin');
+$router->delete('/admin/mptv-sales/{id}/payments/{paymentId}', [AdminMptvSaleController::class, 'removePayment'], 'admin');
+$router->get('/admin/mptv-sales',            [AdminMptvSaleController::class, 'index'], 'admin');
+$router->post('/admin/mptv-sales',           [AdminMptvSaleController::class, 'store'], 'admin');
+$router->put('/admin/mptv-sales/{id}',       [AdminMptvSaleController::class, 'update'], 'admin');
+$router->get('/admin/mptv-sales/{id}',       [AdminMptvSaleController::class, 'show'],  'admin');
 
 // ── What customers owe on their sales (migration 148) ───────────────────────
 // The URL keeps its old name so the screens that call it go on working.
 $router->post('/admin/operator-dues/{id}/entries', [AdminOperatorDuesController::class, 'storeEntry'], 'admin');
-$router->get('/admin/operator-dues',               [AdminOperatorDuesController::class, 'index'],      'admin:executive_manager');
-$router->get('/admin/operator-dues/{id}',          [AdminOperatorDuesController::class, 'show'],       'admin:executive_manager');
+$router->get('/admin/operator-dues',               [AdminOperatorDuesController::class, 'index'],      'admin');
+$router->get('/admin/operator-dues/{id}',          [AdminOperatorDuesController::class, 'show'],       'admin');
 
 // ─── Returns & Service (migration 204) — a sold unit back, to service and home ─
 // Static paths before /{id}. Governed by the service_returns module.
-$router->get('/admin/service-cases',                   [AdminMptvServiceController::class, 'index'],       'admin:executive_manager');
-$router->get('/admin/service-cases/returnable',        [AdminMptvServiceController::class, 'returnable'],  'admin:executive_manager');
-$router->post('/admin/service-cases',                  [AdminMptvServiceController::class, 'store'],       'admin:executive_manager');
-$router->get('/admin/service-cases/{id}',              [AdminMptvServiceController::class, 'show'],        'admin:executive_manager');
-$router->post('/admin/service-cases/{id}/send',        [AdminMptvServiceController::class, 'send'],        'admin:executive_manager');
-$router->post('/admin/service-cases/{id}/back',        [AdminMptvServiceController::class, 'back'],        'admin:executive_manager');
-$router->post('/admin/service-cases/{id}/replacement', [AdminMptvServiceController::class, 'replacement'], 'admin:executive_manager');
-$router->post('/admin/service-cases/{id}/close',       [AdminMptvServiceController::class, 'close'],       'admin:executive_manager');
+$router->get('/admin/service-cases',                   [AdminMptvServiceController::class, 'index'],       'admin');
+$router->get('/admin/service-cases/returnable',        [AdminMptvServiceController::class, 'returnable'],  'admin');
+$router->post('/admin/service-cases',                  [AdminMptvServiceController::class, 'store'],       'admin');
+$router->get('/admin/service-cases/{id}',              [AdminMptvServiceController::class, 'show'],        'admin');
+$router->post('/admin/service-cases/{id}/send',        [AdminMptvServiceController::class, 'send'],        'admin');
+$router->post('/admin/service-cases/{id}/back',        [AdminMptvServiceController::class, 'back'],        'admin');
+$router->post('/admin/service-cases/{id}/replacement', [AdminMptvServiceController::class, 'replacement'], 'admin');
+$router->post('/admin/service-cases/{id}/close',       [AdminMptvServiceController::class, 'close'],       'admin');
 
 // ─── Inventory dashboard — the whole lifecycle on one page ───────────────────
 // Its own endpoint rather than another section of the generic module dashboard:
 // the questions here are "which ones, held by whom, since when", not "how many".
-$router->get('/admin/inventory/dashboard', [AdminInventoryDashboardController::class, 'index'], 'admin:executive_manager,report_manager');
+$router->get('/admin/inventory/dashboard', [AdminInventoryDashboardController::class, 'index'], 'admin');
 
 // ─── the business — Reports (req.md §10) ────────────────────────────────────────────
-$router->get('/admin/reports/technicians',         [AdminMptvReportsController::class, 'technicians'],     'admin:executive_manager,report_manager');
-$router->get('/admin/reports/direct-customers',    [AdminMptvReportsController::class, 'directCustomers'], 'admin:executive_manager,report_manager');
-$router->get('/admin/reports/hubs',                [AdminMptvReportsController::class, 'hubs'],            'admin:executive_manager,report_manager');
 
 // ─── the business — Dashboard (req.md §4) ───────────────────────────────────────────
-$router->get('/admin/mptv/dashboard',              [AdminMptvDashboardController::class, 'stats'],   'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/mptv/dashboard/monthly',      [AdminMptvDashboardController::class, 'monthly'], 'admin:executive_manager,report_manager,field_technician');
 
 // ─── Report builder + curated report library (migration 136) ────────────────
 // Guarded the same way the rest of the business reporting is. The engine re-checks
@@ -563,57 +506,53 @@ $router->get('/admin/mptv/dashboard/monthly',      [AdminMptvDashboardController
 require_once ROOT_PATH . '/helpers/ReportEngine.php';
 require_once ROOT_PATH . '/helpers/ReportCatalog.php';
 require_once ROOT_PATH . '/controllers/admin/AdminReportBuilderController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminModuleDashboardController.php';
 
-$router->get('/admin/reports/builder/catalog',        [AdminReportBuilderController::class, 'catalog'],      'admin:executive_manager,report_manager');
+$router->get('/admin/reports/builder/catalog',        [AdminReportBuilderController::class, 'catalog'],      'admin');
 // Static '/presets' and the '{key}' form differ in segment count, so ordering
 // between them is not load-bearing — but '/saved' is listed before '/saved/{id}'
 // to keep the file readable in the same order a person would guess.
-$router->get('/admin/reports/builder/presets',        [AdminReportBuilderController::class, 'presets'],      'admin:executive_manager,report_manager');
-$router->get('/admin/reports/builder/presets/{key}',  [AdminReportBuilderController::class, 'preset'],       'admin:executive_manager,report_manager');
-$router->post('/admin/reports/builder/presets/{key}/run', [AdminReportBuilderController::class, 'runPreset'], 'admin:executive_manager,report_manager');
-$router->post('/admin/reports/builder/run',           [AdminReportBuilderController::class, 'run'],          'admin:executive_manager,report_manager');
-$router->post('/admin/reports/builder/export',        [AdminReportBuilderController::class, 'export'],       'admin:executive_manager,report_manager');
-$router->get('/admin/reports/builder/saved',          [AdminReportBuilderController::class, 'savedIndex'],   'admin:executive_manager,report_manager');
-$router->post('/admin/reports/builder/saved',         [AdminReportBuilderController::class, 'savedStore'],   'admin:executive_manager,report_manager');
-$router->get('/admin/reports/builder/saved/{id}',     [AdminReportBuilderController::class, 'savedShow'],    'admin:executive_manager,report_manager');
-$router->put('/admin/reports/builder/saved/{id}',     [AdminReportBuilderController::class, 'savedUpdate'],  'admin:executive_manager,report_manager');
-$router->delete('/admin/reports/builder/saved/{id}',  [AdminReportBuilderController::class, 'savedDestroy'], 'admin:executive_manager,report_manager');
-$router->post('/admin/reports/builder/saved/{id}/run',[AdminReportBuilderController::class, 'savedRun'],     'admin:executive_manager,report_manager');
+$router->get('/admin/reports/builder/presets',        [AdminReportBuilderController::class, 'presets'],      'admin');
+$router->get('/admin/reports/builder/presets/{key}',  [AdminReportBuilderController::class, 'preset'],       'admin');
+$router->post('/admin/reports/builder/presets/{key}/run', [AdminReportBuilderController::class, 'runPreset'], 'admin');
+$router->post('/admin/reports/builder/run',           [AdminReportBuilderController::class, 'run'],          'admin');
+$router->post('/admin/reports/builder/export',        [AdminReportBuilderController::class, 'export'],       'admin');
+$router->get('/admin/reports/builder/saved',          [AdminReportBuilderController::class, 'savedIndex'],   'admin');
+$router->post('/admin/reports/builder/saved',         [AdminReportBuilderController::class, 'savedStore'],   'admin');
+$router->get('/admin/reports/builder/saved/{id}',     [AdminReportBuilderController::class, 'savedShow'],    'admin');
+$router->put('/admin/reports/builder/saved/{id}',     [AdminReportBuilderController::class, 'savedUpdate'],  'admin');
+$router->delete('/admin/reports/builder/saved/{id}',  [AdminReportBuilderController::class, 'savedDestroy'], 'admin');
+$router->post('/admin/reports/builder/saved/{id}/run',[AdminReportBuilderController::class, 'savedRun'],     'admin');
 
 // Per-module and role-aware dashboards. field_technician is included because
 // the role view is what a technician lands on after signing in.
-$router->get('/admin/mptv/dashboard/modules',         [AdminModuleDashboardController::class, 'modules'],  'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/mptv/dashboard/role',            [AdminModuleDashboardController::class, 'role'],     'admin:executive_manager,report_manager,field_technician');
-$router->get('/admin/mptv/dashboard/module/{module}', [AdminModuleDashboardController::class, 'module'],   'admin:executive_manager,report_manager,field_technician');
 
 // ─── the business — Header search across every record type ──────────────────────────
-$router->get('/admin/search',                      [AdminGlobalSearchController::class, 'index'],    'admin:executive_manager,report_manager,field_technician');
+$router->get('/admin/search',                      [AdminGlobalSearchController::class, 'index'],    'admin');
 
 // ─── the business: HR attendance — the daily register ───────────────────────────────
 // Separate from /admin/attendance, which records §3.1 proof-of-visit sessions.
 // Everyone marks their own day; only a manager records somebody else's.
-$router->get('/admin/hr/attendance/summary',  [AdminHrAttendanceController::class, 'summary'],  'admin:executive_manager,report_manager');
-$router->get('/admin/hr/attendance/me',       [AdminHrAttendanceController::class, 'me'],       'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/hr/attendance/check-in',[AdminHrAttendanceController::class, 'checkIn'],  'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/hr/attendance/check-out',[AdminHrAttendanceController::class,'checkOut'], 'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/hr/attendance/mark',    [AdminHrAttendanceController::class, 'mark'],     'admin:executive_manager,report_manager');
-$router->post('/admin/hr/attendance/mark-bulk', [AdminHrAttendanceController::class, 'markBulk'], 'admin:executive_manager,report_manager');
+$router->get('/admin/hr/attendance/summary',  [AdminHrAttendanceController::class, 'summary'],  'admin');
+$router->get('/admin/hr/attendance/me',       [AdminHrAttendanceController::class, 'me'],       'admin');
+$router->post('/admin/hr/attendance/check-in',[AdminHrAttendanceController::class, 'checkIn'],  'admin');
+$router->post('/admin/hr/attendance/check-out',[AdminHrAttendanceController::class,'checkOut'], 'admin');
+$router->post('/admin/hr/attendance/mark',    [AdminHrAttendanceController::class, 'mark'],     'admin');
+$router->post('/admin/hr/attendance/mark-bulk', [AdminHrAttendanceController::class, 'markBulk'], 'admin');
 // §3.3 — where office staff may clock in from. Under /admin/hr/attendance so
 // StaffAccess resolves it to the `hr_attendance` module by prefix, which is held
 // by L3 and admin only — exactly who §3.3 says defines the boundary.
-$router->get('/admin/hr/attendance/boundaries',       [AdminAttendanceBoundaryController::class, 'index'],   'admin:executive_manager,report_manager');
-$router->post('/admin/hr/attendance/boundaries',      [AdminAttendanceBoundaryController::class, 'store'],   'admin:executive_manager');
-$router->put('/admin/hr/attendance/boundaries/{id}',  [AdminAttendanceBoundaryController::class, 'update'],  'admin:executive_manager');
-$router->delete('/admin/hr/attendance/boundaries/{id}',[AdminAttendanceBoundaryController::class, 'destroy'],'admin:executive_manager');
+$router->get('/admin/hr/attendance/boundaries',       [AdminAttendanceBoundaryController::class, 'index'],   'admin');
+$router->post('/admin/hr/attendance/boundaries',      [AdminAttendanceBoundaryController::class, 'store'],   'admin');
+$router->put('/admin/hr/attendance/boundaries/{id}',  [AdminAttendanceBoundaryController::class, 'update'],  'admin');
+$router->delete('/admin/hr/attendance/boundaries/{id}',[AdminAttendanceBoundaryController::class, 'destroy'],'admin');
 
-$router->get('/admin/hr/attendance',          [AdminHrAttendanceController::class, 'index'],    'admin:executive_manager,report_manager,field_technician');
-$router->delete('/admin/hr/attendance/{id}',  [AdminHrAttendanceController::class, 'destroy'],  'admin:executive_manager,report_manager');
+$router->get('/admin/hr/attendance',          [AdminHrAttendanceController::class, 'index'],    'admin');
+$router->delete('/admin/hr/attendance/{id}',  [AdminHrAttendanceController::class, 'destroy'],  'admin');
 // Last on this prefix — /summary, /me and /boundaries must all be tried first.
-$router->get('/admin/hr/attendance/{id}',     [AdminHrAttendanceController::class, 'show'],     'admin:executive_manager,report_manager,field_technician');
+$router->get('/admin/hr/attendance/{id}',     [AdminHrAttendanceController::class, 'show'],     'admin');
 
 // Who am I — the UI reads this to pick a navigation set (§5.1).
-$router->get('/admin/me',                          [AdminMeController::class, 'show'],               'admin:executive_manager,report_manager,field_technician');
+$router->get('/admin/me',                          [AdminMeController::class, 'show'],               'admin');
 // Your own contact details and your own password — everybody who can sign in,
 // including a Field Technician on the fixed portal. `/admin/me` is in
 // StaffAccess::ALWAYS_ALLOWED, so these are not gated on a module: a person
@@ -624,7 +563,7 @@ $router->get('/admin/me',                          [AdminMeController::class, 's
 // phone number a login signs in with is done in User Management now, not from
 // the account's own screen, so the endpoint is removed rather than left
 // reachable by a request nothing in the app makes.
-$router->post('/admin/me/password',                [AdminMeController::class, 'changePassword'],     'admin:executive_manager,report_manager,field_technician');
+$router->post('/admin/me/password',                [AdminMeController::class, 'changePassword'],     'admin');
 
 // §5.1 — the owner sets what the two manager roles may open. Bare 'admin' guard,
 // and no StaffAccess path mapping, so no grant can reach this page itself.
@@ -653,37 +592,81 @@ $router->delete('/admin/staff-roles/{key}',        [AdminStaffRoleController::cl
 
 
 // ─── v2 §7.3 — stock issued to a technician, and returned ─────────────
-$router->get('/admin/stock-issues/outstanding',       [AdminStockIssueController::class, 'outstanding'], 'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/stock-issues/{id}/return',      [AdminStockIssueController::class, 'returnStock'], 'admin:executive_manager,field_technician');
-$router->get('/admin/stock-issues',                   [AdminStockIssueController::class, 'index'],       'admin:executive_manager,report_manager,field_technician');
+$router->get('/admin/stock-issues/outstanding',       [AdminStockIssueController::class, 'outstanding'], 'admin');
+$router->post('/admin/stock-issues/{id}/return',      [AdminStockIssueController::class, 'returnStock'], 'admin');
+$router->get('/admin/stock-issues',                   [AdminStockIssueController::class, 'index'],       'admin');
 // After the static /outstanding path above, so "outstanding" is never read as an id.
-$router->get('/admin/stock-issues/{id}',              [AdminStockIssueController::class, 'show'],        'admin:executive_manager,report_manager,field_technician');
-$router->post('/admin/stock-issues',                  [AdminStockIssueController::class, 'store'],       'admin:executive_manager');
+$router->get('/admin/stock-issues/{id}',              [AdminStockIssueController::class, 'show'],        'admin');
+$router->post('/admin/stock-issues',                  [AdminStockIssueController::class, 'store'],       'admin');
 $router->delete('/admin/stock-issues/{id}',           [AdminStockIssueController::class, 'destroy'],     'admin');
 
 // Asset Purchases — the client's "precious materials" bill register.
 // /summary before /{id} or "summary" is read as an id, the same first-match
 // rule the stock-issue block above follows.
-$router->get('/admin/asset-purchases/summary',        [AdminAssetPurchaseController::class, 'summary'], 'admin:executive_manager,report_manager');
-$router->get('/admin/asset-purchases',                [AdminAssetPurchaseController::class, 'index'],   'admin:executive_manager,report_manager');
-$router->get('/admin/asset-purchases/{id}',           [AdminAssetPurchaseController::class, 'show'],    'admin:executive_manager,report_manager');
-$router->post('/admin/asset-purchases',               [AdminAssetPurchaseController::class, 'store'],   'admin:executive_manager');
-$router->put('/admin/asset-purchases/{id}',           [AdminAssetPurchaseController::class, 'update'],  'admin:executive_manager');
+$router->get('/admin/asset-purchases/summary',        [AdminAssetPurchaseController::class, 'summary'], 'admin');
+$router->get('/admin/asset-purchases',                [AdminAssetPurchaseController::class, 'index'],   'admin');
+$router->get('/admin/asset-purchases/{id}',           [AdminAssetPurchaseController::class, 'show'],    'admin');
+$router->post('/admin/asset-purchases',               [AdminAssetPurchaseController::class, 'store'],   'admin');
+$router->put('/admin/asset-purchases/{id}',           [AdminAssetPurchaseController::class, 'update'],  'admin');
 $router->delete('/admin/asset-purchases/{id}',        [AdminAssetPurchaseController::class, 'destroy'], 'admin');
 
 // ─── v2 §6.9 — purchase order / quote uploads on a PR ────────────────
 // Phase-wise payment plan for a purchase (migration 165). The plan lives on its
 // own table; settling a phase writes the real payment to the vendor ledger.
-$router->post('/admin/mptv-purchase-requests/{id}/pay',                                [AdminMptvPurchaseRequestController::class, 'recordPayment'], 'admin:executive_manager');
-$router->post('/admin/mptv-purchase-requests/{id}/payment-phases',                     [AdminMptvPurchaseRequestController::class, 'addPhase'],    'admin:executive_manager');
-$router->post('/admin/mptv-purchase-requests/{id}/payment-phases/{phase_id}/settle',   [AdminMptvPurchaseRequestController::class, 'settlePhase'], 'admin:executive_manager');
-$router->delete('/admin/mptv-purchase-requests/{id}/payment-phases/{phase_id}',        [AdminMptvPurchaseRequestController::class, 'deletePhase'], 'admin:executive_manager');
-$router->get('/admin/mptv-purchase-requests/{id}/documents',                    [AdminMptvPurchaseRequestController::class, 'documents'],      'admin:executive_manager,field_technician');
-$router->post('/admin/mptv-purchase-requests/{id}/documents',                   [AdminMptvPurchaseRequestController::class, 'uploadDocument'], 'admin:executive_manager');
+$router->post('/admin/mptv-purchase-requests/{id}/pay',                                [AdminMptvPurchaseRequestController::class, 'recordPayment'], 'admin');
+$router->post('/admin/mptv-purchase-requests/{id}/payment-phases',                     [AdminMptvPurchaseRequestController::class, 'addPhase'],    'admin');
+$router->post('/admin/mptv-purchase-requests/{id}/payment-phases/{phase_id}/settle',   [AdminMptvPurchaseRequestController::class, 'settlePhase'], 'admin');
+$router->delete('/admin/mptv-purchase-requests/{id}/payment-phases/{phase_id}',        [AdminMptvPurchaseRequestController::class, 'deletePhase'], 'admin');
+$router->get('/admin/mptv-purchase-requests/{id}/documents',                    [AdminMptvPurchaseRequestController::class, 'documents'],      'admin');
+$router->post('/admin/mptv-purchase-requests/{id}/documents',                   [AdminMptvPurchaseRequestController::class, 'uploadDocument'], 'admin');
 $router->delete('/admin/mptv-purchase-requests/{id}/documents/{attachment_id}', [AdminMptvPurchaseRequestController::class, 'deleteDocument'], 'admin');
 
 // ─── v2 §10.4 — day-wise / month-wise service report ─────────────────
-$router->get('/admin/reports/service-log',            [AdminMptvReportsController::class, 'serviceLog'], 'admin:executive_manager,report_manager');
+
+// ─── Vimala Vision ───────────────────────────────────────────────────
+// Who may open an address is decided by its module: see PATH_MAP in helpers/StaffAccess.php.
+require_once ROOT_PATH . '/controllers/admin/AdminPlanController.php';
+require_once ROOT_PATH . '/controllers/admin/AdminListOptionController.php';
+require_once ROOT_PATH . '/controllers/admin/AdminLookupController.php';
+require_once ROOT_PATH . '/controllers/admin/AdminDashboardController.php';
+
+$router->get('/admin/dashboard',                       [AdminDashboardController::class, 'index'], 'admin');
+$router->get('/admin/lookup/{kind}',                   [AdminLookupController::class, 'index'], 'admin');
+$router->get('/admin/options/{key}',                   [AdminListOptionController::class, 'words'], 'admin');
+$router->get('/admin/lists',                           [AdminListOptionController::class, 'index'], 'admin');
+$router->post('/admin/lists/{key}',                    [AdminListOptionController::class, 'store'], 'admin');
+$router->put('/admin/lists/word/{id}',                 [AdminListOptionController::class, 'update'], 'admin');
+
+// Customers and connections. There is no delete: customers are never deleted.
+$router->get('/admin/customers',                       [AdminCustomerController::class, 'index'], 'admin');
+$router->post('/admin/customers',                      [AdminCustomerController::class, 'store'], 'admin');
+$router->get('/admin/customers/inactive',              [AdminCustomerController::class, 'inactive'], 'admin');
+$router->get('/admin/customers/{id}',                  [AdminCustomerController::class, 'show'], 'admin');
+$router->put('/admin/customers/{id}',                  [AdminCustomerController::class, 'update'], 'admin');
+$router->post('/admin/customers/{id}/connections',     [AdminCustomerController::class, 'addConnection'], 'admin');
+$router->put('/admin/connections/{id}',                [AdminCustomerController::class, 'updateConnection'], 'admin');
+$router->post('/admin/connections/{id}/disconnect',    [AdminCustomerController::class, 'disconnect'], 'admin');
+$router->post('/admin/connections/{id}/reconnect',     [AdminCustomerController::class, 'reconnect'], 'admin');
+
+$router->get('/admin/plans',                           [AdminPlanController::class, 'index'], 'admin');
+$router->post('/admin/plans',                          [AdminPlanController::class, 'store'], 'admin');
+$router->get('/admin/plans/{id}',                      [AdminPlanController::class, 'show'], 'admin');
+$router->put('/admin/plans/{id}',                      [AdminPlanController::class, 'update'], 'admin');
+
+// Tickets
+$router->get('/admin/tickets',                         [AdminTicketController::class, 'index'], 'admin');
+$router->post('/admin/tickets',                        [AdminTicketController::class, 'store'], 'admin');
+$router->get('/admin/tickets/{id}',                    [AdminTicketController::class, 'show'], 'admin');
+$router->put('/admin/tickets/{id}',                    [AdminTicketController::class, 'update'], 'admin');
+$router->post('/admin/tickets/{id}/assign',            [AdminTicketController::class, 'assign'], 'admin');
+$router->post('/admin/tickets/{id}/accept',            [AdminTicketController::class, 'accept'], 'admin');
+$router->post('/admin/tickets/{id}/finish',            [AdminTicketController::class, 'finish'], 'admin');
+$router->post('/admin/tickets/{id}/close',             [AdminTicketController::class, 'close'], 'admin');
+$router->post('/admin/tickets/{id}/reopen',            [AdminTicketController::class, 'reopen'], 'admin');
+$router->post('/admin/tickets/{id}/cancel',            [AdminTicketController::class, 'cancel'], 'admin');
+$router->post('/admin/tickets/{id}/notes',             [AdminTicketController::class, 'addNote'], 'admin');
+$router->post('/admin/tickets/{id}/photos',            [AdminTicketController::class, 'addPhoto'], 'admin');
+$router->get('/admin/tickets/{id}/photos/{photo_id}',  [AdminTicketController::class, 'photo'], 'admin');
 
 // A save that carries a request key it has used before gets its first answer
 // back instead of running twice (helpers/RequestKeys.php, migration 206).

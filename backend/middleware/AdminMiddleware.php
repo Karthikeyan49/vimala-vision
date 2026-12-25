@@ -27,9 +27,7 @@ class AdminMiddleware
     private const STAFF_ROLES = ['owner', 'accountant', 'store_keeper', 'hr', 'sales'];
 
     /** the business roles. These live on `employees.staff_role` — see migration 099. */
-    private const MPTV_ROLES = [
-        'l1_helpdesk', 'l2_technical', 'l3_lead', 'account_manager', 'field_technician',
-    ];
+    private const MPTV_ROLES = ['office', 'store', 'accounts', 'field_technician'];
 
     public static function handle(Request $request, string $guard = 'admin'): void
     {

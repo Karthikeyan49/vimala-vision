@@ -43,91 +43,60 @@ class StaffAccess
      * the picker; see IMPLIED_BY.
      */
     public const MODULES = [
-        'dashboard'            => ['label' => 'Dashboard',          'section' => 'Overview'],
-        // Marking your OWN day, from the card on the Dashboard. Separate from
-        // `hr_attendance` on purpose: that one governs the register —
-        // everybody else's days — and plenty of people should be able to punch
-        // in without being able to read, or correct, the whole company's
-        // attendance. Dashboard.tsx hides the card when this is not granted.
-        'dashboard_attendance' => ['label' => 'Mark Attendance',    'section' => 'Overview'],
-        // Applying for your OWN leave, from the card on the Dashboard. The leave
-        // sibling of `dashboard_attendance`: separate from `hr_leave`, which is
-        // the register — everybody else's leave — that a manager reviews. Plenty
-        // of people should be able to ask for a day off without being able to
-        // read the whole company's leave. Dashboard.tsx hides the card when this
-        // is not granted, and the request lands in the register all the same.
-        'dashboard_leave'      => ['label' => 'Apply for Leave',    'section' => 'Overview'],
+        'dashboard'             => ['label' => 'Dashboard', 'section' => 'Dashboard'],
+        'dashboard_attendance'  => ['label' => 'My attendance', 'section' => 'Dashboard'],
+        'dashboard_leave'       => ['label' => 'My leave', 'section' => 'Dashboard'],
+        'customers'             => ['label' => 'Customers', 'section' => 'Customers'],
+        'inactive_customers'    => ['label' => 'Inactive customers', 'section' => 'Customers'],
+        'new_connections'       => ['label' => 'New connections', 'section' => 'Customers'],
+        'shifting'              => ['label' => 'Shifting', 'section' => 'Customers'],
+        'daily_upload'          => ['label' => 'Daily upload', 'section' => 'Customers'],
+        'tickets'               => ['label' => 'All tickets', 'section' => 'Tickets'],
+        'tickets_workspace'     => ['label' => 'Work board', 'section' => 'Tickets'],
+        'recovery'              => ['label' => 'Recovery', 'section' => 'Tickets'],
+        'hubs'                  => ['label' => 'Areas', 'section' => 'Tickets'],
+        'recharge_due'          => ['label' => 'Due and expired', 'section' => 'Recharge'],
+        'collections'           => ['label' => 'Collections', 'section' => 'Recharge'],
+        'cash_handover'         => ['label' => 'Cash handover', 'section' => 'Recharge'],
+        'plans'                 => ['label' => 'Plans', 'section' => 'Recharge'],
+        'products'              => ['label' => 'Items', 'section' => 'Store'],
+        'stock'                 => ['label' => 'Stock', 'section' => 'Store'],
+        'indents'               => ['label' => 'Indents', 'section' => 'Store'],
+        'returns'               => ['label' => 'Returns', 'section' => 'Store'],
+        'purchase_orders'       => ['label' => 'Purchase orders', 'section' => 'Store'],
+        'goods_receipt'         => ['label' => 'Goods receipt', 'section' => 'Store'],
+        'vendors'               => ['label' => 'Suppliers', 'section' => 'Store'],
+        'purchase_requests'     => ['label' => 'Purchase requests', 'section' => 'Store'],
+        'machines'              => ['label' => 'Assets', 'section' => 'Store'],
+        'material_approvals'    => ['label' => 'Material approvals', 'section' => 'Store'],
+        'sales'                 => ['label' => 'Sales', 'section' => 'Store'],
+        'operator_dues'         => ['label' => 'Customer dues', 'section' => 'Store'],
+        'inventory_overview'    => ['label' => 'Store overview', 'section' => 'Store'],
+        'cash_bank'             => ['label' => 'Cash and bank', 'section' => 'Accounts'],
+        'expenses'              => ['label' => 'Expenses', 'section' => 'Accounts'],
+        'other_income'          => ['label' => 'Other income', 'section' => 'Accounts'],
+        'provider_share'        => ['label' => 'Provider share', 'section' => 'Accounts'],
+        'supplier_payments'     => ['label' => 'Supplier payments', 'section' => 'Accounts'],
+        'gst'                   => ['label' => 'GST', 'section' => 'Accounts'],
+        'profit_loss'           => ['label' => 'Profit & Loss', 'section' => 'Accounts'],
+        'employees'             => ['label' => 'Employees', 'section' => 'Staff'],
+        'hr_attendance'         => ['label' => 'Attendance', 'section' => 'Staff'],
+        'hr_leave'              => ['label' => 'Leave', 'section' => 'Staff'],
+        'live_map'              => ['label' => 'Live map', 'section' => 'Staff'],
+        'performance'           => ['label' => 'Performance', 'section' => 'Staff'],
+        'messages'              => ['label' => 'Messages', 'section' => 'Messages'],
+        'reports'               => ['label' => 'Reports', 'section' => 'Reports'],
+        'settings'              => ['label' => 'Business', 'section' => 'Settings'],
+        'user_management'       => ['label' => 'Users and roles', 'section' => 'Settings'],
+        'lists'                 => ['label' => 'Lists', 'section' => 'Settings'],
+        'photo_cleanup'         => ['label' => 'Photo clean-up', 'section' => 'Settings'],
 
-        'customers'            => ['label' => 'Customers',          'section' => 'CRM'],
-        // The three Operations pages read one body of records — the ticket
-        // queue — so `tickets` is the permission and the other two decide
-        // which of its pages this person is shown. See PAGE_OF.
-        'operations_overview'  => ['label' => 'Overview',           'section' => 'Operations'],
-        'tickets'              => ['label' => 'Tickets',            'section' => 'Operations'],
-        'tickets_workspace'    => ['label' => 'Work Board',         'section' => 'Operations'],
-        'hubs'                 => ['label' => 'Areas',              'section' => 'Operations'],
-
-        'vendors'              => ['label' => 'Vendors',            'section' => 'Purchase'],
-        // Migration 207 split the one purchase page in two. Raising a request
-        // and turning it into an order are separate grants, so a role can be
-        // allowed to ask for goods without being able to order them.
-        'purchase_requests'    => ['label' => 'Purchase Requests',  'section' => 'Purchase'],
-        'purchase_orders'      => ['label' => 'Purchase Orders',    'section' => 'Purchase'],
-
-        'inventory_overview'   => ['label' => 'Overview',           'section' => 'Inventory'],
-        // The catalogue. `products` names it because that is the table and the
-        // API prefix; the sidebar calls the page Items, so this does too.
-        'products'             => ['label' => 'Items',              'section' => 'Inventory'],
-        // What we hold of each item. Same records as Items — one API, one
-        // permission — so this decides whether the page is shown. See PAGE_OF.
-        'stock'                => ['label' => 'Stock',              'section' => 'Inventory'],
-        'machines'             => ['label' => 'Assets',             'section' => 'Inventory'],
-        // A sold unit back with a problem, its trip to a service centre and back,
-        // and where it ends up (migration 204). Seeded from the Stock grant.
-        'service_returns'      => ['label' => 'Returns & Service',  'section' => 'Inventory'],
-        // Agreeing that what a technician recorded on a job really left the
-        // shelf — and taking it out of stock (migration 208). Its own grant so
-        // the owner can give it to whoever looks after the inventory without
-        // handing it to everybody who works tickets. Admins always have it.
-        'material_approvals'   => ['label' => 'Material Approvals', 'section' => 'Inventory'],
-
-        // Selling an ONT or a box to a customer, and what they owe for it.
-        'sales'                => ['label' => 'Sales Order',        'section' => 'Sales'],
-        // Its own grant, so chasing a balance does not mean opening every order.
-        // The key keeps its old name.
-        'operator_dues'        => ['label' => 'Dues',               'section' => 'Sales'],
-
-        'recharges'            => ['label' => 'Recharge',           'section' => 'Billing'],
-        // The single company wallet that funds recharges. Its own grant — the
-        // money float is not the same responsibility as recording a collection.
-        'wallet'               => ['label' => 'Wallet',             'section' => 'Billing'],
-
-        'employees'            => ['label' => 'Employees',          'section' => 'Human Resources'],
-        'hr_attendance'        => ['label' => 'Attendance',         'section' => 'Human Resources'],
-        // Its own grant. The same people and the same month as Attendance, but
-        // a leave register carries the reasons a person gave for being away,
-        // and that is not something everybody who checks a punch clock reads.
-        'hr_leave'             => ['label' => 'Leave Register',     'section' => 'Human Resources'],
-
-        'reports'              => ['label' => 'Reports',            'section' => 'Intelligence'],
-
-        'user_management'      => ['label' => 'User Management',    'section' => 'System'],
-        'settings'             => ['label' => 'Settings',           'section' => 'System'],
-
-        /*
-         * ── Not pages ──────────────────────────────────────────────────────
-         *
-         * These never appear in the picker. Each one exists because an API
-         * prefix needs a module to answer to, and each follows the page it
-         * belongs to — see IMPLIED_BY. Nobody granting access thinks in them.
-         */
-        'machine_movements'    => ['label' => 'Movements',          'section' => 'Inventory'],
-        'stock_issues'         => ['label' => 'Stock Issues',       'section' => 'Inventory'],
-        // Closed to new entries — a purchase is a purchase request now
-        // (migration 140). Kept because it gates the Reports dataset over the
-        // bills already recorded.
-        'asset_purchases'      => ['label' => 'Asset Purchases (old bills)', 'section' => 'Inventory'],
-        'job_visits'           => ['label' => 'Job Visits',         'section' => 'Field Team'],
+        // Not pages. Each exists because an API address needs a module to answer to; see IMPLIED_BY.
+        'machine_movements'     => ['label' => 'Movements', 'section' => 'Store'],
+        'stock_issues'          => ['label' => 'Stock issues', 'section' => 'Store'],
+        'asset_purchases'       => ['label' => 'Asset purchases (old bills)', 'section' => 'Store'],
+        // The technician's phone app. Its addresses give a technician their own jobs and nothing else.
+        'tech_app'              => ['label' => 'Phone app', 'section' => 'Phone app'],
     ];
 
     /**
@@ -157,83 +126,7 @@ class StaffAccess
      * /tech is the role's home rather than a module, and the endpoints it needs
      * that map to no module (web push) fall through to their guards as before.
      */
-    public const CONFIGURABLE_ROLES = [
-        'l1_helpdesk', 'l2_technical', 'l3_lead', 'account_manager', 'field_technician',
-    ];
-
-    /**
-     * Who may do what to a ticket.
-     *
-     * Module access alone cannot express the client's rule — "L1 should only
-     * raise a ticket, L2 can only start to diagnose it and resolve" — because
-     * both roles need the Tickets module open. The lifecycle is split by stage
-     * rather than stacked by seniority, so the verbs are listed per role and
-     * checked in AdminTicketController.
-     *
-     *   raise     create a ticket
-     *   diagnose  mark viewed, start follow-up, ask for a technician suggestion
-     *   assign    put a technician on it
-     *   accept    the named technician agrees to the job — migration 135
-     *   resolve   move it to resolved
-     *   close     close or reopen a resolved ticket
-     *   delete    remove it entirely
-     *   escalate  run the escalation sweep
-     *   note      add a note (everyone who can open a ticket may comment)
-     *
-     * `accept` belongs to `field_technician` ALONE, and to no manager and no
-     * admin. That is not an oversight: the whole value of the acceptance step is
-     * that the clock stops when the person who has to do the work says so. A
-     * manager who could accept on their behalf could stop a timer measuring
-     * their own team's response, which is the one thing it must not permit.
-     * AdminTicketController::accept() enforces the second half of the rule — it
-     * must be the technician the ticket is actually assigned to.
-     */
-    public const TICKET_ACTIONS = [
-        // 'assign' belongs to L1 because the owner's flow starts there: the Help
-        // Desk raises the ticket AND names the Field Technician who will take it.
-        // Without the verb, L1 could open a ticket but never hand it to anyone,
-        // and the accept timer — which runs from assignment — would never start.
-        // 'accept' at the desk too: a technician often rings in to say they are
-        // taking the job instead of opening the app, and that has to be
-        // recordable or the ticket escalates over a call that already happened.
-        // L3 and admin keep it as well — an "all access" role that cannot do
-        // what L1 can do is the kind of gap nobody remembers until it bites.
-        'l1_helpdesk'     => ['raise', 'assign', 'accept', 'note'],
-        'l2_technical'    => ['diagnose', 'assign', 'accept', 'resolve', 'note'],
-        'l3_lead'         => ['raise', 'diagnose', 'assign', 'accept', 'resolve', 'close', 'delete', 'escalate', 'note'],
-        'account_manager' => [],
-        // No 'raise'. A technician used to be able to open a self-assigned job
-        // from their portal; that option is gone. Work is raised at the desk,
-        // where it can be checked against the customer and the area
-        // before anyone is sent out, and a fault found in the field is phoned in
-        // and logged there. This also puts the table back in step with the
-        // frontend mirror in src/lib/mptv.ts, which never granted it.
-        'field_technician'=> ['accept', 'diagnose', 'resolve', 'note'],
-        'admin'           => ['raise', 'diagnose', 'assign', 'accept', 'resolve', 'close', 'delete', 'escalate', 'note'],
-    ];
-
-    /** True when this role may perform this ticket verb. Unknown role = no. */
-    public static function mayDoTicketAction(?string $role, string $action): bool
-    {
-        return in_array($action, self::TICKET_ACTIONS[(string)$role] ?? [], true);
-    }
-
-    /** The human sentence for a refusal, so the UI can say what to do instead. */
-    public static function ticketActionRefusal(?string $role, string $action): string
-    {
-        $label = Mptv::staffRoleLabel($role);
-        return match ($action) {
-            'raise'    => $label . ' cannot raise tickets. Ask the Help Desk (L1) to log it.',
-            'accept'   => 'Only the assigned Field Technician, or the Help Desk on their behalf, can accept a job.',
-            'diagnose' => $label . ' cannot start a diagnosis. That is L2 Technical\'s step.',
-            'assign'   => $label . ' cannot assign a technician. That is L2 Technical\'s step.',
-            'resolve'  => $label . ' cannot resolve a ticket. That is L2 Technical\'s step.',
-            'close',
-            'delete',
-            'escalate' => $label . ' cannot do this. Only an L3 Lead or an administrator can.',
-            default    => $label . ' does not have access to this ticket action.',
-        };
-    }
+    public const CONFIGURABLE_ROLES = ['office', 'store', 'accounts', 'field_technician'];
 
     /**
      * Path prefix → module. Order matters: the FIRST match wins, so the longer
@@ -243,91 +136,61 @@ class StaffAccess
      * register by the Job Visits one.
      */
     private const PATH_MAP = [
-        '/admin/machine-movements'     => 'machine_movements',
-        '/admin/machines'              => 'machines',
-        '/admin/mptv-purchase-requests'=> 'purchase_requests',
-        // Migration 207 — confirming, sending, receiving and paying an order.
-        // MUST be mapped: an unmapped /admin/... path is default-deny.
-        '/admin/mptv-purchase-orders'  => 'purchase_orders',
-        // Receiving is part of working an ORDER, not of raising a request —
-        // whoever may work orders may book their deliveries in.
-        '/admin/mptv-goods-receipts'   => 'purchase_orders',
-        // Sales and the dues they create. MUST be mapped: an unmapped
-        // /admin/... path is default-deny for every module-governed role, so
-        // leaving one out closes the page to everybody but the owner.
-        '/admin/mptv-sales'            => 'sales',
-        '/admin/operator-dues'         => 'operator_dues',
-        // Returns & Service. MUST be mapped — an unmapped path is default-deny.
-        '/admin/service-cases'         => 'service_returns',
-        // The vendor master. It was
-        // missing, so every role granted Vendors — and every purchase form's
-        // vendor picker, a vendor being compulsory on a purchase — was refused.
-        '/admin/mptv-vendors'          => 'vendors',
-        // The bell lists ticket alerts (escalations, unopened jobs): it answers
-        // to the Tickets grant. Unmapped, it was refused to every staff role.
-        // Own-leave endpoints, ahead of the register prefix: PATH_MAP is scanned
-        // in order and the first match wins. Both resolve the employee from the
-        // login, so they answer to the Dashboard's Apply-for-Leave grant, not to
-        // the one that opens everybody's register.
-        '/admin/leave/mine'            => 'dashboard_leave',
-        // The register, the calendar, the types and the balances — one prefix,
-        // one grant, separate from the attendance it used to answer to.
-        '/admin/leave'                 => 'hr_leave',
-        // The inventory overview reads across machines, stock and
-        // purchases. It has its own endpoint, so — unlike the other three
-        // page-level grants — hiding this page also closes its data rather
-        // than only removing the menu entry. Capped by Machines all the same
-        // (PAGE_OF), because that is the grant it used to ride on and what it
-        // summarises. It MUST stay mapped: an unmapped path is default-deny for
-        // every module-governed role, so leaving it out closes the page to all.
-        '/admin/inventory/dashboard'   => 'inventory_overview',
-        '/admin/mptv/dashboard'        => 'dashboard',
-        // Own-record endpoints, ahead of the register prefix below: PATH_MAP is
-        // scanned in order and the first match wins. All three go through
-        // requireOwnEmployee(), so they can only ever read or write the caller's
-        // own day — which is why they answer to the Dashboard grant and not to
-        // the one that opens everybody's register.
-        '/admin/hr/attendance/me'        => 'dashboard_attendance',
-        '/admin/hr/attendance/check-in'  => 'dashboard_attendance',
-        '/admin/hr/attendance/check-out' => 'dashboard_attendance',
-        '/admin/hr/attendance'         => 'hr_attendance',
-        // §3.1 job visits are served by the older /admin/attendance prefix.
-        '/admin/attendance'            => 'job_visits',
-        // v2 — longer prefixes first, same first-match-wins rule as below.
-        '/admin/stock-issues'          => 'stock_issues',
-        '/admin/asset-purchases'       => 'asset_purchases',
-        // The help desk's queue of material lines waiting for approval, across
-        // every job. The same desk approves them per ticket under /admin/tickets,
-        // so it answers to the same grant. It was unmapped, which is default-deny:
-        // nobody but the owner could open the queue.
-        // The inventory manager's queue of job materials, and approving or
-        // sending back a line from it (migration 208).
-        '/admin/ticket-materials'      => 'material_approvals',
-        '/admin/customers'             => 'customers',
-        '/admin/tickets'               => 'tickets',
-        '/admin/hubs'                  => 'hubs',
-        '/admin/products'              => 'products',
-        // Plans are part of recharge setup — managed by whoever manages recharge.
-        '/admin/recharge-plans'        => 'recharges',
-        '/admin/recharges'             => 'recharges',
-        // The company wallet — its own module, ahead of nothing that overlaps.
-        '/admin/wallet'                => 'wallet',
-        '/admin/employees'             => 'employees',
-        // The list of roles a staff record may carry. Governed by Employees
-        // because that is the form it fills, and it MUST be mapped: an unmapped
-        // /admin path is default-deny for every module-governed role, so leaving
-        // it out would hand them an employee form with an empty role dropdown.
-        // Only the reading is opened by this. Adding and removing a role call
-        // AdminMiddleware::assertOwner() inside the controller, because a role is
-        // a permission boundary and not a piece of employee data.
-        '/admin/staff-roles'           => 'employees',
-        '/admin/reports'               => 'reports',
-        '/admin/settings'              => 'settings',
-        // Global search reads customers and tickets, so it is gated on the
-        // customer module — the more sensitive of the two. Leaving it
-        // ungated would return the very rows a revoked Customers box was meant
-        // to withhold.
-        '/admin/search'                => 'customers',
+        '/admin/customers/inactive'       => 'inactive_customers',
+        '/admin/customers'                => 'customers',
+        '/admin/connections'              => 'customers',
+        '/admin/new-connections'          => 'new_connections',
+        '/admin/shifting'                 => 'shifting',
+        '/admin/uploads'                  => 'daily_upload',
+        '/admin/tickets/board'            => 'tickets_workspace',
+        '/admin/tickets'                  => 'tickets',
+        '/admin/recovery'                 => 'recovery',
+        '/admin/hubs'                     => 'hubs',
+        '/admin/geo'                      => 'customers',
+        '/admin/recharge-due'             => 'recharge_due',
+        '/admin/collections'              => 'collections',
+        '/admin/cash-handover'            => 'cash_handover',
+        '/admin/plans'                    => 'plans',
+        '/admin/indents'                  => 'indents',
+        '/admin/returns'                  => 'returns',
+        '/admin/ticket-materials'         => 'material_approvals',
+        '/admin/machine-movements'        => 'machine_movements',
+        '/admin/machines'                 => 'machines',
+        '/admin/stock-issues'             => 'stock_issues',
+        '/admin/asset-purchases'          => 'asset_purchases',
+        '/admin/inventory/dashboard'      => 'inventory_overview',
+        '/admin/products'                 => 'products',
+        '/admin/inventory/items'          => 'products',
+        '/admin/mptv-purchase-requests'   => 'purchase_requests',
+        '/admin/mptv-purchase-orders'     => 'purchase_orders',
+        '/admin/mptv-goods-receipts'      => 'goods_receipt',
+        '/admin/mptv-vendors'             => 'vendors',
+        '/admin/mptv-sales'               => 'sales',
+        '/admin/operator-dues'            => 'operator_dues',
+        '/admin/cash-bank'                => 'cash_bank',
+        '/admin/expenses'                 => 'expenses',
+        '/admin/other-income'             => 'other_income',
+        '/admin/provider-share'           => 'provider_share',
+        '/admin/supplier-payments'        => 'supplier_payments',
+        '/admin/gst'                      => 'gst',
+        '/admin/profit-loss'              => 'profit_loss',
+        '/admin/employees'                => 'employees',
+        '/admin/staff-roles'              => 'employees',
+        '/admin/leave/mine'               => 'dashboard_leave',
+        '/admin/leave'                    => 'hr_leave',
+        '/admin/hr/attendance/me'         => 'dashboard_attendance',
+        '/admin/hr/attendance/punch'      => 'dashboard_attendance',
+        '/admin/hr/attendance'            => 'hr_attendance',
+        '/admin/live-map'                 => 'live_map',
+        '/admin/performance'              => 'performance',
+        '/admin/messages'                 => 'messages',
+        '/admin/reports'                  => 'reports',
+        '/admin/lists'                    => 'lists',
+        '/admin/photo-cleanup'            => 'photo_cleanup',
+        '/admin/settings'                 => 'settings',
+        '/admin/dashboard'                => 'dashboard',
+        '/admin/tech'                     => 'tech_app',
+        '/admin/web-push'                 => 'tech_app',
     ];
 
     /**
@@ -338,9 +201,12 @@ class StaffAccess
     private const ALWAYS_ALLOWED = [
         '/admin/me',
         '/admin/dropdown-options',
-        // The bell. Every office login has one; what is IN it is decided per
-        // alert by the grant behind it (AdminNotificationController), so an
-        // inventory or purchase person without Tickets still gets theirs.
+        // The words in dropdowns. Changing them is /admin/lists.
+        '/admin/options',
+        // Pickers and the search box: LookupController and AdminGlobalSearchController return only what this login may open.
+        '/admin/lookup',
+        '/admin/search',
+        // The bell: AdminNotificationController returns only what this login may open.
         '/admin/notifications',
     ];
 
@@ -459,12 +325,11 @@ class StaffAccess
      * before this rule, or by hand — is left exactly as it is.
      */
     public const IMPLIED_BY = [
-        'machine_movements'    => 'machines',
-        // The Stock PAGE, not the catalogue: an issue is what that page writes,
-        // so hiding the page has to close the endpoint behind it too.
-        'stock_issues'         => 'stock',
-        'asset_purchases'      => 'purchase_requests',
-        'job_visits'           => 'hr_attendance',
+        'machine_movements' => 'machines',
+        'stock_issues'      => 'stock',
+        'asset_purchases'   => 'purchase_requests',
+        'goods_receipt'     => 'purchase_orders',
+        'tech_app'          => 'tech_app',
     ];
 
     /**
@@ -491,10 +356,10 @@ class StaffAccess
      * entry over a shared API can do.
      */
     public const PAGE_OF = [
-        'operations_overview' => 'tickets',
-        'tickets_workspace'   => 'tickets',
-        'inventory_overview'  => 'machines',
-        'stock'               => 'products',
+        'inactive_customers' => 'customers',
+        'tickets_workspace'  => 'tickets',
+        'recovery'           => 'tickets',
+        'stock'              => 'products',
     ];
 
     /** Hidden < View < Edit, for comparing two levels. */
@@ -563,7 +428,7 @@ class StaffAccess
      * checking side. Migration 207 copied Purchase Orders from Purchase Requests
      * for every role, technicians included, which is what this closes.
      */
-    public const PHONE_ONLY_DENIED = ['user_management', 'settings', 'purchase_orders', 'material_approvals'];
+    public const PHONE_ONLY_DENIED = ['user_management', 'settings', 'purchase_orders', 'material_approvals', 'live_map', 'performance', 'cash_bank', 'profit_loss', 'provider_share'];
 
     /** Strips what a phone-only role may never hold. Safe on any level map. */
     public static function withoutDeniedModules(?string $role, array $levels): array

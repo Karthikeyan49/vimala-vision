@@ -37,18 +37,6 @@ class AdminMeController
                 // Every module read-write, for the same reason: one rule in the
                 // browser, no admin special case to drift out of step.
                 'levels'    => array_fill_keys(array_keys(StaffAccess::MODULES), 'edit'),
-                // The hours tickets may be RAISED in, and whether they may
-                // be raised right now.
-                //
-                // Answered here rather than from /admin/settings because the
-                // people who need it are the people raising tickets, and most
-                // of them have no Settings grant — asking there would 403 for
-                // exactly the roles the form is for. /admin/me is always
-                // allowed, and "what may I do at this moment" is what it is.
-                'ticket_window' => [
-                    'label'    => Mptv::ticketWindowLabel(),
-                    'open_now' => Mptv::withinTicketWindow(),
-                ],
             ]);
             return;
         }
@@ -88,18 +76,6 @@ class AdminMeController
             // the buttons it knows the server will refuse, instead of offering
             // a Delete that always ends in a 403.
             'levels'    => StaffAccess::isConfigurableRole($role) ? StaffAccess::levelsForUser($userId, $role) : [],
-                // The hours tickets may be RAISED in, and whether they may
-                // be raised right now.
-                //
-                // Answered here rather than from /admin/settings because the
-                // people who need it are the people raising tickets, and most
-                // of them have no Settings grant — asking there would 403 for
-                // exactly the roles the form is for. /admin/me is always
-                // allowed, and "what may I do at this moment" is what it is.
-                'ticket_window' => [
-                    'label'    => Mptv::ticketWindowLabel(),
-                    'open_now' => Mptv::withinTicketWindow(),
-                ],
             'account'   => self::account($userId),
             'employee'  => [
                 'id'       => (int)$employee['id'],

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useService } from "@/lib/service";
 import { type ApiEnvelope, DEFAULT_PAGE_SIZE, type PaginationMeta, type SortDir } from "@/types/mptv/common";
 
 /**
@@ -35,13 +36,19 @@ export interface ServerListOptions {
    * its data stays on that panel when the filters are reset.
    */
   defaultFilters?: Record<string, string>;
+  /** Filter keys the page shows as tabs: picking a tab is not "filtered", and clearing the filters keeps the tab. */
+  tabKeys?: string[];
+  /** false: this list is not about one service, so the header's service button leaves it alone. */
+  byService?: boolean;
   /** Debounce for the search box, in ms. */
   searchDebounceMs?: number;
 }
 
-export interface ServerList<T> {
+export interface ServerList<T, S = unknown> {
   rows: T[];
   pagination: PaginationMeta | null;
+  /** The `summary` the endpoint returned beside this page (tab counts, totals), if it returns one. */
+  summary: S | null;
   loading: boolean;
   /** True only for the very first load, so the page can show skeletons once. */
   initialLoading: boolean;
@@ -65,6 +72,8 @@ export interface ServerList<T> {
   dir: SortDir;
   /** Click a column: same column flips direction, a new column starts ascending. */
   toggleSort: (key: string) => void;
+  /** Set the order outright (the phone's "Sort" control). */
+  setSort: (key: string, dir: SortDir) => void;
 
   page: number;
   setPage: (page: number) => void;
@@ -80,19 +89,29 @@ export interface ServerList<T> {
   /** True when any filter or the search box is narrowing the list. */
   isFiltered: boolean;
   clearFilters: () => void;
+  /** The filters (not tabs, not the search box) that narrow the list now: what the "Filters" button counts. */
+  activeFilters: string[];
+  /** Put these filters back to what the page opens with, and leave the rest. */
+  resetFilters: (keys: string[]) => void;
 }
 
-type Fetcher<T> = (params: Record<string, string>) => Promise<ApiEnvelope<T[]>>;
+type Fetcher<T, S> = (params: Record<string, string>) => Promise<ApiEnvelope<T[]> & { summary?: S }>;
 
-export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions): ServerList<T> {
+export function useServerList<T, S = unknown>(fetcher: Fetcher<T, S>, options: ServerListOptions): ServerList<T, S> {
   const {
     defaultSort,
     defaultDir = "asc",
     defaultPerPage = DEFAULT_PAGE_SIZE,
     filterKeys = [],
     defaultFilters,
+    tabKeys = [],
+    byService = true,
     searchDebounceMs = 300,
   } = options;
+
+  // The header's service button narrows every list that has a service.
+  const chosenService = useService();
+  const service = byService ? chosenService : "";
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -100,7 +119,9 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
 
   const urlSearch = params.get("q") ?? "";
-  const page      = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const shownService = useRef(service);
+  // Another service: page 7 of the old list means nothing in the new one.
+  const page = shownService.current === service ? Math.max(1, Number(params.get("page") ?? 1) || 1) : 1;
   const perPage   = Number(params.get("per_page") ?? defaultPerPage) || defaultPerPage;
   const sort      = params.get("sort") ?? defaultSort;
   // `defaultDir` is honoured, not ignored.
@@ -144,6 +165,7 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
 
   const [rows, setRows]             = useState<T[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [summary, setSummary]       = useState<S | null>(null);
   const [loading, setLoading]       = useState(true);
   const [initialLoading, setInitial] = useState(true);
   const [nonce, setNonce]           = useState(0);
@@ -161,6 +183,19 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
     },
     [location.pathname, location.search, navigate],
   );
+
+  useEffect(() => {
+    if (shownService.current === service) return;
+    shownService.current = service;
+    if (params.has("page")) patchUrl({ page: null }, true);
+  }, [service, params, patchUrl]);
+
+  /** A filter whose default is a real value: "all" must be said out loud, in the URL and to the API. */
+  const keepsAll = (key: string): boolean => {
+    const fallback = defaultFilters?.[key] ?? "";
+    return fallback !== "" && fallback !== "all";
+  };
+  const filterPatch = (key: string, value: string): string | null => (value === "all" || value === "" ? (keepsAll(key) ? "all" : null) : value);
 
   const setSearch = useCallback(
     (value: string) => {
@@ -188,14 +223,16 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
         dir,
       };
       if (urlSearch) out.search = urlSearch;
+      if (service) out.service = service;
       for (const [k, v] of Object.entries(filters)) {
-        // "all" is the <Select> placeholder for "no filter"; it is not a value
-        // the API should ever receive.
-        if (v && v !== "all") out[k] = v;
+        // "all" means "no filter" and is not sent, except for a filter with its own default,
+        // where the API would otherwise apply that default itself.
+        if (v && (v !== "all" || keepsAll(k))) out[k] = v;
       }
       return { ...out, ...over };
     },
-    [page, perPage, sort, dir, urlSearch, filters],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [page, perPage, sort, dir, urlSearch, filters, service, defaultsKey],
   );
 
   useEffect(() => {
@@ -206,6 +243,7 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
         if (cancelled) return;
         setRows(res.data ?? []);
         setPagination(res.pagination ?? null);
+        setSummary(res.summary ?? null);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -256,15 +294,15 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
 
   // A default value is the page's normal view, not a narrowing of it, so it
   // must not light up "Clear filters".
-  const isFiltered =
-    !!urlSearch
-    || Object.entries(filters).some(
-      ([key, value]) => value && value !== "all" && value !== (defaultFilters?.[key] ?? ""),
-    );
+  const activeFilters = Object.entries(filters)
+    .filter(([key, value]) => !tabKeys.includes(key) && value && value !== (defaultFilters?.[key] ?? "") && (value !== "all" || keepsAll(key)))
+    .map(([key]) => key);
+  const isFiltered = !!urlSearch || activeFilters.length > 0;
 
   return {
     rows,
     pagination,
+    summary,
     loading,
     initialLoading,
     search,
@@ -274,17 +312,18 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
     // somewhere you navigated to; pushing one history entry per change — and per
     // keystroke, for the free-text filters — turns Back into "undo my last
     // twenty keystrokes" instead of "go back to where I came from".
-    setFilter: (key, value) => patchUrl({ [key]: value === "all" ? null : value, page: null }, true),
+    setFilter: (key, value) => patchUrl({ [key]: filterPatch(key, value), page: null }, true),
     setFilters: (patch) => {
       const next: Record<string, string | null> = { page: null };
       for (const [key, value] of Object.entries(patch)) {
-        next[key] = value === "all" ? null : value;
+        next[key] = filterPatch(key, value);
       }
       patchUrl(next, true);
     },
     sort,
     dir,
     toggleSort,
+    setSort: (key, nextDir) => patchUrl({ sort: key, dir: nextDir, page: null }),
     page,
     setPage: (p) => patchUrl({ page: p <= 1 ? null : String(p) }),
     perPage,
@@ -292,11 +331,13 @@ export function useServerList<T>(fetcher: Fetcher<T>, options: ServerListOptions
     reload: () => setNonce((n) => n + 1),
     fetchAll,
     isFiltered,
+    activeFilters,
+    resetFilters: (keys) => patchUrl({ page: null, ...Object.fromEntries(keys.map((k) => [k, null])) }, true),
     clearFilters: () => {
       setSearchLocal("");
       searchRef.current = "";
       const cleared: Record<string, null> = { q: null, page: null };
-      for (const key of filterKeys) cleared[key] = null;
+      for (const key of filterKeys) if (!tabKeys.includes(key)) cleared[key] = null;
       patchUrl(cleared);
     },
   };

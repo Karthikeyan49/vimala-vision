@@ -1,10 +1,14 @@
 import * as React from "react";
 
+import { DateBox } from "@/components/ui/date-box";
+import { useFieldAria } from "@/lib/fieldLabel";
 import { cn } from "@/lib/utils";
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, onClick, ...props }, ref) => {
-    const isDateLike = type === "date" || type === "month";
+    const isDateLike = type === "month";
+    // Named by the <Field> around it, unless it has its own label (lib/fieldLabel.ts).
+    const fieldAria = useFieldAria(props);
 
     /**
      * Open the calendar from anywhere in the field, not just the small button.
@@ -32,6 +36,13 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
       }
     };
 
+    // One date box everywhere: it shows 24-12-2026 whatever the computer's language is.
+    if (type === "date") {
+      const { value, defaultValue: _unused, onChange, min, max, ...rest } = props;
+      const give = (iso: string) => { const target = { value: iso, name: props.name ?? "" } as HTMLInputElement; onChange?.({ target, currentTarget: target } as React.ChangeEvent<HTMLInputElement>); };
+      return <DateBox ref={ref} className={className} onClick={onClick} value={value === undefined || value === null ? "" : String(value)} onChange={give} min={min === undefined ? undefined : String(min)} max={max === undefined ? undefined : String(max)} {...rest} />;
+    }
+
     return (
       <input
         type={type}
@@ -49,7 +60,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
           // Taking it out of flow breaks the coupling for good: pinned to the
           // right edge, it lands in the same place at every width, and pr-10
           // keeps the text from ever running underneath it.
-          (type === "date" || type === "month") &&
+          type === "month" &&
             // The whole field opens the picker, so the whole field says so.
             "relative cursor-pointer pr-10 " +
             "[&::-webkit-calendar-picker-indicator]:absolute " +
@@ -62,6 +73,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         onClick={openPicker}
+        {...(type === "hidden" || type === "checkbox" || type === "radio" ? {} : fieldAria)}
         {...props}
       />
     );

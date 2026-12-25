@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { SortDir } from "@/types/mptv/common";
+import type { SortDir } from "@/types/common";
 
 /**
  * A table heading you can sort by.
@@ -23,7 +23,10 @@ export function SortableHeader({
   onSort,
   align = "left",
   className,
+  id,
 }: {
+  /** For a box in the column to be named after this heading. */
+  id?: string;
   label: string;
   /** Omit to render a plain, unsortable heading with matching styling. */
   sortKey?: string;
@@ -40,17 +43,18 @@ export function SortableHeader({
   );
 
   if (!sortKey || !onSort) {
-    return <th className={base}>{label}</th>;
+    return <th id={id} className={base}>{label}</th>;
   }
 
   const active = activeSort === sortKey;
   const Icon = !active ? ChevronsUpDown : dir === "desc" ? ArrowDown : ArrowUp;
 
   return (
-    <th className={cn(base, "p-0")}>
+    <th id={id} className={cn(base, "p-0")}>
       <button
         type="button"
         onClick={() => onSort(sortKey)}
+        title={label}
         aria-sort={active ? (dir === "desc" ? "descending" : "ascending") : "none"}
         className={cn(
           "group flex w-full items-center gap-1 py-3 px-4 text-xs font-medium uppercase tracking-wider transition-colors",

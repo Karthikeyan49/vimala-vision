@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { MoreVertical } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ExtraMenuItems, useMenuTrigger } from "@/components/erp/headMenu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +30,17 @@ export function RowActionsMenu({
   children: ReactNode;
   ariaLabel?: string;
 }) {
+  const trigger = useMenuTrigger(ariaLabel, (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={ariaLabel}
+      title={ariaLabel}
+      className="h-8 w-8 border border-border/70 bg-card/70 text-foreground/80 hover:border-input hover:bg-muted hover:text-foreground"
+    >
+      <MoreVertical className="h-4 w-4" />
+    </Button>
+  ));
   return (
     <div
       onClick={(event) => event.stopPropagation()}
@@ -37,13 +49,10 @@ export function RowActionsMenu({
       className="flex justify-end"
     >
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={ariaLabel} className="h-8 w-8">
-            <MoreVertical className="h-4 w-4 text-muted-foreground" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[11rem] w-max max-w-[min(22rem,calc(100vw-1rem))]">
           {children}
+          <ExtraMenuItems />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

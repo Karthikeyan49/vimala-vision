@@ -30,23 +30,6 @@ class AdminNotificationController
         $tid   = Database::tenantId();
         $limit = min(20, max(1, (int)$request->query('limit', 10)));
 
-        if (self::hasInvoiceNotifications()) {
-            $rows = Database::fetchAll(
-                'SELECT notification_id AS id, type, title, message, is_read, created_at
-                 FROM invoice_notifications
-                 WHERE tenant_id = ? AND is_read = 0
-                 ORDER BY created_at DESC LIMIT ?',
-                [$tid, $limit]
-            );
-            foreach ($rows as &$r) {
-                $r['is_read'] = (bool)$r['is_read'];
-                // That module keeps its notifications on one page; there is no
-                // per-notification destination to send anyone to.
-                $r['link']    = '/invoice-notifications';
-            }
-            Response::success($rows);
-        }
-
         // These alerts span the whole ticket queue. A field technician reads only
         // their own jobs everywhere else, and is told about new ones by the
         // portal's job watch and Web Push — so the bell has nothing for them.
@@ -68,14 +51,6 @@ class AdminNotificationController
     public function readAll(Request $request): void
     {
         $tid = Database::tenantId();
-
-        if (self::hasInvoiceNotifications()) {
-            Database::execute(
-                'UPDATE invoice_notifications SET is_read = 1 WHERE tenant_id = ? AND is_read = 0',
-                [$tid]
-            );
-            Response::success(null, 'All notifications marked as read');
-        }
 
         $userId = self::userId($request);
         if ($userId <= 0) Response::error('Sign in again to mark notifications as read', 401);
@@ -124,95 +99,22 @@ class AdminNotificationController
         return array_fill_keys(array_column($rows, 'notif_key'), true);
     }
 
-    /**
-     * Does this database have the Invoice module's notification table?
-     *
-     * Cached for the request. The check is one information_schema lookup, and
-     * this endpoint is polled on a timer by every open tab — worth not repeating.
-     */
-    private static function hasInvoiceNotifications(): bool
-    {
-        static $exists = null;
-        if ($exists === null) {
-            $exists = (int)(Database::fetch(
-                "SELECT COUNT(*) AS c FROM information_schema.TABLES
-                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoice_notifications'"
-            )['c'] ?? 0) > 0;
-        }
-        return $exists;
-    }
-
-    /**
-     * our own alerts, shaped like the notifications the bell already renders.
-     *
-     * Escalated first — an escalation is the thing somebody is supposed to act
-     * on — then tickets still waiting to be looked at. Both are derived on read
-     * rather than stored, so nothing has to be written or cleaned up, and the
-     * bell cannot disagree with the ticket board.
-     *
-     * `is_read` is always false: these are live conditions, not messages. One
-     * stops appearing when the ticket is picked up, which is the correct way for
-     * this kind of alert to clear.
-     */
+    /** Tickets nobody has taken yet, and temporary fixes that are late. */
     private function ticketAlerts(int $tid, int $limit): array
     {
-        // A WIDER window than the caller asked for, because the dismissed ones
-        // are filtered out below in PHP. Taking exactly $limit rows first would
-        // mean that acknowledging the top ten showed an empty bell while twenty
-        // live escalations sat behind them.
-        $window = min(60, max($limit * 3, $limit));
-
-        // LIMIT is interpolated as a cast int, not bound. The connection runs with
-        // ATTR_EMULATE_PREPARES => false and MariaDB rejects a string placeholder
-        // in LIMIT; $window is derived from $limit, itself clamped to 1..20 by the
-        // caller, so the cast is the guard that makes this safe.
         $rows = Database::fetchAll(
-            "SELECT t.id,
-                    t.ticket_number,
-                    t.title,
-                    t.escalation_level,
-                    t.first_viewed_at,
-                    t.created_at,
-                    c.name AS subject_name,
-                    h.name AS hub_name
-               FROM tickets t
-               LEFT JOIN customers c ON c.id = t.customer_id AND c.tenant_id = t.tenant_id
-               LEFT JOIN hubs      h ON h.id = t.hub_id      AND h.tenant_id = t.tenant_id
-              WHERE t.tenant_id = ?
-                AND t.status NOT IN ('resolved', 'closed')
-                AND (t.escalation_level > 0 OR t.first_viewed_at IS NULL)
-              ORDER BY t.escalation_level DESC, t.created_at ASC
-              LIMIT " . (int)$window,
-            [$tid]
-        );
-
-        $alerts = array_map(static function (array $r): array {
-            $level     = (int)$r['escalation_level'];
-            $escalated = $level > 0;
-            $who = $r['subject_name'] ?: 'a customer';
-
-            return [
-                'id'         => (int)$r['id'],
-                'type'       => $escalated ? 'escalation' : 'ticket',
-                // Identifies the CONDITION. The level is in the key so that
-                // dismissing a level 2 does not also dismiss the level 3 that
-                // comes after it — see migration 167.
-                'key'        => $escalated ? 'escalation:' . (int)$r['id'] . ':' . $level
-                                           : 'ticket:' . (int)$r['id'],
-                'title'      => $escalated
-                    ? $r['ticket_number'] . ' escalated to level ' . $level
-                    : $r['ticket_number'] . ' is waiting to be picked up',
-                'message'    => trim((string)$r['title']) . ' — ' . $who
-                                . ($r['hub_name'] ? ' · ' . $r['hub_name'] : ''),
-                // Where clicking it should land. The alert is ABOUT a ticket,
-                // so the bell is a way into the ticket and not a dead end.
-                'link'       => '/tickets/' . (int)$r['id'],
-                'is_read'    => false,
-                'created_at' => $r['created_at'],
-            ];
-        }, $rows);
-
-        return $alerts;
+            "SELECT t.id, t.ticket_number, t.title, t.status, t.temp_fix, t.temp_date, t.temp_reason, t.created_at, c.name AS customer, h.name AS area
+               FROM tickets t LEFT JOIN customers c ON c.id = t.customer_id LEFT JOIN hubs h ON h.id = t.hub_id
+              WHERE t.tenant_id = ? AND ((t.status = 'new') OR (t.temp_fix = 1 AND t.status IN " . Tickets::OPEN . "
+                    AND (t.temp_date < CURDATE() OR (t.temp_date = CURDATE() AND HOUR(NOW()) >= 18))))
+              ORDER BY t.temp_fix DESC, t.created_at ASC LIMIT " . (int)min(60, $limit * 3), [$tid]);
+        return array_map(static fn(array $r): array => [
+            'id' => (int)$r['id'], 'type' => $r['temp_fix'] ? 'escalation' : 'ticket',
+            'key' => $r['temp_fix'] ? 'temporary:' . $r['id'] . ':' . $r['temp_date'] : 'ticket:' . $r['id'],
+            'title' => $r['temp_fix'] ? $r['ticket_number'] . ': temporary fix still open' : $r['ticket_number'] . ' is not given to anyone',
+            'message' => implode(' · ', array_filter([$r['temp_fix'] ? $r['temp_reason'] : $r['title'], $r['customer'], $r['area']])),
+            'link' => '/tickets/' . $r['id'], 'is_read' => false, 'created_at' => $r['created_at'],
+        ], $rows);
     }
 
     /**

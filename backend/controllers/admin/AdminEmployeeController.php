@@ -132,12 +132,12 @@ class AdminEmployeeController
         // Counted as the lead or as part of a team (migration 207).
         $data['open_tickets'] = Database::count(
             "SELECT COUNT(*) AS cnt FROM tickets t
-              WHERE " . Mptv::onTicketSql('t') . " AND t.tenant_id = ? AND t.status NOT IN ('resolved','closed')",
+              WHERE " . Mptv::onTicketSql('t') . " AND t.tenant_id = ? AND t.status IN ('new','assigned','accepted')",
             array_merge(Mptv::onTicketParams($id), [$tenantId])
         );
         $data['resolved_tickets'] = Database::count(
             "SELECT COUNT(*) AS cnt FROM tickets t
-              WHERE " . Mptv::onTicketSql('t') . " AND t.tenant_id = ? AND t.status IN ('resolved','closed')",
+              WHERE " . Mptv::onTicketSql('t') . " AND t.tenant_id = ? AND t.status IN ('fixed','closed')",
             array_merge(Mptv::onTicketParams($id), [$tenantId])
         );
         $data['machines_out'] = array_map(static fn(array $movement): array => [
@@ -169,9 +169,7 @@ class AdminEmployeeController
             [$tenantId, $tenantId, $id]
         ));
         $data['recent_attendance'] = Database::fetchAll(
-            'SELECT id, date, check_in_time, check_out_time, hours_worked, status, location_name, ticket_id
-               FROM attendance_logs WHERE employee_id = ? AND tenant_id = ?
-              ORDER BY date DESC, id DESC LIMIT 15',
+            'SELECT id, date, check_in, check_out, hours_worked, status, late_minutes FROM hr_attendance WHERE employee_id = ? AND tenant_id = ? ORDER BY date DESC LIMIT 15',
             [$id, $tenantId]
         );
         $data['documents'] = self::docs()->status($id, $tenantId);
@@ -718,7 +716,7 @@ class AdminEmployeeController
         // As the lead or as part of a team (migration 207).
         $openTickets = Database::count(
             "SELECT COUNT(*) AS cnt FROM tickets t
-              WHERE " . Mptv::onTicketSql('t') . " AND t.tenant_id = ? AND t.status NOT IN ('resolved','closed')",
+              WHERE " . Mptv::onTicketSql('t') . " AND t.tenant_id = ? AND t.status IN ('new','assigned','accepted')",
             array_merge(Mptv::onTicketParams($id), [$tenantId])
         );
         if ($openTickets > 0) {

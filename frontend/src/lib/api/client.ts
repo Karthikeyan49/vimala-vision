@@ -54,9 +54,19 @@ export type ApiInit = RequestInit & { skipCache?: boolean };
  * callers that act on the answer itself (the device picker at sign-in).
  */
 export class ApiError extends Error {
+  /** Field-level messages from a 422, one per field. */
+  readonly errors: Record<string, string>;
   constructor(message: string, readonly status: number, readonly body: unknown) {
     super(message);
     this.name = "ApiError";
+    const raw = (body as { errors?: unknown } | null)?.errors;
+    this.errors = {};
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      for (const [field, value] of Object.entries(raw as Record<string, unknown>)) {
+        const first = Array.isArray(value) ? value[0] : value;
+        if (typeof first === "string" && first.trim()) this.errors[field] = first;
+      }
+    }
   }
 }
 
@@ -94,7 +104,8 @@ function retryAfterMs(res: Response, fallback: number): number {
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 5) * 1000 : fallback;
 }
 
-function newRequestKey(): string {
+/** One key per save: a repeated save with the same key gets its first answer back. */
+export function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
@@ -128,9 +139,9 @@ function apiErrorMessage(status: number, text: string): string {
       }
     }
     if (typeof errorJson.message === "string" && errorJson.message.trim()) return errorJson.message;
-    return `API ${status}: ${text}`;
+    return status >= 500 ? "Something went wrong on the server. Please try again." : `The request failed (${status}).`;
   } catch {
-    return `API ${status}: ${text}`;
+    return status >= 500 ? "Something went wrong on the server. Please try again." : `The request failed (${status}).`;
   }
 }
 
@@ -162,7 +173,7 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
     const retries = method === "GET" || !isAuthCall ? RETRY_DELAYS_MS.length : 0;
     if (method !== "GET" && !isAuthCall && !headers["Idempotency-Key"]) {
       // One key for this save, the same on every retry of it.
-      headers["Idempotency-Key"] = newRequestKey();
+      headers["Idempotency-Key"] = newIdempotencyKey();
     }
 
     let res!: Response;

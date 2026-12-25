@@ -3,8 +3,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { oneOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { PAGE_SIZES } from "@/types/mptv/common";
+import { PAGE_SIZES } from '@/types/common';
 
 interface PaginationBarProps {
   page: number;
@@ -77,7 +78,7 @@ export function PaginationBar({
        lists render the bar bare with nothing to hang an attribute on. */
     <div data-list-pager="" className="flex flex-wrap items-center justify-between gap-3 pt-2">
       <span className="text-xs text-muted-foreground">
-        {total.toLocaleString('en-IN')} {itemLabel}
+        {total.toLocaleString('en-IN')} {total === 1 ? oneOf(itemLabel) : itemLabel}
       </span>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -85,7 +86,7 @@ export function PaginationBar({
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Rows</span>
             <Select value={String(perPage)} onValueChange={(v) => onPerPage(Number(v))}>
-              <SelectTrigger className="h-9 w-[4.5rem] text-sm">
+              <SelectTrigger className="h-9 min-h-9 min-w-[4.5rem] w-auto text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -105,6 +106,7 @@ export function PaginationBar({
             size="icon"
             className="h-9 w-9"
             aria-label="Previous page"
+            title={page <= 1 ? "Already on first page" : "Previous page"}
             disabled={loading || page <= 1}
             onClick={() => onPage(page - 1)}
           >
@@ -127,7 +129,7 @@ export function PaginationBar({
                 key={p}
                 variant={p === page ? 'default' : 'outline'}
                 size="icon"
-                className={cn('h-9 w-9 text-sm', p === page && 'pointer-events-none')}
+                className={cn('h-9 min-w-9 w-auto px-2 text-sm', p === page && 'pointer-events-none font-semibold')}
                 aria-label={`Page ${p}`}
                 aria-current={p === page ? 'page' : undefined}
                 disabled={loading}
@@ -143,6 +145,7 @@ export function PaginationBar({
             size="icon"
             className="h-9 w-9"
             aria-label="Next page"
+            title={page >= totalPages ? "Already on last page" : "Next page"}
             disabled={loading || page >= totalPages}
             onClick={() => onPage(page + 1)}
           >

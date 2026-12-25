@@ -4,12 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { SERVICES, setService, useService } from "@/lib/service";
 import { cn } from "@/lib/utils";
 
-/**
- * The header's service button: All, RailWire, BSNL, TIC or TCCL.
- *
- * The choice is remembered, but no list reads it yet: customers have no service saved until the
- * customer step is built. The pop-up says so, so nobody thinks a list is filtered.
- */
+/** The header's service button: All, RailWire, BSNL, TIC or TCCL. The choice is remembered and filters the lists and the dashboard on the server. */
 export function ServiceSwitcher() {
   const service = useService();
   const [open, setOpen] = useState(false);
@@ -44,7 +39,6 @@ export function ServiceSwitcher() {
             </button>
           ))}
         </div>
-        <p className="mt-2 border-t px-3 pt-2 text-xs text-muted-foreground">Lists are not filtered by service yet.</p>
       </PopoverContent>
     </Popover>
   );
