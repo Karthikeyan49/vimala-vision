@@ -55,6 +55,14 @@ const AreaForm = page(() => import("./pages/areas/Areas"), "AreaFormPage");
 // Recharge
 const Plans = page(() => import("./pages/recharge/Plans"));
 
+const Due = page(() => import("./pages/recharge/Due"));
+const Collections = page(() => import("./pages/recharge/Collections"));
+const CollectForm = page(() => import("./pages/recharge/Collections"), "CollectForm");
+const BillPage = page(() => import("./pages/recharge/Collections"), "BillPage");
+const Handovers = page(() => import("./pages/recharge/Handover"));
+const HandoverForm = page(() => import("./pages/recharge/Handover"), "HandoverForm");
+const HandoverPage = page(() => import("./pages/recharge/Handover"), "HandoverPage");
+
 // Store
 const Items = page(() => import("./pages/store/Items"));
 const ItemForm = page(() => import("./pages/store/Items"), "ItemFormPage");
@@ -156,7 +164,7 @@ const PAGES: [path: string, page: React.ComponentType][] = [
   ["/daily-upload", Uploads], ["/daily-upload/new", UploadForm], ["/daily-upload/:id", UploadPage],
   ["/tickets", Tickets], ["/tickets/new", TicketForm], ["/tickets/:id/edit", TicketForm], ["/tickets/:id", TicketDetail], ["/work-board", WorkBoard],
   ["/areas", Areas], ["/areas/new", AreaForm], ["/areas/:id/edit", AreaForm], ["/areas/:id", AreaDetail],
-  ["/plans", Plans],
+  ["/due", Due], ["/collections", Collections], ["/collections/new", CollectForm], ["/collections/:id", BillPage], ["/cash-handover", Handovers], ["/cash-handover/new", HandoverForm], ["/cash-handover/:id", HandoverPage], ["/plans", Plans],
   ["/inventory/items", Items], ["/inventory/items/new", ItemForm], ["/inventory/items/:id/edit", ItemForm], ["/inventory/items/:id", ItemDetail],
   ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage],
   ["/inventory/stock", Stock], ["/inventory/dashboard", StoreOverview], ["/inventory/material-approvals", MaterialApprovals],

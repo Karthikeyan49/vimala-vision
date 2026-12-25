@@ -639,6 +639,15 @@ $router->post('/admin/collections/months/{id}/remove', [AdminCollectionControlle
 $router->get('/admin/collections/{id}', [AdminCollectionController::class, 'show'], 'admin');
 $router->post('/admin/collections/{id}/cancel', [AdminCollectionController::class, 'cancel'], 'admin');
 
+// Due and expired, cash handover
+$router->get('/admin/recharge-due', [AdminRechargeDueController::class, 'index'], 'admin');
+$router->post('/admin/recharge-due/{id}/call', [AdminRechargeDueController::class, 'call'], 'admin');
+$router->get('/admin/cash-handover', [AdminHandoverController::class, 'index'], 'admin');
+$router->post('/admin/cash-handover', [AdminHandoverController::class, 'store'], 'admin');
+$router->get('/admin/cash-handover/waiting/{employee_id}', [AdminHandoverController::class, 'waiting'], 'admin');
+$router->get('/admin/cash-handover/{id}', [AdminHandoverController::class, 'show'], 'admin');
+$router->post('/admin/cash-handover/{id}/cancel', [AdminHandoverController::class, 'cancel'], 'admin');
+
 // New connections, shifting, daily upload, indents
 $router->get('/admin/new-connections', [AdminConnectionJobController::class, 'index'], 'admin');
 $router->post('/admin/new-connections', [AdminConnectionJobController::class, 'store'], 'admin');

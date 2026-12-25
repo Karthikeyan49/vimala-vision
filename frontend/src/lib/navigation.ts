@@ -44,9 +44,9 @@ export const sections: MenuSection[] = [
   {
     label: "Recharge",
     items: [
-      { title: "Due and expired", url: "/due", icon: AlertTriangle, module: "recharge_due", notBuilt: true },
-      { title: "Collections", url: "/collections", icon: IndianRupee, module: "collections", notBuilt: true },
-      { title: "Cash handover", url: "/cash-handover", icon: Wallet, module: "cash_handover", notBuilt: true },
+      { title: "Due and expired", url: "/due", icon: AlertTriangle, module: "recharge_due" },
+      { title: "Collections", url: "/collections", icon: IndianRupee, module: "collections" },
+      { title: "Cash handover", url: "/cash-handover", icon: Wallet, module: "cash_handover" },
       { title: "Plans", url: "/plans", icon: List, module: "plans" },
     ],
   },

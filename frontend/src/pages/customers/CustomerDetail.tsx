@@ -59,6 +59,7 @@ export default function CustomerDetail() {
         actions={c && <>
           {edit && <Button variant="outline" onClick={() => setDialog({ kind: "connection" })}><Plus className="h-4 w-4" /> Add connection</Button>}
           {edit && <Button variant="outline" onClick={() => navigate(`/customers/${id}/edit`)}><Pencil className="h-4 w-4" /> Edit</Button>}
+          {canEdit("collections") && main && main.service !== "BSNL" && main.status !== "pending" && <Button variant="outline" onClick={() => navigate(`/collections/new?connection=${main.id}`)}><IndianRupee className="h-4 w-4" /> Collect payment</Button>}
           {canEdit("tickets") && main && <Button onClick={() => navigate(`/tickets/new?connection=${main.id}`)}><Ticket className="h-4 w-4" /> New ticket</Button>}
         </>}
         figures={c && main ? [
