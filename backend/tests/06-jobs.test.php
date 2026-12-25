@@ -1,0 +1,60 @@
+<?php
+// New connection from application to active, and shifting with the old address kept.
+$plan = T::save('owner', '/admin/plans', ['service' => 'RailWire', 'name' => 'Test 50', 'amount' => '500', 'months' => '1']);
+$ont = T::save('store', '/admin/products', ['name' => 'Job ONT', 'type' => 'ONT', 'kind' => 'returnable', 'unit' => 'Piece', 'buy_price' => '800', 'price' => '1180', 'gst_rate' => '18']);
+$cord = T::save('store', '/admin/products', ['name' => 'Job cord', 'type' => 'Patch cord', 'kind' => 'customer', 'unit' => 'Piece', 'buy_price' => '30', 'price' => '45', 'gst_rate' => '18']);
+$tape = T::save('store', '/admin/products', ['name' => 'Job tape', 'type' => 'Tape', 'kind' => 'common', 'unit' => 'Piece', 'buy_price' => '10', 'price' => '15', 'gst_rate' => '18']);
+T::save('store', "/admin/products/{$ont['id']}/stock", ['why' => 'opening', 'make' => 'Maker', 'macs' => ['B0:00:00:00:00:01', 'B0:00:00:00:00:02', 'B0:00:00:00:00:03']]);
+foreach ([$cord, $tape] as $p) T::save('store', "/admin/products/{$p['id']}/stock", ['why' => 'opening', 'quantity' => 10]);
+$stock = static fn(array $p): float => (float)T::get('store', "/admin/products/{$p['id']}")['on_hand'];
+
+$person = T::save('office', '/admin/customers', ['name' => 'New House', 'phone' => '9111100001', 'person_only' => true]);
+$j = T::save('office', '/admin/new-connections', ['customer_id' => $person['id'], 'service' => 'RailWire', 'plan_id' => $plan['id'], 'address' => '1 New Street', 'offer' => 'Free fitting', 'advance' => '1500', 'method' => 'cash']);
+$url = "/admin/new-connections/{$j['id']}";
+T::same('the application is step one', 'application', $j['status']); T::same('the advance has a bill', 1500.0, $j['advance']);
+T::same('the customer shows as pending', 'pending', T::get('office', "/admin/customers/{$person['id']}")['connections'][0]['state']);
+$rec = ['latitude' => 13.08, 'longitude' => 79.67, 'power_level' => '-19', 'make' => 'Maker', 'mac' => 'B00000000001', 'technology' => 'GPON'];
+T::refused('no staff: cannot install', 'office', "$url/install", $rec, 409, 'Choose the staff');
+$j = T::save('office', "$url/allot", ['staff' => [T::$staff['tech1']], 'visit_on' => T::day(1)]); T::same('allotted', 'allotted', $j['status']);
+T::refused('items not given: cannot install', 'office', "$url/install", $rec, 409, 'not given out');
+$j = T::save('office', "$url/ask-materials", ['items' => [['product_id' => $ont['id'], 'qty' => 1], ['product_id' => $cord['id'], 'qty' => 2]]]);
+T::same('asking does not move the step', 'allotted', $j['status']);
+$in = $j['indents'][0]['id'];
+T::refused('office cannot give out items', 'office', "/admin/indents/$in/issue", [], 403);
+T::refused('an ONT goes out by its MAC', 'store', "/admin/indents/$in/issue", ['items' => [['product_id' => $ont['id'], 'qty' => 1]]], 422, 'MAC');
+T::refused('more than the shelf has', 'store', "/admin/indents/$in/issue", ['items' => [['product_id' => $cord['id'], 'qty' => 11]]], 409, 'only 10');
+T::save('store', "/admin/indents/$in/issue", ['items' => [['product_id' => $ont['id'], 'qty' => 1, 'mac' => 'b0-00-00-00-00-01'], ['product_id' => $cord['id'], 'qty' => 2]]]);
+T::same('the balance goes down on issue', [2.0, 8.0], [$stock($ont), $stock($cord)]);
+T::same('the store giving items moves the job', 'materials', T::get('office', $url)['status']);
+foreach (['latitude' => 'map location', 'power_level' => 'Power level', 'make' => 'Make', 'mac' => 'MAC'] as $k => $word) T::refused("no $word: cannot finish", 'office', "$url/install", [$k => ''] + ($k === 'latitude' ? ['longitude' => ''] : []) + $rec, 422, $word);
+$held = T::get('office', "$url/held"); T::same('the staff hold two kinds', 2, count($held));
+$unit = array_values(array_filter($held, static fn($h) => $h['serialised']))[0];
+$j = T::save('office', "$url/install", ['make' => '', 'mac' => '', 'items' => [['product_id' => $ont['id'], 'qty' => 1, 'machine_id' => $unit['machine_id']], ['product_id' => $cord['id'], 'qty' => 1], ['product_id' => $tape['id'], 'qty' => 1]]] + $rec);
+T::same('installed, with the MAC of the ONT used', ['installed', 'B0:00:00:00:00:01'], [$j['status'], $j['mac']]);
+$pend = T::get('store', '/admin/ticket-materials/pending'); T::same('tape used without an indent waits for approval', ['Job tape'], array_column($pend, 'item_name')); T::same('and the stock is not reduced yet', 10.0, $stock($tape));
+T::save('store', "/admin/ticket-materials/{$pend[0]['id']}/approve"); T::same('after approval it is', 9.0, $stock($tape));
+T::refused('cannot cancel after installing', 'office', "$url/cancel", ['reason' => 'x'], 409);
+$j = T::save('office', "$url/activate", ['user_ref' => 'newhouse1', 'plan_start' => T::day(0), 'months' => 1, 'amount' => '500']);
+$c = T::get('office', "/admin/customers/{$person['id']}"); $k = $c['connections'][0];
+T::same('active, with its user ID', ['active', 'NEWHOUSE1'], [$k['status'], $k['user_ref']]);
+T::same('one month from today', Vv::addDays(Vv::addMonths(T::day(0), 1), -1), $k['plan_end']);
+T::same('the advance paid the first month', ['paid', 0.0], [$c['recharges'][0]['status'], (float)$c['amount_due']]);
+T::same('the rest of the advance is the installation charge', 1000.0, (float)T::one("SELECT SUM(amount) FROM collection_lines WHERE kind = 'installation'"));
+T::same('ONT and cord are on the card, tape is not', ['Job ONT', 'Job cord'], array_values(array_intersect(['Job ONT', 'Job cord', 'Job tape'], array_column($c['items'], 'item_name'))));
+T::same('a new ONT is no free replacement', 0, $c['free_replacements']);
+
+T::save('store', '/admin/indents/hand-back', ['employee_id' => T::$staff['tech1'], 'items' => [['product_id' => $cord['id'], 'qty' => 1]]]); T::same('the unused cord is back', 9.0, $stock($cord));
+T::refused('nobody hands back more than they have', 'store', '/admin/indents/hand-back', ['employee_id' => T::$staff['tech1'], 'items' => [['product_id' => $cord['id'], 'qty' => 1]]], 409);
+
+$s = T::save('office', '/admin/shifting', ['connection_id' => $k['id'], 'address' => '2 Other Road', 'staff' => [T::$staff['tech1'], T::$staff['tech2']], 'reused' => ['ONT', 'Patch cord']]);
+T::same('the old address is kept on the job', '1 New Street', $s['old_address']);
+T::same('the customer still has the old address', '1 New Street', T::get('office', "/admin/customers/{$person['id']}")['connections'][0]['address']);
+T::refused('not on the other page', 'office', "/admin/new-connections/{$s['id']}/cancel", ['reason' => 'x'], 404);
+T::save('office', "/admin/shifting/{$s['id']}/have-materials");
+$s = T::save('office', "/admin/shifting/{$s['id']}/install", ['latitude' => 13.09, 'longitude' => 79.68, 'power_level' => '-20', 'make' => 'Maker', 'mac' => 'B00000000001']);
+$c = T::get('office', "/admin/customers/{$person['id']}");
+T::same('moved to the new address', ['moved', '2 Other Road'], [$s['status'], $c['connections'][0]['address']]);
+T::ok('the old address stays in the history', str_contains(json_encode($c['history']), '1 New Street'));
+T::refused('store cannot open new connections', 'store', '/admin/new-connections', [], 403);
+$x = T::save('office', '/admin/new-connections', ['customer_id' => $person['id'], 'service' => 'TIC', 'amount' => '250', 'address' => 'x', 'advance' => '200', 'method' => 'gpay']);
+T::refused('an application with money cannot be cancelled first', 'office', "/admin/new-connections/{$x['id']}/cancel", ['reason' => 'Changed mind'], 409, 'cancel bill');

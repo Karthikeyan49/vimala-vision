@@ -130,7 +130,7 @@ class AdminNotificationController
         $me = Mptv::actorEmployeeId($request);
         $alerts = [];
         if (self::may($request, 'tickets'))            $alerts = array_merge($alerts, $this->ticketAlerts($tid, $limit));
-        if (AdminTicketMaterialController::mayApprove($request)) $alerts = array_merge($alerts, $this->materialAlerts($tid, $me));
+        if (Vv::may($request, 'material_approvals', 'edit')) $alerts = array_merge($alerts, $this->materialAlerts($tid, $me));
         if (self::may($request, 'purchase_orders', 'POST'))      $alerts = array_merge($alerts, $this->toConfirmAlerts($tid, $me));
         if ($me !== null && self::may($request, 'purchase_requests')) $alerts = array_merge($alerts, $this->requesterAlerts($tid, $me));
 
@@ -165,9 +165,10 @@ class AdminNotificationController
             $rows = Database::fetchAll(
                 "SELECT m.id, m.quantity, m.uom, m.recorded_at, m.recorded_by,
                         COALESCE(NULLIF(m.asset_type, ''), p.name) AS item_name,
-                        t.ticket_number, e.name AS recorded_by_name
+                        COALESCE(t.ticket_number, j.job_no) AS ticket_number, e.name AS recorded_by_name
                    FROM ticket_materials m
-                   JOIN tickets t ON t.id = m.ticket_id AND t.tenant_id = m.tenant_id
+                   LEFT JOIN tickets t ON t.id = m.ticket_id
+                   LEFT JOIN connection_jobs j ON j.id = m.job_id
                    LEFT JOIN products p ON p.id = m.product_id AND p.tenant_id = m.tenant_id
                    LEFT JOIN employees e ON e.id = m.recorded_by AND e.tenant_id = m.tenant_id
                   WHERE m.tenant_id = ? AND m.status = 'pending'
@@ -188,7 +189,7 @@ class AdminNotificationController
                 'key'        => 'material:' . (int)$r['id'],
                 'title'      => 'Material to approve on ' . $r['ticket_number'],
                 'message'    => trim($qty . ' ' . $r['uom'] . ' ' . ($r['item_name'] ?? ''))
-                                . ' — recorded by ' . ($r['recorded_by_name'] ?: 'a technician'),
+                                . ', used by ' . ($r['recorded_by_name'] ?: 'staff'),
                 'link'       => '/inventory/material-approvals',
                 'is_read'    => false,
                 'created_at' => $r['recorded_at'],

@@ -9,15 +9,15 @@ class AdminLookupController
 {
     /** Kind => the modules whose forms use it. '*' is every office login. */
     private const WHO = [
-        'customer'   => ['customers', 'sales', 'other_income', 'collections', 'tickets'],
+        'customer'   => ['customers', 'new_connections', 'sales', 'other_income', 'collections', 'tickets'],
         'connection' => ['customers', 'tickets', 'recharge_due', 'collections', 'shifting', 'new_connections', 'indents', 'returns'],
         'staff'      => ['*'],
         'area'       => ['*'],
         'plan'       => ['customers', 'new_connections', 'plans', 'recharge_due', 'collections'],
         'supplier'   => ['vendors', 'purchase_requests', 'purchase_orders', 'supplier_payments', 'expenses', 'returns', 'products'],
-        'item'       => ['products', 'stock', 'indents', 'returns', 'purchase_requests', 'purchase_orders', 'sales', 'tickets', 'new_connections'],
+        'item'       => ['products', 'stock', 'indents', 'returns', 'purchase_requests', 'purchase_orders', 'sales', 'tickets', 'new_connections', 'shifting'],
         'ticket'     => ['tickets', 'indents'],
-        'unit'       => ['stock', 'indents', 'returns', 'sales'],
+        'unit'       => ['stock', 'indents', 'returns', 'sales', 'new_connections', 'shifting', 'tickets'],
     ];
 
     public function index(Request $r): void
@@ -97,7 +97,7 @@ class AdminLookupController
 
     private function item(Request $r, string $q): array
     {
-        $w = 'p.tenant_id = ? AND p.is_active = 1'; $p = [Vv::tenant()];
+        $w = 'p.tenant_id = ? AND p.is_active = 1' . ($r->query('counted') === '1' ? ' AND p.is_serialised = 0' : ''); $p = [Vv::tenant()];
         if ($q !== '') { $w .= ' AND (p.name LIKE ? OR p.sku LIKE ? OR p.category LIKE ?)'; $l = Vv::like($q); array_push($p, $l, $l, $l); }
         return ["p.id AS value, p.name AS label, p.sku AS hint, NULLIF(p.category, '') AS meta, p.unit, p.is_serialised AS serialised, p.buy_price AS price, p.unit_price AS sell_price, p.gst_rate, p.hsn_code, p.kind", "FROM products p WHERE $w", $p, 'p.name, p.id'];
     }

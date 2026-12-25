@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { CalendarDays, IndianRupee, MapPin, Package, Pencil, Phone, Plus, Router, Ticket, Unplug, UserRound } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, IndianRupee, MapPin, Package, Pencil, Phone, Plus, Router, Ticket, Unplug, UserRound } from "lucide-react";
 import { DrawerSection, Facts, MiniTable, RecordDrawer } from "@/components/erp/RecordDrawer";
 import { RecordRoute } from "@/components/erp/recordSurface";
 import { FormDialog } from "@/components/erp/FormDialog";
@@ -73,7 +73,7 @@ export default function CustomerDetail() {
               action={<><StatusBadge value={k.state} />{edit && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "connection", k })}>Edit</Button>}
                 {edit && (k.status === "disconnected" || k.disconnect_on
                   ? <Button size="sm" variant="outline" onClick={() => void reconnect(k)}>{k.status === "disconnected" ? "Connect again" : "Not leaving"}</Button>
-                  : k.status === "active" && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "leave", k })}><Unplug className="h-3.5 w-3.5" /> Disconnect</Button>)}</>}>
+                  : k.status === "active" && <>{canEdit("shifting") && <Button size="sm" variant="outline" asChild><Link to={`/shifting/new?connection=${k.id}`}><ArrowLeftRight className="h-3.5 w-3.5" /> Shift</Link></Button>}<Button size="sm" variant="outline" onClick={() => setDialog({ kind: "leave", k })}><Unplug className="h-3.5 w-3.5" /> Disconnect</Button></>)}</>}>
               {k.disconnect_on && k.status === "active" && <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">Leaving on {formatDate(k.disconnect_on)}. Collect our items before that.</p>}
               <Facts cols={3} items={[
                 [userRefLabel(k.service), k.user_ref], ["Plan", k.plan_name], ["Amount", k.amount ? `${inr(k.amount)}${k.months > 1 ? ` for ${k.months} months` : ""}` : null],

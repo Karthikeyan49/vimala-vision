@@ -1,10 +1,12 @@
 import * as React from "react";
 
+import { useFieldAria } from "@/lib/fieldLabel";
 import { cn } from "@/lib/utils";
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {}
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, ...props }, ref) => {
+  const fieldAria = useFieldAria(props);
   return (
     <textarea
       className={cn(
@@ -13,6 +15,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
       )}
       ref={ref}
       {...props}
+      {...fieldAria}
     />
   );
 });

@@ -229,6 +229,7 @@ CREATE TABLE `customer_connections` (
   `disconnected_on` date DEFAULT NULL,
   `created_by_upload` int(11) DEFAULT NULL,
   `last_upload_id` int(11) DEFAULT NULL,
+  `portal` text DEFAULT NULL,
   `created_by` int(11) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -364,7 +365,9 @@ CREATE TABLE `upload_rows` (
   `name` varchar(150) NOT NULL DEFAULT '',
   `note` varchar(500) NOT NULL DEFAULT '',
   `data` text DEFAULT NULL,
-  `undo` text DEFAULT NULL,
+  `before_values` text DEFAULT NULL,
+  `left_out` tinyint(1) NOT NULL DEFAULT 0,
+  `unpaid` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_upload_rows` (`upload_id`,`kind`,`id`),
   CONSTRAINT `fk_upload_rows` FOREIGN KEY (`upload_id`) REFERENCES `uploads` (`id`) ON DELETE CASCADE
@@ -398,6 +401,7 @@ CREATE TABLE `customer_items` (
   `is_free` tinyint(1) NOT NULL DEFAULT 1,
   `amount` decimal(12,2) NOT NULL DEFAULT 0.00,
   `ticket_id` int(11) DEFAULT NULL,
+  `material_id` int(11) DEFAULT NULL,
   `job_id` int(11) DEFAULT NULL,
   `employee_id` int(11) DEFAULT NULL,
   `on_date` date NOT NULL,
@@ -408,6 +412,396 @@ CREATE TABLE `customer_items` (
   KEY `idx_customer_items` (`tenant_id`,`customer_id`,`on_date`),
   KEY `idx_customer_items_mac` (`tenant_id`,`mac`),
   KEY `idx_customer_items_ticket` (`tenant_id`,`ticket_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- New connections and shifting. Steps: application, allotted, materials, installed, active.
+CREATE TABLE `connection_jobs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `job_no` varchar(20) NOT NULL,
+  `kind` varchar(10) NOT NULL,
+  `customer_id` int(11) NOT NULL,
+  `connection_id` int(11) NOT NULL,
+  `service` varchar(12) NOT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'application',
+  `employee_id` int(11) DEFAULT NULL,
+  `employee2_id` int(11) DEFAULT NULL,
+  `visit_on` date DEFAULT NULL,
+  `offer` varchar(150) NOT NULL DEFAULT '',
+  `old_address` text DEFAULT NULL,
+  `old_hub_id` int(11) DEFAULT NULL,
+  `old_latitude` decimal(10,7) DEFAULT NULL,
+  `old_longitude` decimal(10,7) DEFAULT NULL,
+  `address` text DEFAULT NULL,
+  `hub_id` int(11) DEFAULT NULL,
+  `latitude` decimal(10,7) DEFAULT NULL,
+  `longitude` decimal(10,7) DEFAULT NULL,
+  `reused` varchar(500) NOT NULL DEFAULT '',
+  `power_level` varchar(20) NOT NULL DEFAULT '',
+  `make` varchar(80) NOT NULL DEFAULT '',
+  `mac` varchar(17) NOT NULL DEFAULT '',
+  `technology` varchar(10) NOT NULL DEFAULT '',
+  `note` varchar(1000) NOT NULL DEFAULT '',
+  `allotted_at` datetime DEFAULT NULL,
+  `materials_at` datetime DEFAULT NULL,
+  `installed_at` datetime DEFAULT NULL,
+  `installed_by` int(11) DEFAULT NULL,
+  `active_at` datetime DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_connection_jobs_no` (`tenant_id`,`job_no`),
+  KEY `idx_connection_jobs` (`tenant_id`,`kind`,`status`,`id`),
+  KEY `idx_connection_jobs_customer` (`tenant_id`,`customer_id`),
+  KEY `idx_connection_jobs_staff` (`tenant_id`,`employee_id`,`status`),
+  CONSTRAINT `fk_connection_jobs_connection` FOREIGN KEY (`connection_id`) REFERENCES `customer_connections` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `job_notes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `job_id` int(11) NOT NULL,
+  `done_by` varchar(120) NOT NULL DEFAULT '',
+  `note` varchar(500) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_job_notes` (`job_id`,`id`),
+  CONSTRAINT `fk_job_notes` FOREIGN KEY (`job_id`) REFERENCES `connection_jobs` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- The recharge call list: what the customer said.
+CREATE TABLE `call_logs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `customer_id` int(11) NOT NULL,
+  `connection_id` int(11) NOT NULL,
+  `plan_end` date DEFAULT NULL,
+  `result` varchar(20) NOT NULL,
+  `reason` varchar(255) NOT NULL DEFAULT '',
+  `ticket_id` int(11) DEFAULT NULL,
+  `called_by` int(11) DEFAULT NULL,
+  `called_name` varchar(120) NOT NULL DEFAULT '',
+  `called_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_call_logs` (`tenant_id`,`connection_id`,`id`),
+  KEY `idx_call_logs_day` (`tenant_id`,`called_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Cash a technician collected, received by the office. The bills in it are collections.handover_id.
+CREATE TABLE `cash_handovers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `handover_no` varchar(20) NOT NULL,
+  `employee_id` int(11) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `handed_on` date NOT NULL,
+  `account_id` int(11) NOT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `received_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_cash_handovers_no` (`tenant_id`,`handover_no`),
+  KEY `idx_cash_handovers` (`tenant_id`,`employee_id`,`handed_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Items asked for and given to staff. Giving them out makes the stock_issues rows, and moves each ONT to the person.
+CREATE TABLE `indents` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `indent_no` varchar(20) NOT NULL,
+  `employee_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `connection_id` int(11) DEFAULT NULL,
+  `ticket_id` int(11) DEFAULT NULL,
+  `job_id` int(11) DEFAULT NULL,
+  `reason` varchar(20) NOT NULL DEFAULT 'general',
+  `status` varchar(12) NOT NULL DEFAULT 'requested',
+  `note` varchar(500) NOT NULL DEFAULT '',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `issued_by` int(11) DEFAULT NULL,
+  `issued_at` datetime DEFAULT NULL,
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_indents_no` (`tenant_id`,`indent_no`),
+  KEY `idx_indents` (`tenant_id`,`status`,`id`),
+  KEY `idx_indents_staff` (`tenant_id`,`employee_id`,`status`),
+  KEY `idx_indents_job` (`tenant_id`,`job_id`),
+  KEY `idx_indents_ticket` (`tenant_id`,`ticket_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `indent_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `indent_id` int(11) NOT NULL,
+  `product_id` int(11) NOT NULL,
+  `qty` decimal(14,3) NOT NULL DEFAULT 1.000,
+  `qty_issued` decimal(14,3) NOT NULL DEFAULT 0.000,
+  `machine_id` int(11) DEFAULT NULL,
+  `mac` varchar(17) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `idx_indent_items` (`indent_id`),
+  CONSTRAINT `fk_indent_items` FOREIGN KEY (`indent_id`) REFERENCES `indents` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Where one ONT or router has been, by its MAC.
+CREATE TABLE `unit_history` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `machine_id` int(11) NOT NULL,
+  `what` varchar(20) NOT NULL,
+  `employee_id` int(11) DEFAULT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `ref` varchar(40) NOT NULL DEFAULT '',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `done_by` varchar(120) NOT NULL DEFAULT '',
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_unit_history` (`machine_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- An item coming back: pending with the staff, received, then in service, back in stock, exchanged or scrapped.
+CREATE TABLE `item_returns` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `return_no` varchar(20) NOT NULL,
+  `employee_id` int(11) DEFAULT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `connection_id` int(11) DEFAULT NULL,
+  `ticket_id` int(11) DEFAULT NULL,
+  `job_id` int(11) DEFAULT NULL,
+  `product_id` int(11) DEFAULT NULL,
+  `machine_id` int(11) DEFAULT NULL,
+  `item_name` varchar(150) NOT NULL,
+  `make` varchar(80) NOT NULL DEFAULT '',
+  `mac` varchar(17) NOT NULL DEFAULT '',
+  `qty` decimal(14,3) NOT NULL DEFAULT 1.000,
+  `uom` varchar(20) NOT NULL DEFAULT 'Piece',
+  `reason` varchar(20) NOT NULL DEFAULT 'replacement',
+  `status` varchar(12) NOT NULL DEFAULT 'pending',
+  `item_condition` varchar(20) NOT NULL DEFAULT '',
+  `received_mac` varchar(17) NOT NULL DEFAULT '',
+  `received_at` datetime DEFAULT NULL,
+  `received_by` int(11) DEFAULT NULL,
+  `vendor_id` int(11) DEFAULT NULL,
+  `sent_on` date DEFAULT NULL,
+  `amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `done_on` date DEFAULT NULL,
+  `note` varchar(500) NOT NULL DEFAULT '',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_item_returns_no` (`tenant_id`,`return_no`),
+  KEY `idx_item_returns` (`tenant_id`,`status`,`id`),
+  KEY `idx_item_returns_staff` (`tenant_id`,`employee_id`,`status`),
+  KEY `idx_item_returns_mac` (`tenant_id`,`mac`),
+  KEY `idx_item_returns_customer` (`tenant_id`,`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- What a recovery ticket has to bring back, each ticked as recovered or not.
+CREATE TABLE `recovery_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `ticket_id` int(11) NOT NULL,
+  `label` varchar(120) NOT NULL,
+  `make` varchar(80) NOT NULL DEFAULT '',
+  `mac` varchar(17) NOT NULL DEFAULT '',
+  `qty` decimal(14,3) NOT NULL DEFAULT 1.000,
+  `recovered` tinyint(1) DEFAULT NULL,
+  `reason` varchar(255) NOT NULL DEFAULT '',
+  `return_id` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_recovery_items` (`tenant_id`,`ticket_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Cash and bank. Every rupee in or out is one row of money_entries, written by the server when a bill, expense or payment is saved.
+CREATE TABLE `money_accounts` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `name` varchar(80) NOT NULL,
+  `kind` varchar(10) NOT NULL DEFAULT 'bank',
+  `opening` decimal(14,2) NOT NULL DEFAULT 0.00,
+  `opening_on` date DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `sort` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_money_accounts` (`tenant_id`,`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `money_entries` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `account_id` int(11) NOT NULL,
+  `entry_on` date NOT NULL,
+  `direction` varchar(3) NOT NULL,
+  `amount` decimal(14,2) NOT NULL,
+  `source` varchar(20) NOT NULL,
+  `source_id` int(11) DEFAULT NULL,
+  `ref` varchar(40) NOT NULL DEFAULT '',
+  `party` varchar(150) NOT NULL DEFAULT '',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `reversal_of` int(11) DEFAULT NULL,
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_money_entries` (`tenant_id`,`account_id`,`entry_on`,`id`),
+  KEY `idx_money_entries_source` (`tenant_id`,`source`,`source_id`),
+  CONSTRAINT `fk_money_entries_account` FOREIGN KEY (`account_id`) REFERENCES `money_accounts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `expenses` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `expense_no` varchar(20) NOT NULL,
+  `type` varchar(120) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `gst_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `expense_on` date NOT NULL,
+  `account_id` int(11) NOT NULL,
+  `paid_to` varchar(150) NOT NULL DEFAULT '',
+  `gstin` varchar(15) NOT NULL DEFAULT '',
+  `bill_no` varchar(60) NOT NULL DEFAULT '',
+  `employee_id` int(11) DEFAULT NULL,
+  `note` varchar(500) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_expenses_no` (`tenant_id`,`expense_no`),
+  KEY `idx_expenses` (`tenant_id`,`status`,`expense_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `other_incomes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `income_no` varchar(20) NOT NULL,
+  `type` varchar(120) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `income_on` date NOT NULL,
+  `account_id` int(11) NOT NULL,
+  `received_from` varchar(150) NOT NULL DEFAULT '',
+  `note` varchar(500) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_other_incomes_no` (`tenant_id`,`income_no`),
+  KEY `idx_other_incomes` (`tenant_id`,`status`,`income_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- The client's own share of a recharge, in percent, from a date. There is no default: without a row the pages say it must be set.
+CREATE TABLE `provider_shares` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `service` varchar(12) NOT NULL,
+  `percent` decimal(5,2) NOT NULL,
+  `from_date` date NOT NULL,
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_provider_shares` (`tenant_id`,`service`,`from_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Money paid to a provider, or their share received from them (BSNL).
+CREATE TABLE `provider_payments` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `service` varchar(12) NOT NULL,
+  `direction` varchar(8) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `paid_on` date NOT NULL,
+  `account_id` int(11) NOT NULL,
+  `reference` varchar(80) NOT NULL DEFAULT '',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'posted',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_provider_payments` (`tenant_id`,`service`,`paid_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `holidays` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `holiday_on` date NOT NULL,
+  `name` varchar(120) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_holidays` (`tenant_id`,`holiday_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `leaves` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `employee_id` int(11) NOT NULL,
+  `kind` varchar(12) NOT NULL DEFAULT 'full',
+  `from_date` date NOT NULL,
+  `to_date` date NOT NULL,
+  `hours` decimal(4,2) NOT NULL DEFAULT 0.00,
+  `reason` varchar(255) NOT NULL DEFAULT '',
+  `status` varchar(12) NOT NULL DEFAULT 'pending',
+  `decided_by` int(11) DEFAULT NULL,
+  `decided_at` datetime DEFAULT NULL,
+  `decided_note` varchar(255) NOT NULL DEFAULT '',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_leaves` (`tenant_id`,`status`,`from_date`),
+  KEY `idx_leaves_staff` (`tenant_id`,`employee_id`,`from_date`),
+  CONSTRAINT `fk_leaves_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- The route of a working day, morning punch to evening punch. Deleted after 90 days.
+CREATE TABLE `location_points` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `employee_id` int(11) NOT NULL,
+  `at` datetime NOT NULL,
+  `latitude` decimal(10,7) NOT NULL,
+  `longitude` decimal(10,7) NOT NULL,
+  `accuracy` smallint(5) unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_location_points` (`employee_id`,`at`),
+  KEY `idx_location_points_day` (`tenant_id`,`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `location_state` (
+  `employee_id` int(11) NOT NULL,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `latitude` decimal(10,7) DEFAULT NULL,
+  `longitude` decimal(10,7) DEFAULT NULL,
+  `accuracy` smallint(5) unsigned DEFAULT NULL,
+  `at` datetime DEFAULT NULL,
+  `location_on` tinyint(1) NOT NULL DEFAULT 1,
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`employee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Messages to an area. No SMS or WhatsApp account is set up, so nothing is ever sent from here yet.
+CREATE TABLE `message_batches` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `channel` varchar(12) NOT NULL DEFAULT 'sms',
+  `hub_id` int(11) DEFAULT NULL,
+  `service` varchar(12) DEFAULT NULL,
+  `state` varchar(12) DEFAULT NULL,
+  `body` text NOT NULL,
+  `total` int(11) NOT NULL DEFAULT 0,
+  `status` varchar(12) NOT NULL DEFAULT 'saved',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_message_batches` (`tenant_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `message_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `batch_id` int(11) NOT NULL,
+  `customer_id` int(11) NOT NULL,
+  `phone` varchar(20) NOT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'waiting',
+  `error` varchar(255) NOT NULL DEFAULT '',
+  `sent_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_message_items` (`batch_id`,`status`),
+  CONSTRAINT `fk_message_items` FOREIGN KEY (`batch_id`) REFERENCES `message_batches` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `photo_cleanups` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tenant_id` int(11) NOT NULL DEFAULT 1,
+  `before_date` date NOT NULL,
+  `photos` int(11) NOT NULL DEFAULT 0,
+  `bytes` bigint(20) NOT NULL DEFAULT 0,
+  `done_by` varchar(120) NOT NULL DEFAULT '',
+  `done_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `document_sequences` (
   `doc_type` varchar(20) NOT NULL,
@@ -473,6 +867,13 @@ CREATE TABLE `hr_attendance` (
   `status` varchar(20) NOT NULL DEFAULT 'present',
   `check_in` datetime DEFAULT NULL,
   `check_out` datetime DEFAULT NULL,
+  `lunch_out` datetime DEFAULT NULL,
+  `lunch_out_lat` decimal(10,7) DEFAULT NULL,
+  `lunch_out_lng` decimal(10,7) DEFAULT NULL,
+  `lunch_in` datetime DEFAULT NULL,
+  `lunch_in_lat` decimal(10,7) DEFAULT NULL,
+  `lunch_in_lng` decimal(10,7) DEFAULT NULL,
+  `lunch_over` int(11) NOT NULL DEFAULT 0,
   `hours_worked` decimal(5,2) DEFAULT NULL,
   `late_minutes` int(11) NOT NULL DEFAULT 0,
   `permission_hours` decimal(4,2) DEFAULT NULL,
@@ -495,90 +896,6 @@ CREATE TABLE `hr_attendance` (
   KEY `idx_hr_attendance_status` (`tenant_id`,`status`),
   KEY `fk_hr_attendance_employee` (`employee_id`),
   CONSTRAINT `fk_hr_attendance_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `hr_leave_balance_transactions` (
-  `transaction_id` int(11) NOT NULL AUTO_INCREMENT,
-  `tenant_id` int(11) NOT NULL,
-  `balance_id` int(11) NOT NULL,
-  `leave_request_id` int(11) DEFAULT NULL,
-  `transaction_type` enum('opening','accrual','approval','adjustment') NOT NULL,
-  `days` decimal(8,2) NOT NULL,
-  `notes` varchar(500) DEFAULT NULL,
-  `created_by` int(11) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`transaction_id`),
-  KEY `idx_hr_leave_tx_balance` (`tenant_id`,`balance_id`,`created_at`),
-  KEY `idx_hr_leave_tx_request` (`tenant_id`,`leave_request_id`),
-  KEY `fk_hr_leave_tx_balance` (`balance_id`,`tenant_id`),
-  KEY `fk_hr_leave_tx_request` (`leave_request_id`,`tenant_id`),
-  CONSTRAINT `fk_hr_leave_tx_balance` FOREIGN KEY (`balance_id`, `tenant_id`) REFERENCES `hr_leave_balances` (`balance_id`, `tenant_id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT `fk_hr_leave_tx_request` FOREIGN KEY (`leave_request_id`, `tenant_id`) REFERENCES `hr_leave_requests` (`leave_request_id`, `tenant_id`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `hr_leave_balances` (
-  `balance_id` int(11) NOT NULL AUTO_INCREMENT,
-  `tenant_id` int(11) NOT NULL,
-  `employee_key` varchar(12) NOT NULL,
-  `leave_type_id` int(11) NOT NULL,
-  `balance_year` smallint(5) unsigned NOT NULL,
-  `opening_balance` decimal(8,2) NOT NULL DEFAULT 0.00,
-  `accrued_days` decimal(8,2) NOT NULL DEFAULT 0.00,
-  `adjusted_days` decimal(8,2) NOT NULL DEFAULT 0.00,
-  `used_days` decimal(8,2) NOT NULL DEFAULT 0.00,
-  `last_accrual_at` datetime DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `updated_at` datetime DEFAULT NULL ON UPDATE current_timestamp(),
-  PRIMARY KEY (`balance_id`),
-  UNIQUE KEY `uq_hr_leave_balance_tenant_employee_type_year` (`tenant_id`,`employee_key`,`leave_type_id`,`balance_year`),
-  UNIQUE KEY `uq_hr_leave_balance_id_tenant` (`balance_id`,`tenant_id`),
-  KEY `idx_hr_leave_balance_tenant_year` (`tenant_id`,`balance_year`),
-  KEY `idx_hr_leave_balance_employee` (`tenant_id`,`employee_key`),
-  KEY `fk_hr_leave_balance_type` (`leave_type_id`,`tenant_id`),
-  CONSTRAINT `fk_hr_leave_balance_type` FOREIGN KEY (`leave_type_id`, `tenant_id`) REFERENCES `hr_leave_types` (`leave_type_id`, `tenant_id`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `hr_leave_requests` (
-  `leave_request_id` int(11) NOT NULL AUTO_INCREMENT,
-  `tenant_id` int(11) NOT NULL,
-  `employee_key` varchar(12) NOT NULL,
-  `leave_type_id` int(11) NOT NULL,
-  `start_date` date NOT NULL,
-  `end_date` date NOT NULL,
-  `requested_days` decimal(8,2) NOT NULL,
-  `duration_unit` enum('day','hour') NOT NULL DEFAULT 'day',
-  `requested_hours` decimal(5,2) DEFAULT NULL,
-  `balance_year` smallint(5) unsigned NOT NULL,
-  `reason` varchar(1000) DEFAULT NULL,
-  `status` enum('submitted','approved','rejected') NOT NULL DEFAULT 'submitted',
-  `submitted_by` int(11) DEFAULT NULL,
-  `submitted_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `approved_by` int(11) DEFAULT NULL,
-  `approved_at` datetime DEFAULT NULL,
-  `rejected_by` int(11) DEFAULT NULL,
-  `rejected_at` datetime DEFAULT NULL,
-  `rejection_reason` varchar(1000) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `updated_at` datetime DEFAULT NULL ON UPDATE current_timestamp(),
-  PRIMARY KEY (`leave_request_id`),
-  UNIQUE KEY `uq_hr_leave_request_id_tenant` (`leave_request_id`,`tenant_id`),
-  KEY `idx_hr_leave_request_tenant_status` (`tenant_id`,`status`),
-  KEY `idx_hr_leave_request_employee_dates` (`tenant_id`,`employee_key`,`start_date`,`end_date`),
-  KEY `idx_hr_leave_request_calendar` (`tenant_id`,`start_date`,`end_date`),
-  KEY `fk_hr_leave_request_type` (`leave_type_id`,`tenant_id`),
-  CONSTRAINT `fk_hr_leave_request_type` FOREIGN KEY (`leave_type_id`, `tenant_id`) REFERENCES `hr_leave_types` (`leave_type_id`, `tenant_id`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `hr_leave_types` (
-  `leave_type_id` int(11) NOT NULL AUTO_INCREMENT,
-  `tenant_id` int(11) NOT NULL,
-  `name` varchar(100) NOT NULL,
-  `annual_quota` decimal(8,2) NOT NULL DEFAULT 0.00,
-  `is_paid` tinyint(1) NOT NULL DEFAULT 1,
-  `is_active` tinyint(1) NOT NULL DEFAULT 1,
-  `created_by` int(11) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `updated_at` datetime DEFAULT NULL ON UPDATE current_timestamp(),
-  PRIMARY KEY (`leave_type_id`),
-  UNIQUE KEY `uq_hr_leave_type_tenant_name` (`tenant_id`,`name`),
-  UNIQUE KEY `uq_hr_leave_type_id_tenant` (`leave_type_id`,`tenant_id`),
-  KEY `idx_hr_leave_type_tenant_active` (`tenant_id`,`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `hubs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1200,57 +1517,6 @@ CREATE TABLE `mptv_sales` (
   KEY `idx_mptv_sales_sold_on` (`tenant_id`,`sold_on`),
   KEY `idx_mptv_sales_customer` (`customer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `mptv_service_case_events` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `tenant_id` int(11) NOT NULL DEFAULT 1,
-  `case_id` int(11) NOT NULL,
-  `unit_id` int(11) NOT NULL,
-  `step` varchar(20) NOT NULL,
-  `event_date` date NOT NULL,
-  `expected_serial` varchar(120) DEFAULT NULL,
-  `serial_no` varchar(120) DEFAULT NULL,
-  `serial_matched` tinyint(1) DEFAULT NULL,
-  `service_centre` varchar(150) NOT NULL DEFAULT '',
-  `result` varchar(20) DEFAULT NULL,
-  `notes` text DEFAULT NULL,
-  `created_by` int(11) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`id`),
-  KEY `idx_mptv_service_events_case` (`tenant_id`,`case_id`),
-  KEY `idx_mptv_service_events_unit` (`tenant_id`,`unit_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE `mptv_service_cases` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `tenant_id` int(11) NOT NULL DEFAULT 1,
-  `case_code` varchar(30) NOT NULL,
-  `unit_id` int(11) NOT NULL,
-  `source` varchar(20) NOT NULL DEFAULT 'return',
-  `party_type` varchar(10) DEFAULT NULL,
-  `customer_id` int(11) DEFAULT NULL,
-  `sale_id` int(11) DEFAULT NULL,
-  `problem` text DEFAULT NULL,
-  `status` varchar(20) NOT NULL DEFAULT 'received',
-  `outcome` varchar(20) DEFAULT NULL,
-  `service_centre` varchar(150) NOT NULL DEFAULT '',
-  `vendor_id` int(11) DEFAULT NULL,
-  `issued_serial` varchar(120) DEFAULT NULL,
-  `current_serial` varchar(120) DEFAULT NULL,
-  `serial_mismatch` tinyint(1) NOT NULL DEFAULT 0,
-  `replacement_unit_id` int(11) DEFAULT NULL,
-  `received_on` date NOT NULL,
-  `sent_on` date DEFAULT NULL,
-  `back_on` date DEFAULT NULL,
-  `closed_on` date DEFAULT NULL,
-  `notes` text DEFAULT NULL,
-  `created_by` int(11) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_mptv_service_cases_code` (`tenant_id`,`case_code`),
-  KEY `idx_mptv_service_cases_status` (`tenant_id`,`status`),
-  KEY `idx_mptv_service_cases_unit` (`tenant_id`,`unit_id`),
-  KEY `idx_mptv_service_cases_replacement` (`tenant_id`,`replacement_unit_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `mptv_vendor_ledger` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tenant_id` int(11) NOT NULL DEFAULT 1,
@@ -1439,7 +1705,7 @@ CREATE TABLE `products` (
   `description` text DEFAULT NULL,
   `unit` varchar(30) DEFAULT 'Piece',
   `unit_price` decimal(10,2) NOT NULL DEFAULT 0.00,
-  `stock_qty` int(11) NOT NULL DEFAULT 0,
+  `stock_qty` decimal(14,3) NOT NULL DEFAULT 0.000,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -1680,6 +1946,8 @@ CREATE TABLE `stock_issues` (
   `product_id` int(11) NOT NULL,
   `employee_id` int(11) NOT NULL,
   `ticket_id` int(11) DEFAULT NULL,
+  `job_id` int(11) DEFAULT NULL,
+  `indent_id` int(11) DEFAULT NULL,
   `qty_issued` decimal(14,3) NOT NULL DEFAULT 0.000,
   `qty_returned` decimal(14,3) NOT NULL DEFAULT 0.000,
   `qty_consumed` decimal(14,3) NOT NULL DEFAULT 0.000,
@@ -1746,7 +2014,9 @@ CREATE TABLE `ticket_escalations` (
 CREATE TABLE `ticket_materials` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tenant_id` int(11) NOT NULL DEFAULT 1,
-  `ticket_id` int(11) NOT NULL,
+  `ticket_id` int(11) DEFAULT NULL,
+  `job_id` int(11) DEFAULT NULL,
+  `employee_id` int(11) DEFAULT NULL,
   `product_id` int(11) DEFAULT NULL,
   `item_kind` varchar(10) NOT NULL DEFAULT 'stock',
   `asset_type` varchar(150) DEFAULT NULL,
@@ -2141,7 +2411,7 @@ INSERT INTO `list_options` (`tenant_id`, `list_key`, `label`, `sort`) VALUES
   (1,'income_type','New connection',1),
   (1,'income_type','Other',2);
 
-INSERT INTO `hr_leave_types` (`tenant_id`, `name`, `annual_quota`, `is_paid`, `is_active`) VALUES (1,'Permission',0,1,1);
+INSERT INTO `money_accounts` (`tenant_id`, `name`, `kind`, `sort`) VALUES (1,'Cash','cash',1),(1,'Bank','bank',2);
 INSERT INTO `inventory_locations` (`name`, `is_default`, `is_active`) VALUES ('Main Store',1,1);
 
 SET FOREIGN_KEY_CHECKS = 1;

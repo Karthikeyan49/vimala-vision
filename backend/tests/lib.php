@@ -19,7 +19,9 @@ final class T
 
     public static function same(string $what, mixed $want, mixed $got): void
     {
-        $eq = is_float($want) || is_float($got) ? is_numeric($got) && abs((float)$want - (float)$got) < 0.005 : $want === $got;
+        // 200 and 200.0 are the same amount: JSON does not keep them apart.
+        $plain = static function (mixed $v) use (&$plain): mixed { return is_array($v) ? array_map($plain, $v) : (is_int($v) || is_float($v) ? round((float)$v, 2) : $v); };
+        $eq = is_float($want) && is_numeric($got) ? abs($want - (float)$got) < 0.005 : $plain($want) === $plain($got);
         self::ok($what, $eq, ['want' => $want, 'got' => $got]);
     }
 

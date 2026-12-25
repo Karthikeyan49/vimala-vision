@@ -107,7 +107,7 @@ class AdminCustomerController
             "SELECT t.id, t.ticket_number, t.kind, t.title, t.status, t.temp_fix, t.created_at, t.resolved_at, t.power_reading, e.name AS staff
                FROM tickets t LEFT JOIN employees e ON e.id = t.assigned_employee_id
               WHERE t.customer_id = ? AND t.tenant_id = ? ORDER BY t.id DESC LIMIT 30", [$id, $t]);
-        $open = Database::count("SELECT COUNT(*) AS cnt FROM tickets WHERE customer_id = ? AND tenant_id = ? AND status NOT IN ('resolved','closed','cancelled')", [$id, $t]);
+        $open = Database::count("SELECT COUNT(*) AS cnt FROM tickets WHERE customer_id = ? AND tenant_id = ? AND status IN " . Tickets::OPEN, [$id, $t]);
 
         return [
             'id' => (int)$c['id'], 'customer_code' => $c['customer_code'], 'name' => $c['name'], 'phone' => $c['phone'], 'phone2' => $c['phone2'],
@@ -143,13 +143,15 @@ class AdminCustomerController
     {
         $b = $r->body();
         $person = $this->readPerson($b);
-        $conn   = Connections::read((array)($b['connection'] ?? []));
+        // A person who has asked for a new connection has none yet: the application adds it.
+        $conn   = Vv::flag($b, 'person_only') ? null : Connections::read((array)($b['connection'] ?? []));
         // One family, two lines: usually the second connection belongs on the customer who is already here.
         $same = Database::fetch("SELECT name, customer_code FROM customers WHERE tenant_id = ? AND status <> 'removed' AND (phone = ? OR phone2 = ?) LIMIT 1", [Vv::tenant(), $person['phone'], $person['phone']]);
         if ($same) Vv::warn($b, "Mobile {$person['phone']} is already saved for {$same['name']} ({$same['customer_code']}). To give that customer one more connection, open the customer and press Add connection.");
 
         $id = Vv::save(function () use ($r, $person, $conn): int {
             [$id] = Mptv::insertWithCode('customers', 'customer_code', 'CUST', Vv::tenant(), $person + ['tenant_id' => Vv::tenant(), 'user_id' => null, 'status' => 'active']);
+            if (!$conn) { Connections::note($id, null, 'added', 'Customer added', Vv::userName($r)); return $id; }
             $kid = Database::insert('customer_connections', $conn + ['tenant_id' => Vv::tenant(), 'customer_id' => $id, 'status' => 'active', 'created_by' => Vv::userId($r)]);
             Connections::note($id, $kid, 'added', "Customer added with {$conn['service']} {$conn['user_ref']}", Vv::userName($r));
             Connections::syncCustomer($id);

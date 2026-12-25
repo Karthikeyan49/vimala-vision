@@ -76,11 +76,16 @@ export function MiniTable<T>({ rows, columns, empty = "Nothing yet", onRowClick,
           <tbody>
             {sorted.map((r, i) => (
               <tr key={i} className={cn("border-t", onRowClick && ROW_OPEN_CLASS)} {...(onRowClick ? rowOpenProps(() => onRowClick(r)) : {})}>
-                {columns.map((c, ci) => (
-                  <td key={ci} data-label={c.label || undefined} data-control={c.label ? undefined : ""} className={cn("px-3 py-2 align-top", c.width, c.align === "right" && "text-right tabular-nums sm:whitespace-nowrap")}>
-                    <FieldLabelContext.Provider value={c.label ? { labelId: `${uid}-col${ci}`, descId: null } : null}>{c.render(r)}</FieldLabelContext.Provider>
-                  </td>
-                ))}
+                {columns.map((c, ci) => {
+                  const cell = c.render(r);
+                  // A date or a number like BILL-0061 is never broken over two lines.
+                  const whole = typeof cell === "string" && /^[A-Z\d]+(-\d+)+$/.test(cell);
+                  return (
+                    <td key={ci} data-label={c.label || undefined} data-control={c.label ? undefined : ""} className={cn("px-3 py-2 align-top", c.width, whole && "whitespace-nowrap", c.align === "right" && "text-right tabular-nums sm:whitespace-nowrap")}>
+                      <FieldLabelContext.Provider value={c.label ? { labelId: `${uid}-col${ci}`, descId: null } : null}>{cell}</FieldLabelContext.Provider>
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
