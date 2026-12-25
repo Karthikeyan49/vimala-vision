@@ -110,10 +110,10 @@ final class Tickets
     public static function detail(int $id): array
     {
         $t = self::row($id);
-        $round = self::roundStart($id);
+        $after = self::photosAfter($id);
         $photos = array_map(static fn(array $a): array => [
             'id' => (int)$a['attachment_id'], 'type' => str_replace('_photo', '', (string)$a['category']), 'taken_at' => $a['created_at'], 'by' => $a['by_name'],
-            'removed' => $a['file_path'] === '', 'this_visit' => $round === null || $a['created_at'] >= $round, 'size' => (int)$a['size_bytes'],
+            'removed' => $a['file_path'] === '', 'this_visit' => (int)$a['attachment_id'] > $after, 'size' => (int)$a['size_bytes'],
         ], Database::fetchAll("SELECT a.*, u.name AS by_name FROM attachments a LEFT JOIN users u ON u.user_id = a.uploaded_by WHERE a.entity_type = 'ticket' AND a.entity_id = ? AND a.tenant_id = ? ORDER BY a.attachment_id", [$id, Vv::tenant()]));
         return $t + [
             'photos'    => $photos,
@@ -214,21 +214,21 @@ final class Tickets
         if (!in_array($t['status'], ['new', 'assigned', 'accepted'], true)) Response::error('This ticket is already ' . $t['status'], 409);
     }
 
-    /** Photos count for the visit they were taken on: after a temporary fix or a reopening, both are needed again. */
-    public static function roundStart(int $id): ?string
+    /** Photos count for the visit they were taken on: after a temporary fix or a reopening, both are needed again. This is the last photo of the visit before. */
+    public static function photosAfter(int $id): int
     {
-        $t = Database::fetch('SELECT temp_set_at, reopened_at FROM tickets WHERE id = ? AND tenant_id = ?', [$id, Vv::tenant()]);
-        return max((string)($t['temp_set_at'] ?? ''), (string)($t['reopened_at'] ?? '')) ?: null;
+        return (int)(Database::fetch('SELECT photos_after FROM tickets WHERE id = ? AND tenant_id = ?', [$id, Vv::tenant()])['photos_after'] ?? 0);
+    }
+
+    private static function lastPhoto(int $id): int
+    {
+        return (int)(Database::fetch("SELECT MAX(attachment_id) AS m FROM attachments WHERE entity_type = 'ticket' AND entity_id = ? AND tenant_id = ?", [$id, Vv::tenant()])['m'] ?? 0);
     }
 
     /** @return array<string> which of the two required photos are still missing */
     public static function missingPhotos(int $id): array
     {
-        $round = self::roundStart($id);
-        $have = array_column(Database::fetchAll(
-            "SELECT DISTINCT category FROM attachments WHERE entity_type = 'ticket' AND entity_id = ? AND tenant_id = ? AND category IN ('issue_photo','power_photo')" . ($round ? ' AND created_at >= ?' : ''),
-            $round ? [$id, Vv::tenant(), $round] : [$id, Vv::tenant()]
-        ), 'category');
+        $have = array_column(Database::fetchAll("SELECT DISTINCT category FROM attachments WHERE entity_type = 'ticket' AND entity_id = ? AND tenant_id = ? AND category IN ('issue_photo','power_photo') AND attachment_id > ?", [$id, Vv::tenant(), self::photosAfter($id)]), 'category');
         return array_values(array_diff(['issue_photo', 'power_photo'], $have));
     }
 
@@ -279,7 +279,7 @@ final class Tickets
                 Database::update('tickets', $common + ['status' => 'fixed', 'resolved_at' => $now, 'finished_by' => $employeeId, 'temp_fix' => 0], ['id' => $id]);
                 self::log($id, "Fixed fully. $found. Power $power", Vv::userName($r));
             } else {
-                Database::update('tickets', $common + ['status' => 'accepted', 'priority' => 'urgent', 'temp_fix' => 1, 'temp_reason' => $reason, 'temp_date' => $date, 'temp_set_at' => $now, 'temp_count' => (int)$t['temp_count'] + 1, 'due_on' => $date], ['id' => $id]);
+                Database::update('tickets', $common + ['status' => 'accepted', 'priority' => 'urgent', 'temp_fix' => 1, 'temp_reason' => $reason, 'temp_date' => $date, 'temp_set_at' => $now, 'photos_after' => self::lastPhoto($id), 'temp_count' => (int)$t['temp_count'] + 1, 'due_on' => $date], ['id' => $id]);
                 self::log($id, "Temporary fix: $reason. Finish on " . Vv::show($date) . ". $found. Power $power", Vv::userName($r));
             }
             if ($t['connection_id']) Database::update('customer_connections', ['power_level' => $power], ['id' => (int)$t['connection_id']]);
@@ -314,7 +314,7 @@ final class Tickets
             $t = Vv::lock('tickets', $id, 'Ticket');
             if (!in_array($t['status'], ['fixed', 'closed'], true)) Response::error('Only a finished ticket can be opened again', 409);
             if (in_array($t['kind'], ['collection', 'recovery'], true)) Response::error('Raise a new ticket for this', 409);
-            Database::update('tickets', ['status' => $t['assigned_employee_id'] ? 'assigned' : 'new', 'resolved_at' => null, 'closed_at' => null, 'accepted_at' => null, 'accepted_by_employee_id' => null, 'finished_by' => null, 'reopened_at' => date('Y-m-d H:i:s'), 'priority' => 'urgent'], ['id' => $id]);
+            Database::update('tickets', ['status' => $t['assigned_employee_id'] ? 'assigned' : 'new', 'resolved_at' => null, 'closed_at' => null, 'accepted_at' => null, 'accepted_by_employee_id' => null, 'finished_by' => null, 'reopened_at' => date('Y-m-d H:i:s'), 'photos_after' => self::lastPhoto($id), 'priority' => 'urgent'], ['id' => $id]);
             self::log($id, "Opened again: $reason", Vv::userName($r));
         });
     }

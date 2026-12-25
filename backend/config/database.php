@@ -25,6 +25,7 @@ if (file_exists($_envPath)) {
 // The test runner (backend/tests/run.php) uses its own database, never the one in .env.
 if (in_array(PHP_SAPI, ['cli', 'cli-server'], true) && getenv('VV_TEST_DB')) {
     $_env['DB_NAME'] = (string) getenv('VV_TEST_DB');
+    foreach (['DB_PORT', 'DB_USER', 'DB_PASS'] as $_k) if (getenv("VV_TEST_$_k")) $_env[$_k] = (string) getenv("VV_TEST_$_k");
 }
 
 // DB credentials — required; fail loudly if missing

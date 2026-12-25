@@ -20,7 +20,7 @@ export default function MyProfile() {
   return (
     <RecordDetailPage>
       <PageHeader
-        title="My Profile"
+        title="My profile"
         subtitle="Change your password and see where you are signed in."
       />
       <SectionCard title="Account">

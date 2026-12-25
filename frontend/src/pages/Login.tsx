@@ -202,7 +202,7 @@ const Login = () => {
             onAction={replaceDevice}
           />
           <p className="text-xs text-muted-foreground">
-            Do not recognise a device? Sign it out, then change your password from My Profile.
+            Do not recognise a device? Sign it out, then change your password from My profile.
           </p>
         </DialogContent>
       </Dialog>

@@ -105,7 +105,7 @@ export function AccountSettingsForm({ className }: { className?: string }) {
   }
 
   const roleLabel = account?.role === "admin"
-    ? "Administrator"
+    ? "Owner"
     : STAFF_ROLE_TITLES[account?.role as StaffRole] ?? account?.role ?? "—";
 
   return (

@@ -1815,6 +1815,7 @@ CREATE TABLE `tickets` (
   `finished_by` int(11) DEFAULT NULL,
   `cancel_reason` varchar(255) NOT NULL DEFAULT '',
   `reopened_at` datetime DEFAULT NULL,
+  `photos_after` int(11) NOT NULL DEFAULT 0,
   `machine_id` int(11) DEFAULT NULL,
   `customer_id` int(11) DEFAULT NULL,
   `assigned_employee_id` int(11) DEFAULT NULL,
