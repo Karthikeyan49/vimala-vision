@@ -5,10 +5,10 @@ Branch: `claude/step-1-base`. Nothing is merged, nothing is deployed, no pull re
 | Part | State |
 |---|---|
 | A. Finish step 1 | Done, except Attendance, Leave and the technician's phone (they come new in steps 4 and 8) |
-| Step 3. Customers, upload | Not started |
+| Step 3. Customers, upload | Done with made-up files. Not tried with a real portal file |
 | Step 4. Tickets, phone app | Office side done in part A. Phone app not started |
 | Step 5. Recharge, collection | Not started |
-| Step 6. Store, returns, recovery | Items, stock, purchases done in part A. Rest not started |
+| Step 6. Store, returns, recovery | Items, stock, purchases, indents, approvals done. Returns and recovery not started |
 | Step 7. Accounts, GST | Not started |
 | Step 8. Staff, messages, clean-up | Not started |
 
@@ -44,3 +44,40 @@ A page that is not finished still says "This page is not built yet."
 ### Removed because it was MP TV's
 
 Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, rent and landlord boxes on an area, saved reports. They were not in the plan. All are still in Git history.
+
+## Step 3: customers, new connection, shifting, daily upload
+
+### Finished
+
+- **History card** of a customer: every connection with plan, end date, ONT, MAC and power level, amount due, months, tickets, items given and returned, free replacements, and what was changed when.
+- **New connection:** Application, Allotted, Materials issued, Installed, Active. It cannot be installed without the map location, power level, make and MAC. Items are asked from the store, given out by MAC, and what was used is taken from the staff's name.
+- **Shifting:** old and new address, items used again, extra items. The old address stays in the history.
+- **Inactive customers:** 3 months after the plan's end date.
+- **Daily upload:** choose the service and the Excel or CSV file, say once which column is which (saved for each service), see the preview, press Apply. Every upload is kept and the newest one of a service can be undone.
+- **Indents** (from step 6) came along, because a new connection needs them.
+
+### Rules of the upload
+
+- An empty cell never removes a saved name, mobile or address.
+- The same file twice changes nothing and makes no duplicates.
+- A mobile corrected by the office stays, until the portal itself sends a different one.
+- A date that goes back by more than 7 days is only listed for checking. A few days' difference counts as the same recharge.
+- A later end date is saved as "paid online". If somebody was sent to collect, or the customer pays next month, the new month is saved as unpaid. The office can change this on each row before Apply.
+- Customers missing from the file are only listed.
+- Undo leaves alone what somebody has worked on since (a bill, a ticket, a correction) and says how many.
+
+### Tested
+
+- 78 checks on the upload rules, new connection and shifting, through the API, as office, store and refused roles.
+- In the browser at 1440: new customer from the dropdown, application with advance, give to staff, ask for items, the store gives out an ONT by MAC, installation record, active. Then upload, preview, Apply, undo.
+- The new pages opened at 390 with no sideways scrolling.
+
+### Not tested
+
+- **A real portal file.** All files were made up. The first real file of each service may need another column matched or another rule.
+
+### Choices made
+
+- The advance of a new connection pays the first month. What is left over is booked as an installation charge, fully ours.
+- An application with an advance can only be cancelled after its bill is cancelled.
+- Make, MAC and power level are asked for cable TV (TCCL) too, as the plan says it for every installation.

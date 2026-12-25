@@ -26,9 +26,9 @@ export const sections: MenuSection[] = [
     label: "Customers",
     items: [
       { title: "Customers", url: "/customers", icon: Users, module: "customers" },
-      { title: "New connections", url: "/new-connections", icon: UserPlus, module: "new_connections", notBuilt: true },
-      { title: "Shifting", url: "/shifting", icon: ArrowLeftRight, module: "shifting", notBuilt: true },
-      { title: "Daily upload", url: "/daily-upload", icon: Upload, module: "daily_upload", notBuilt: true },
+      { title: "New connections", url: "/new-connections", icon: UserPlus, module: "new_connections" },
+      { title: "Shifting", url: "/shifting", icon: ArrowLeftRight, module: "shifting" },
+      { title: "Daily upload", url: "/daily-upload", icon: Upload, module: "daily_upload" },
       { title: "Inactive customers", url: "/inactive-customers", icon: UserX, module: "inactive_customers" },
     ],
   },
@@ -64,7 +64,7 @@ export const sections: MenuSection[] = [
           { title: "Overview", url: "/inventory/dashboard", module: "inventory_overview", icon: BarChart3 },
         ],
       },
-      { title: "Indents", url: "/indents", icon: PackagePlus, module: "indents", notBuilt: true },
+      { title: "Indents", url: "/indents", icon: PackagePlus, module: "indents" },
       { title: "Returns", url: "/returns", icon: Wrench, module: "returns", notBuilt: true },
       { title: "Purchase orders", url: "/inventory/purchases", icon: ClipboardList, module: "purchase_orders", related: [{ title: "Purchase requests", url: "/purchase-requests", module: "purchase_requests" }] },
       { title: "Goods receipt", url: "/goods-receipt", icon: PackageCheck, module: "goods_receipt" },
@@ -214,7 +214,7 @@ function normalise(pathname: string): string {
 
 /** What one record of a list is called, for its tab until the record's own name is known. */
 const SINGULAR: Record<string, string> = {
-  "/customers": "Customer", "/new-connections": "New connection", "/shifting": "Shifting", "/daily-upload": "Upload", "/tickets": "Ticket", "/recovery": "Recovery", "/areas": "Area", "/collections": "Bill",
+  "/customers": "Customer", "/new-connections": "Connection", "/shifting": "Shifting", "/daily-upload": "Upload", "/tickets": "Ticket", "/recovery": "Recovery", "/areas": "Area", "/collections": "Bill",
   "/cash-handover": "Handover", "/plans": "Plan", "/inventory/items": "Item", "/inventory/stock": "Stock", "/inventory/assets": "Asset", "/machines": "Asset", "/sales": "Sale", "/sales/dues": "Customer dues",
   "/indents": "Indent", "/returns": "Return", "/inventory/purchases": "Purchase order", "/purchase-requests": "Purchase request", "/goods-receipt": "Goods receipt", "/vendors": "Supplier",
   "/expenses": "Expense", "/other-income": "Other income", "/employees": "Employee", "/live-map": "Route", "/performance": "Performance", "/hr/attendance": "Attendance",

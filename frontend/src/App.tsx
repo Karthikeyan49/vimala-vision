@@ -34,6 +34,16 @@ const InactiveCustomers = page(() => import("./pages/customers/InactiveCustomers
 const CustomerForm = page(() => import("./pages/customers/CustomerForm"));
 const CustomerDetail = page(() => import("./pages/customers/CustomerDetail"));
 
+const NewConnections = page(() => import("./pages/jobs/Jobs"));
+const Shifting = page(() => import("./pages/jobs/Jobs"), "Shifting");
+const NewConnectionForm = page(() => import("./pages/jobs/JobForms"), "NewConnectionForm");
+const ShiftingForm = page(() => import("./pages/jobs/JobForms"), "ShiftingForm");
+const NewConnectionPage = page(() => import("./pages/jobs/JobPage"));
+const ShiftingPage = page(() => import("./pages/jobs/JobPage"), "ShiftingPage");
+const Uploads = page(() => import("./pages/uploads/Uploads"));
+const UploadForm = page(() => import("./pages/uploads/UploadForm"));
+const UploadPage = page(() => import("./pages/uploads/UploadPage"));
+
 // Tickets
 const Tickets = page(() => import("./pages/tickets/Tickets"));
 const TicketDetail = page(() => import("./pages/tickets/TicketDetail"));
@@ -50,6 +60,9 @@ const Plans = page(() => import("./pages/recharge/Plans"));
 const Items = page(() => import("./pages/store/Items"));
 const ItemForm = page(() => import("./pages/store/Items"), "ItemFormPage");
 const ItemDetail = page(() => import("./pages/store/Items"), "ItemDetailPage");
+const Indents = page(() => import("./pages/store/Indents"));
+const IndentForm = page(() => import("./pages/store/Indents"), "IndentForm");
+const IndentPage = page(() => import("./pages/store/Indents"), "IndentPage");
 const Stock = page(() => import("./pages/store/Stock"));
 const PurchaseOrders = page(() => import("./pages/store/Purchases"));
 const PurchaseRequests = page(() => import("./pages/store/Purchases"), "PurchaseRequests");
@@ -187,10 +200,13 @@ function RoleRoute({ children }: { children: React.ReactNode }) {
 const PAGES: [path: string, page: React.ComponentType][] = [
   ["/customers", Customers], ["/customers/new", CustomerForm], ["/customers/:id/edit", CustomerForm], ["/customers/:id", CustomerDetail],
   ["/inactive-customers", InactiveCustomers],
+  ["/new-connections", NewConnections], ["/new-connections/new", NewConnectionForm], ["/new-connections/:id", NewConnectionPage], ["/shifting", Shifting], ["/shifting/new", ShiftingForm], ["/shifting/:id", ShiftingPage],
+  ["/daily-upload", Uploads], ["/daily-upload/new", UploadForm], ["/daily-upload/:id", UploadPage],
   ["/tickets", Tickets], ["/tickets/new", TicketForm], ["/tickets/:id/edit", TicketForm], ["/tickets/:id", TicketDetail], ["/work-board", WorkBoard],
   ["/areas", Areas], ["/areas/new", AreaForm], ["/areas/:id/edit", AreaForm], ["/areas/:id", AreaDetail],
   ["/plans", Plans],
   ["/inventory/items", Items], ["/inventory/items/new", ItemForm], ["/inventory/items/:id/edit", ItemForm], ["/inventory/items/:id", ItemDetail],
+  ["/indents", Indents], ["/indents/new", IndentForm], ["/indents/:id", IndentPage],
   ["/inventory/stock", Stock], ["/inventory/dashboard", StoreOverview], ["/inventory/material-approvals", MaterialApprovals],
   ["/inventory/assets", Assets], ["/inventory/assets/new", AssetForm], ["/inventory/assets/:id/edit", AssetForm], ["/machines/:id", AssetDetail],
   ["/inventory/purchases", PurchaseOrders], ["/inventory/purchases/new", PurchaseForm], ["/inventory/purchases/:id/edit", PurchaseForm], ["/inventory/purchases/:id/confirm", PurchaseForm], ["/inventory/purchases/:id", PurchaseDetail],
