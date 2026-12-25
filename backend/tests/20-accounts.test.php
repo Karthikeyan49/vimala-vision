@@ -123,11 +123,10 @@ $dec = array_column(T::ask($A, 'GET', '/admin/cash-bank?from=2026-12-01&to=2026-
 $oct = array_column(T::ask($A, 'GET', '/admin/cash-bank?from=2026-10-01&to=2026-10-31')['raw']['summary']['accounts'], null, 'id'); T::same('nothing before the opening day is counted', [0, 0, 0, 0], $f($oct[$cash]));
 T::refused('an expense before the opening day is refused', $A, '/admin/expenses', ['type' => 'Fuel', 'amount' => '5', 'expense_on' => '2026-10-30', 'account_id' => $cash], 422, 'starts on 01-11-2026');
 // The office receives it on 3 December: that day, in the account it was put in. November does not change.
-T::sql("INSERT INTO cash_handovers (handover_no, employee_id, amount, handed_on, account_id) VALUES ('ACC-HND', ?, 501, '2026-12-03', ?)", [T::$staff['tech1'], $cash]); $hand = (int)T::$pdo->lastInsertId();
-T::sql('UPDATE collections SET with_staff = 0, handover_id = ? WHERE id = ?', [$hand, $b3]);
+$hand = T::save('office', '/admin/cash-handover', ['employee_id' => T::$staff['tech1'], 'bill_ids' => [$b3], 'counted' => '501', 'handed_on' => '2026-12-03'])['id'];
 $at = static fn(string $q, int $id): array => array_column(T::ask('accounts', 'GET', "/admin/cash-bank?$q")['raw']['summary']['accounts'], null, 'id')[$id];
 T::same('received in December: November stays', 12992.5, $at($N, $cash)['closing']); T::same('and it is in the cash of 3 December', 501, $at('from=2026-12-03&to=2026-12-03', $cash)['money_in']);
-T::sql('UPDATE collections SET with_staff = 1, handover_id = NULL WHERE id = ?', [$b3]); T::sql('DELETE FROM cash_handovers WHERE id = ?', [$hand]);
+T::save('office', "/admin/cash-handover/$hand/cancel", ['reason' => 'Test']); T::same('handover cancelled: out of the office cash, with the technician again', [0, $heldBefore + 501.0], [$at('from=2026-12-03&to=2026-12-03', $cash)['money_in'], $held()]);
 
 // A real bill made by the office, and cancelled: in the book once, then not at all.
 $c = T::customer(['service' => 'TIC', 'amount' => '321', 'months' => 1, 'plan_end' => T::day(-1)]); $now = 'from=' . T::day(0) . '&to=' . T::day(0); $was = [$at($now, $cash)['money_in'], $at($now, $bank)['money_in']];

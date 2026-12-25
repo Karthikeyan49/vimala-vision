@@ -34,7 +34,7 @@ function Rows({ title, rows, total, before }: { title: string; rows: ReturnType<
   return (
     <tbody>
       <tr><th scope="colgroup" colSpan={3} className="bg-muted/50 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</th></tr>
-      {rows.map((r) => <tr key={r.key} className="border-t"><td className="px-4 py-2.5">{r.url && canOpenPath(staffRole, r.url, modules) ? <Link to={r.url} className="hover:text-primary hover:underline">{r.label}</Link> : r.label}</td><td className="px-4 py-2.5 text-right"><Money v={r.now} /></td><td className="px-4 py-2.5 text-right text-muted-foreground max-sm:hidden"><Money v={r.before} /></td></tr>)}
+      {rows.map((r) => <tr key={r.key} className="border-t"><td className="!whitespace-normal px-4 py-2.5">{r.url && canOpenPath(staffRole, r.url, modules) ? <Link to={r.url} className="hover:text-primary hover:underline">{r.label}</Link> : r.label}</td><td className="px-4 py-2.5 text-right"><Money v={r.now} /></td><td className="px-4 py-2.5 text-right text-muted-foreground max-sm:hidden"><Money v={r.before} /></td></tr>)}
       {!rows.length && <tr className="border-t"><td colSpan={3} className="px-4 py-2.5 text-muted-foreground">Nothing in these months</td></tr>}
       <tr className="border-t bg-muted/20"><td className="px-4 py-2.5 font-semibold">Total {title.toLowerCase()}</td><td className="px-4 py-2.5 text-right"><Money v={total} strong /></td><td className="px-4 py-2.5 text-right max-sm:hidden"><Money v={before} strong /></td></tr>
     </tbody>
@@ -61,8 +61,8 @@ export default function ProfitLoss() {
         <StatCard title={d?.profit != null && d.profit < 0 ? "Loss" : "Profit"} value={d ? d.profit === null ? "Not known yet" : inr(Math.abs(d.profit)) : "…"} icon={TrendingUp} accent="emerald" subtitle={monthLabel(month)} />
       </div>
       <Panel title={`Profit & Loss, ${monthLabel(month)}`} flush>
-        <table className="w-full text-sm">
-          <thead><tr className="border-b text-xs text-muted-foreground"><th className="px-4 py-2.5 text-left font-medium">Line</th><th className="px-4 py-2.5 text-right font-medium">{monthLabel(month)}</th><th className="px-4 py-2.5 text-right font-medium max-sm:hidden">{d ? monthLabel(d.before.month) : "Month before"}</th></tr></thead>
+        <table className="w-full text-sm sm:table-fixed">
+          <thead><tr className="border-b text-xs text-muted-foreground"><th className="px-4 py-2.5 text-left font-medium">Line</th><th className="px-4 py-2.5 text-right font-medium sm:w-44">{monthLabel(month)}</th><th className="w-44 px-4 py-2.5 text-right font-medium max-sm:hidden">{d ? monthLabel(d.before.month) : "Month before"}</th></tr></thead>
           {d && <><Rows title="Income" rows={income} total={d.income} before={d.before.income} /><Rows title="Costs" rows={costs} total={d.costs} before={d.before.costs} />
             <tfoot><tr className="border-t-2 text-base"><td className="px-4 py-3 font-bold">Profit</td><td className="px-4 py-3 text-right font-bold"><Money v={d.profit} strong /></td><td className="px-4 py-3 text-right max-sm:hidden"><Money v={d.before.profit} strong /></td></tr></tfoot></>}
         </table>
