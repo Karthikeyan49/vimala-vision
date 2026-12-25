@@ -117,8 +117,9 @@ final class Tickets
         ], Database::fetchAll("SELECT a.*, u.name AS by_name FROM attachments a LEFT JOIN users u ON u.user_id = a.uploaded_by WHERE a.entity_type = 'ticket' AND a.entity_id = ? AND a.tenant_id = ? ORDER BY a.attachment_id", [$id, Vv::tenant()]));
         return $t + [
             'photos'    => $photos,
+            'asked'     => Database::fetchAll("SELECT i.id, i.indent_no, i.status, (SELECT GROUP_CONCAT(CONCAT(p.name, ' × ', TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM l.qty))) SEPARATOR ', ') FROM indent_items l JOIN products p ON p.id = l.product_id WHERE l.indent_id = i.id) AS items FROM indents i WHERE i.ticket_id = ? AND i.status = 'requested' ORDER BY i.id", [$id]),
             'materials' => Database::fetchAll(
-                "SELECT m.id, m.quantity AS qty, m.uom, m.status, COALESCE(p.name, m.asset_type) AS name, m.recorded_at, e.name AS by_name
+                "SELECT m.id, m.notes AS mac, m.quantity AS qty, m.uom, m.status, COALESCE(p.name, m.asset_type) AS name, m.recorded_at, e.name AS by_name
                    FROM ticket_materials m LEFT JOIN products p ON p.id = m.product_id LEFT JOIN employees e ON e.id = m.recorded_by
                   WHERE m.ticket_id = ? AND m.tenant_id = ? AND m.status <> 'rejected' ORDER BY m.id", [$id, Vv::tenant()]),
             'recovery'  => $t['kind'] === 'recovery' ? self::recoveryItems($id) : [],

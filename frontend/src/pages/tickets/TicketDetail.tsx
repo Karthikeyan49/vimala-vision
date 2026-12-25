@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { DrawerSection, Facts, MiniTable, RecordDrawer } from "@/components/erp/RecordDrawer";
 import { RecordRoute } from "@/components/erp/recordSurface";
 import { FormDialog } from "@/components/erp/FormDialog";
+import { blankItem, HeldLines, ItemLines, itemsBody, usedBody, usedOnt, type Held, type ItemLine, type Used } from "@/components/erp/ItemLines";
 import { NextStepBanner } from "@/components/erp/NextStepBanner";
 import { Pipeline, type Step } from "@/components/erp/Pipeline";
 import { PhotoInput, PhotoTile } from "@/components/erp/PhotoTile";
@@ -16,12 +17,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { useRecord } from "@/hooks/useRecord";
+import { useFetch, useRecord } from "@/hooks/useRecord";
 import { api } from "@/lib/api/admin";
 import { errorMessage } from "@/lib/api/errors";
 import { askReason, confirmAction } from "@/lib/confirm";
 import { compressImage } from "@/lib/image";
-import { addDaysIso, formatDate, formatDateTime, todayIso } from "@/lib/format";
+import { addDaysIso, formatDate, formatDateTime, formatQty, todayIso } from "@/lib/format";
 import { userRefLabel } from "@/lib/service";
 import { statusLabel } from "@/lib/status";
 import type { TicketDetail as T } from "@/types/vv";
@@ -46,7 +47,7 @@ export default function TicketDetailPage() {
   const navigate = useNavigate();
   const { canEdit } = useAuth();
   const { data: t, loading, error, setData } = useRecord<T>("/admin/tickets", id);
-  const [dialog, setDialog] = useState<"assign" | "finish" | "note" | null>(null);
+  const [dialog, setDialog] = useState<"assign" | "finish" | "note" | "items" | "recover" | null>(null);
   const [busy, setBusy] = useState(false);
   const edit = canEdit("tickets");
   const open = !!t && ["new", "assigned", "accepted"].includes(t.status);
@@ -61,6 +62,9 @@ export default function TicketDetailPage() {
 
   const next = !t || !edit ? null
     : t.status === "new" ? <NextStepBanner step={{ title: "Give it to someone", detail: "One or two people. They get it on their phone.", action: null }} action={<Button size="sm" disabled={busy} onClick={() => setDialog("assign")}>Give to staff</Button>} />
+    : t.kind === "collection" && open ? <NextStepBanner step={{ title: `${t.staff.map((s) => s.name).join(" and ")} collects it`, detail: "Or save the payment here when the customer pays at the office.", action: null }} action={canEdit("collections") && <Button size="sm" variant="outline" onClick={() => navigate(`/collections/new?connection=${t.connection_id}&ticket=${id}`)}>Collect payment</Button>} />
+    : t.kind === "recovery" && open ? <NextStepBanner step={{ title: "Collect the items", detail: "Staff tick every item on their phone, or it is written here.", action: null }} action={<Button size="sm" variant="outline" onClick={() => setDialog("recover")}>Tick the items</Button>} />
+    : t.kind === "recovery" && t.status === "fixed" ? <NextStepBanner step={{ title: "Waiting for the store", detail: "The ticket closes when the store has received every item.", action: null }} />
     : t.status === "assigned" && t.kind !== "recovery" ? <NextStepBanner step={{ title: `Waiting for ${t.staff.map((s) => s.name).join(" and ")} to accept`, detail: "If they said yes on the phone, accept it here.", action: null }} action={<Button size="sm" variant="outline" disabled={busy} onClick={() => void act("accept")}>Accept for them</Button>} />
     : t.status === "accepted" && ["issue", "office"].includes(t.kind) ? <NextStepBanner step={t.temp_fix ? { title: `Finish properly on ${formatDate(t.temp_date)}`, detail: t.temp_reason, action: null } : { title: "Staff finish it on their phone", detail: t.kind === "issue" ? "Two photos are needed: the issue and the power level." : "Or mark it as done here.", action: null }} action={<Button size="sm" variant="outline" disabled={busy} onClick={() => setDialog("finish")}>Finish here</Button>} />
     : t.status === "fixed" && t.kind !== "recovery" ? <NextStepBanner step={{ title: "Ask the customer, then close", detail: "If it is not good, open it again.", action: null }} action={<><Button size="sm" disabled={busy} onClick={() => void act("close")}>Close ticket</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void reopen()}><RotateCcw className="h-3.5 w-3.5" /> Not good, open again</Button></>} />
@@ -79,6 +83,7 @@ export default function TicketDetailPage() {
         actions={t && edit && <>
           {open && <Button variant="outline" onClick={() => void cancel()}>Cancel ticket</Button>}
           {["fixed", "closed"].includes(t.status) && ["issue", "office"].includes(t.kind) && <Button variant="outline" onClick={() => void reopen()}>Open again</Button>}
+          {open && t.kind === "issue" && t.staff.length > 0 && <Button variant="outline" onClick={() => setDialog("items")}><Package className="h-4 w-4" /> Ask for items</Button>}
           {open && <Button variant="outline" onClick={() => navigate(`/tickets/${id}/edit`)}><Pencil className="h-4 w-4" /> Edit</Button>}
           {open && <Button onClick={() => setDialog("assign")}><UsersRound className="h-4 w-4" /> {t.staff.length ? "Change staff" : "Give to staff"}</Button>}
         </>}
@@ -86,12 +91,13 @@ export default function TicketDetailPage() {
           { label: "Waiting time", value: waitText(t.waiting_minutes), sub: open ? "Since the call" : "From call to finish", icon: Clock, tone: open && t.waiting_minutes > 1440 ? "warn" : "default" },
           { label: "Staff", value: t.staff.length ? t.staff.map((s) => s.name).join(", ") : "Nobody yet", sub: t.staff.map((s) => s.phone).filter(Boolean).join(" · ") || "Not given to anyone", icon: UsersRound, tone: t.staff.length ? "default" : "warn" },
           { label: "Power level", value: t.power_reading || t.power_level || "—", sub: t.power_reading ? "Read on this job" : t.power_level ? "Last saved" : "Not read yet", icon: Radio },
-          { label: "Materials used", value: t.materials.length + t.items.filter((i) => i.direction === "given").length, sub: t.temp_count ? `${t.temp_count} temporary fix${t.temp_count === 1 ? "" : "es"}` : "On this ticket", icon: Package },
+          { label: "Materials used", value: t.materials.length, sub: t.temp_count ? `${t.temp_count} temporary fix${t.temp_count === 1 ? "" : "es"}` : "On this ticket", icon: Package },
         ] : undefined}
         next={next}>
         {t && <>
           {t.status === "cancelled" && <p className="rounded-lg border bg-muted px-4 py-3 text-sm">Cancelled: {t.cancel_reason}</p>}
           <Pipeline title="Progress" label="Ticket progress" steps={steps(t)} />
+          {t.kind === "recovery" && <DrawerSection title="Items to collect" aside={false}><MiniTable rows={t.recovery} empty="Nothing on the list" columns={[{ label: "Item", render: (i) => <>{i.label}{(i.make || i.mac) && <small className="block text-xs text-muted-foreground">{[i.make, i.mac].filter(Boolean).join(" ")}</small>}</> }, { label: "Result", render: (i) => (i.recovered === null ? <span className="text-muted-foreground">Not answered yet</span> : i.recovered ? <StatusBadge value="received" label="Recovered" /> : <StatusBadge value="inactive" label="Not recovered" />) }, { label: "Store", render: (i) => (i.recovered === false ? i.reason : i.return_status ? <StatusBadge value={i.return_status} label={i.return_status === "pending" ? "Not received yet" : undefined} /> : "—") }]} /></DrawerSection>}
           {["issue", "office"].includes(t.kind) && (
             <DrawerSection title="Photos" aside={false} action={edit && open && <AddPhoto id={id} onSaved={setData} />}>
               {t.photos.length ? <div className="flex flex-wrap gap-4">{t.photos.map((p) => <PhotoTile key={p.id} path={`/admin/tickets/${id}/photos/${p.id}`} label={PHOTO[p.type]} removed={p.removed} note={`${formatDateTime(p.taken_at)}${p.by ? ` · ${p.by}` : ""}`} />)}</div>
@@ -99,8 +105,8 @@ export default function TicketDetailPage() {
             </DrawerSection>
           )}
           <DrawerSection title="Materials" icon={Package} aside={false}>
-            <MiniTable rows={[...t.items.map((i) => ({ id: `i${i.id}`, name: i.item_name, detail: [i.make, i.mac].filter(Boolean).join(" "), qty: i.qty, uom: i.uom, status: i.direction })), ...t.materials.map((m) => ({ id: `m${m.id}`, name: m.name, detail: m.by_name ?? "", qty: Number(m.qty), uom: m.uom, status: m.status }))]} empty="No materials on this ticket"
-              columns={[{ label: "Item", render: (m) => <>{m.name}{m.detail && <small className="block text-xs text-muted-foreground">{m.detail}</small>}</> }, { label: "Quantity", align: "right", render: (m) => `${Number(m.qty)} ${m.uom}` }, { label: "Status", render: (m) => <StatusBadge value={m.status} /> }]} />
+            <MiniTable rows={[...t.asked.map((a) => ({ id: `a${a.id}`, name: a.items ?? "", detail: a.indent_no, qty: 0, uom: "", status: "requested" })), ...t.items.filter((i) => i.direction === "returned" && t.kind !== "recovery").map((i) => ({ id: `i${i.id}`, name: i.item_name, detail: [i.make, i.mac].filter(Boolean).join(" "), qty: Number(i.qty), uom: i.uom, status: "taken" })), ...t.materials.map((m) => ({ id: `m${m.id}`, name: m.name, detail: [m.mac, m.by_name].filter(Boolean).join(" · "), qty: Number(m.qty), uom: m.uom, status: m.status }))]} empty="No materials on this ticket"
+              columns={[{ label: "Item", render: (m) => <>{m.name}{m.detail && <small className="block text-xs text-muted-foreground">{m.detail}</small>}</> }, { label: "Quantity", align: "right", render: (m) => (m.qty ? `${formatQty(m.qty)} ${m.uom}` : "—") }, { label: "Status", render: (m) => <StatusBadge value={m.status} label={({ approved: "Used", pending: "Waiting for the store", requested: "Asked from the store", taken: "Taken back" } as Record<string, string>)[m.status]} /> }]} />
           </DrawerSection>
           <Facts title="Details" cols={2} items={[
             ["Problem", t.problem], ["Date", t.due_on ? formatDate(t.due_on) : null], ["What was wrong", t.found], ["Power reading", t.power_reading], ["Installation address", t.address], ["Area", t.hub_name], ["Make", t.make], ["MAC", t.mac], ["Plan", t.plan_name], ["Plan ends", t.plan_end ? formatDate(t.plan_end) : null],
@@ -114,6 +120,8 @@ export default function TicketDetailPage() {
       </RecordDrawer>
       {t && dialog === "assign" && <AssignDialog t={t} onClose={() => setDialog(null)} onSaved={setData} />}
       {t && dialog === "finish" && <FinishDialog t={t} onClose={() => setDialog(null)} onSaved={setData} />}
+      {t && dialog === "items" && <AskItemsDialog id={id} onClose={() => setDialog(null)} onSaved={setData} />}
+      {t && dialog === "recover" && <RecoverDialog t={t} onClose={() => setDialog(null)} onSaved={setData} />}
       {t && dialog === "note" && <NoteDialog id={id} onClose={() => setDialog(null)} onSaved={setData} />}
     </RecordRoute>
   );
@@ -124,6 +132,32 @@ export function AssignDialog({ t, onClose, onSaved }: { t: { id: number; ticket_
   return (
     <FormDialog open onOpenChange={(o) => !o && onClose()} title={`Give ${t.ticket_number} to staff`} size="md" submitLabel="Give ticket" onSubmit={async ({ idempotencyKey }) => { const r = await api.post<T>(`/admin/tickets/${t.id}/assign`, { staff }, { idempotencyKey }); onSaved(r.data); return r; }}>
       <Field label="Staff" required hint="One or two people. Both see the ticket and both count in the performance report."><StaffPair value={staff} onChange={setStaff} /></Field>
+    </FormDialog>
+  );
+}
+
+function AskItemsDialog({ id, onClose, onSaved }: { id: number; onClose: () => void; onSaved: (t: T) => void }) {
+  const [lines, setLines] = useState<ItemLine[]>([blankItem()]);
+  return (
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Ask the store for items" size="lg" submitLabel="Ask the store" onSubmit={async ({ idempotencyKey }) => { const r = await api.post<T>(`/admin/tickets/${id}/ask-items`, { items: itemsBody(lines) }, { idempotencyKey }); onSaved(r.data); return r; }}>
+      <ItemLines lines={lines} onChange={setLines} />
+    </FormDialog>
+  );
+}
+
+/** Every item is recovered, or has a reason why not: the same answers as on the phone. */
+function RecoverDialog({ t, onClose, onSaved }: { t: T; onClose: () => void; onSaved: (t: T) => void }) {
+  const [say, setSay] = useState<Record<number, { recovered: boolean | null; reason: string; mac: string }>>(() => Object.fromEntries(t.recovery.map((i) => [i.id, { recovered: null, reason: "", mac: i.mac }])));
+  const set = (id: number, p: Partial<(typeof say)[number]>) => setSay((s) => ({ ...s, [id]: { ...s[id], ...p } }));
+  return (
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Items to collect" size="lg" submitLabel="Save" description="The connection is disconnected when this is saved." onSubmit={async ({ idempotencyKey }) => { const r = await api.post<T>(`/admin/tickets/${t.id}/finish`, { items: t.recovery.map((i) => ({ id: i.id, ...say[i.id] })) }, { idempotencyKey }); onSaved(r.data); return r; }}>
+      <ul className="divide-y rounded-lg border">{t.recovery.map((i) => (
+        <li key={i.id} className="space-y-2 px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{i.label}{(i.make || i.mac) && <small className="block text-xs font-normal text-muted-foreground">{[i.make, i.mac].filter(Boolean).join(" ")}</small>}</span>
+            <SegmentedControl size="sm" ariaLabel={`${i.label} recovered`} value={say[i.id].recovered === null ? null : say[i.id].recovered ? "yes" : "no"} onChange={(v) => set(i.id, { recovered: v === "yes" })} options={[{ value: "yes", label: "Recovered" }, { value: "no", label: "Not recovered" }]} /></div>
+          {say[i.id].recovered === false && <Input aria-label={`Reason for ${i.label}`} placeholder="Reason" value={say[i.id].reason} onChange={(e) => set(i.id, { reason: e.target.value })} />}
+          {say[i.id].recovered && !i.mac && /ont|router/i.test(i.label) && <Input aria-label={`MAC of ${i.label}`} placeholder="MAC on it" value={say[i.id].mac} onChange={(e) => set(i.id, { mac: e.target.value.toUpperCase() })} />}
+        </li>))}</ul>
     </FormDialog>
   );
 }
@@ -152,7 +186,9 @@ function AddPhoto({ id, onSaved }: { id: number; onSaved: (t: T) => void }) {
 
 /** The office finishes a job for somebody whose phone is not working. The same two photos are needed. */
 function FinishDialog({ t, onClose, onSaved }: { t: T; onClose: () => void; onSaved: (t: T) => void }) {
-  const [form, setForm] = useState({ result: "full" as "full" | "temporary", power_reading: "", found: "", temp_reason: "", temp_date: addDaysIso(todayIso(), 1) ?? "" });
+  const [form, setForm] = useState({ result: "full" as "full" | "temporary", power_reading: "", found: "", temp_reason: "", temp_date: addDaysIso(todayIso(), 1) ?? "", items_reason: "replacement" });
+  const held = useFetch<Held[]>(t.kind === "issue" ? `/admin/tickets/${t.id}/held` : null).data ?? [];
+  const [used, setUsed] = useState<Used>({}); const [extra, setExtra] = useState<ItemLine[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
   const have = new Set(t.photos.filter((p) => p.this_visit && !p.removed).map((p) => p.type));
@@ -160,7 +196,7 @@ function FinishDialog({ t, onClose, onSaved }: { t: T; onClose: () => void; onSa
   const missing = issue ? (["issue", "power"] as const).filter((k) => !have.has(k)) : [];
   return (
     <FormDialog open onOpenChange={(o) => !o && onClose()} title={`Finish ${t.ticket_number}`} size="md" submitLabel={!issue ? "Mark as done" : form.result === "full" ? "Fixed fully" : "Save temporary fix"} disabled={missing.length > 0} onFieldErrors={setErrors}
-      onSubmit={async ({ idempotencyKey }) => { setErrors({}); const r = await api.post<T>(`/admin/tickets/${t.id}/finish`, form, { idempotencyKey }); onSaved(r.data); return r; }}>
+      onSubmit={async ({ idempotencyKey }) => { setErrors({}); const r = await api.post<T>(`/admin/tickets/${t.id}/finish`, { ...form, items: [...usedBody(held, used), ...itemsBody(extra)] }, { idempotencyKey }); onSaved(r.data); return r; }}>
       {missing.length > 0 && <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">Add the {missing.map((m) => (m === "issue" ? "issue photo" : "power photo")).join(" and the ")} first (Photos, on the ticket).</p>}
       {issue && <Field label="Result" required><SegmentedControl ariaLabel="Result" value={form.result} onChange={(result) => set({ result })} options={[{ value: "full", label: "Fixed fully" }, { value: "temporary", label: "Temporary fix" }]} /></Field>}
       {issue && <Field label="Power reading" required error={errors.power_reading}><Input value={form.power_reading} onChange={(e) => set({ power_reading: e.target.value })} placeholder="-21" className="max-w-[9rem]" /></Field>}
@@ -169,6 +205,9 @@ function FinishDialog({ t, onClose, onSaved }: { t: T; onClose: () => void; onSa
         <Field label="Why is it temporary?" required error={errors.temp_reason}><Input value={form.temp_reason} onChange={(e) => set({ temp_reason: e.target.value })} /></Field>
         <Field label="Finish on" required error={errors.temp_date}><DateInput value={form.temp_date} onChange={(temp_date) => set({ temp_date })} min={addDaysIso(todayIso(), 1) ?? undefined} presets={["tomorrow"]} /></Field>
       </>}
+      {issue && <section className="space-y-2"><p className="text-sm text-muted-foreground">Items used</p><HeldLines held={held} used={used} onChange={setUsed} />
+        {usedOnt(held, used) && <SegmentedControl ariaLabel="Why it was changed" value={form.items_reason} onChange={(items_reason) => set({ items_reason })} options={[{ value: "replacement", label: "Replacement" }, { value: "epon_gpon", label: "EPON to GPON" }]} />}
+        <ItemLines counted lines={extra} onChange={setExtra} addLabel="Used something else" /></section>}
     </FormDialog>
   );
 }

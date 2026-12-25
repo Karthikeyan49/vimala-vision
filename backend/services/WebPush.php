@@ -71,11 +71,11 @@ class WebPush
     ): int {
         if (!self::isConfigured() || $employeeId <= 0) return 0;
 
-        $body = trim($ticketNumber . ' — ' . $title . ($hubName ? ' · ' . $hubName : ''));
+        $body = trim($ticketNumber . ' ' . $title . ($hubName ? ' · ' . $hubName : ''));
         return self::sendToEmployee($tenantId, $employeeId, [
             'title' => 'New job assigned',
             'body'  => $body,
-            'url'   => '/tech/jobs/' . $ticketId,
+            'url'   => ($ticketNumber === 'Job' ? '/tech/jobs/' : '/tech/tickets/') . $ticketId,
             'tag'   => 'ticket-' . $ticketId,
         ]);
     }
@@ -109,7 +109,7 @@ class WebPush
             'body'  => $reason !== ''
                 ? $reason
                 : $ticketNumber . ' has passed its deadline and has been escalated.',
-            'url'   => '/tech/jobs/' . $ticketId,
+            'url'   => ($ticketNumber === 'Job' ? '/tech/jobs/' : '/tech/tickets/') . $ticketId,
             'tag'   => 'ticket-' . $ticketId . '-esc' . $level,
         ]);
     }

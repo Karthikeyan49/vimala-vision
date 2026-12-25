@@ -685,6 +685,8 @@ $router->put('/admin/tickets/{id}',                    [AdminTicketController::c
 $router->post('/admin/tickets/{id}/assign',            [AdminTicketController::class, 'assign'], 'admin');
 $router->post('/admin/tickets/{id}/accept',            [AdminTicketController::class, 'accept'], 'admin');
 $router->post('/admin/tickets/{id}/finish',            [AdminTicketController::class, 'finish'], 'admin');
+$router->get('/admin/tickets/{id}/held', [AdminTicketController::class, 'held'], 'admin');
+$router->post('/admin/tickets/{id}/ask-items', [AdminTicketController::class, 'askItems'], 'admin');
 $router->post('/admin/tickets/{id}/close',             [AdminTicketController::class, 'close'], 'admin');
 $router->post('/admin/tickets/{id}/reopen',            [AdminTicketController::class, 'reopen'], 'admin');
 $router->post('/admin/tickets/{id}/cancel',            [AdminTicketController::class, 'cancel'], 'admin');

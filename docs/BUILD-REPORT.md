@@ -6,7 +6,7 @@ Branch: `claude/step-1-base`. Nothing is merged, nothing is deployed, no pull re
 |---|---|
 | A. Finish step 1 | Done, except Attendance, Leave and the technician's phone (they come new in steps 4 and 8) |
 | Step 3. Customers, upload | Done with made-up files. Not tried with a real portal file |
-| Step 4. Tickets, phone app | Office side done in part A. Phone app not started |
+| Step 4. Tickets, phone app | Done in the browser. Not tried on a real phone |
 | Step 5. Recharge, collection | Not started |
 | Step 6. Store, returns, recovery | Items, stock, purchases, indents, approvals done. Returns and recovery not started |
 | Step 7. Accounts, GST | Not started |
@@ -81,3 +81,27 @@ Wallet, Tickets overview, escalation timers, ticket raising hours, job visits, r
 - The advance of a new connection pays the first month. What is left over is booked as an installation charge, fully ours.
 - An application with an advance can only be cancelled after its bill is cancelled.
 - Make, MAC and power level are asked for cable TV (TCCL) too, as the plan says it for every installation.
+
+## Step 4: tickets and the technician's phone
+
+### Finished
+
+- **Four kinds of ticket:** Issue, Collection, Recovery, Office. One or two people on each. Both see it.
+- **Phone app** with five tabs: Today, Collect, Materials, Attendance, Me. Today shows temporary fixes first, then urgent, then the rest, each with Call and Map.
+- **Finish job:** issue photo, power photo, power reading, what was wrong, items used, then Fixed fully or Temporary fix. Save stays off until both photos are taken. The place is saved with them.
+- **Temporary fix:** needs a reason and a later day. The ticket stays open and urgent. On its day it opens by itself after the morning punch and stays on top of Today. New photos are needed for the next visit.
+- **No internet:** the finished job is kept on the phone and sent once when the internet returns. Today shows what is waiting.
+- **Items:** the technician sees what is in their name, what to bring back, and can ask the store for more.
+- **Recovery:** every item is ticked as recovered, or has a reason. The connection is disconnected and the items stay in the technician's name until the store receives them.
+- The office can do the same steps for somebody whose phone does not work. It also needs both photos.
+
+### Tested
+
+- API: a technician gets only their own tickets, jobs and bills; the number of somebody else's is "not found". Every office page is refused to them.
+- Browser at 390 as a technician: morning punch, popup, finish with two photos, Save off with one photo, internet switched off while saving and switched on again (sent once, two photos), ask for items, collect a payment, bill.
+- 5 automatic tests of the "keep and send once" rule.
+
+### Not tested
+
+- A real phone, a real camera, real GPS, and new-job notifications (they need keys on the server).
+- Android app. Step 2 was left out as asked.

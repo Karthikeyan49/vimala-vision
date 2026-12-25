@@ -13,7 +13,6 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { canOpenPath, isWritePath, moduleForPath, sections } from "@/lib/navigation";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { TechLayout } from "@/components/TechLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { VersionWatcher } from "@/components/VersionWatcher";
 import NotFound from "./pages/NotFound";
@@ -119,12 +118,7 @@ const Users = page(() => import("./pages/settings/Users"));
 const Lists = page(() => import("./pages/settings/Lists"));
 
 // The technician's phone
-const TechJobs      = lazy(() => import("./pages/tech/TechJobs"));
-const TechJobDetail = lazy(() => import("./pages/tech/TechJobDetail"));
-const TechMachines  = lazy(() => import("./pages/tech/TechMachines"));
-const TechMe        = lazy(() => import("./pages/tech/TechMe"));
-const TechAttendance = lazy(() => import("./pages/tech/TechAttendance"));
-const TechFinished  = lazy(() => import("./pages/tech/TechFinished"));
+const PhoneApp = page(() => import("./pages/phone/PhoneApp"));
 
 function PageLoader() {
   return (
@@ -134,48 +128,6 @@ function PageLoader() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       </div>
     </div>
-  );
-}
-
-/**
- * Field Technician portal routes — req.md §3.
- *
- * Its own tree because the shell a technician needs is not the admin one. They
- * are staff who could see a filtered version of it, and did — nine menu items
- * and a tab strip, on a phone, at a customer's door. This gives them the four
- * screens the job actually runs on instead.
- *
- * Access is unchanged and still enforced server-side: the same route guards in
- * AdminMiddleware and the same row scoping in Mptv::scopeToOwnEmployee. Moving
- * someone to a friendlier shell is not a permission model.
- */
-function TechRoutes() {
-  return (
-    <TechLayout>
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          <Route path="/tech"           element={<TechJobs />} />
-          <Route path="/tech/jobs/:id"  element={<TechJobDetail />} />
-          {/* Finished work took Machines' place in the bottom bar. The old
-              address still resolves, so a bookmark or a link in a message does
-              not 404 — it just is not offered any more. */}
-          <Route path="/tech/finished"  element={<TechFinished />} />
-          <Route path="/tech/machines"  element={<TechMachines />} />
-          {/* Check in / check out, on the bar between Finished and Me. */}
-          <Route path="/tech/attendance" element={<TechAttendance />} />
-          <Route path="/tech/me"        element={<TechMe />} />
-          {/* "My login" is no longer a screen of its own — the account form it
-              held is rendered directly on Me. The address stays so a bookmark
-              from the version that had it lands on the page that now holds it,
-              rather than being swallowed by the catch-all and dumped on the job
-              list. Before the catch-all below, for exactly that reason. */}
-          <Route path="/tech/profile"   element={<Navigate to="/tech/me" replace />} />
-          {/* Old bookmarks and any typed URL land back on the job list rather
-              than on a 404 or, worse, an admin page that would only 403. */}
-          <Route path="*"               element={<Navigate to="/tech" replace />} />
-        </Routes>
-      </Suspense>
-    </TechLayout>
   );
 }
 
@@ -259,10 +211,8 @@ function ProtectedRoutes() {
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  // §3 — a Field Technician gets the phone portal. staffRole is resolved before
-  // the session is marked authenticated (AuthContext awaits /admin/me on login
-  // and on restore), so this never renders the admin shell for a frame first.
-  if (staffRole === "field_technician") return <TechRoutes />;
+  // A technician gets the phone app and nothing else. The role is known before the session counts as signed in.
+  if (staffRole === "field_technician") return <Suspense fallback={<PageLoader />}><PhoneApp /></Suspense>;
 
   return (
     <DashboardLayout>

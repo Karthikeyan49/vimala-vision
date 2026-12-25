@@ -92,7 +92,29 @@ class AdminTicketController
             Tickets::finishOffice($r, $id, Vv::text($b, 'found', 'What was done', 255), $t['staff'][0]['id'] ?? null);
             Response::success(Tickets::detail($id), 'Work done');
         }
-        Response::error($t['kind'] === 'collection' ? 'Collect the payment to finish this ticket' : 'Tick the items that came back to finish this ticket', 409);
+        if ($t['kind'] === 'recovery') {
+            Tickets::finishRecovery($r, $id, $b, $t['staff'][0]['id'] ?? null);
+            Response::success(Tickets::detail($id), 'Saved. The store receives the items under Returns.');
+        }
+        Response::error('Collect the payment to finish this ticket', 409);
+    }
+
+    /** What the staff on this ticket have with them. */
+    public function held(Request $r): void
+    {
+        $out = [];
+        foreach (Tickets::row((int)$r->param('id'))['staff'] as $s) $out = [...$out, ...Materials::held($s['id'])];
+        Response::success($out);
+    }
+
+    /** Asks the store for items for this ticket, in the name of the first person on it. */
+    public function askItems(Request $r): void
+    {
+        $id = (int)$r->param('id'); $t = Tickets::row($id); $b = $r->body();
+        if (!$t['staff']) Response::error('Give the ticket to staff first', 409);
+        Materials::request($r, ['employee_id' => $t['staff'][0]['id'], 'ticket_id' => $id, 'customer_id' => $t['customer_id'], 'connection_id' => $t['connection_id'], 'reason' => 'replacement', 'note' => Vv::text($b, 'note', 'Note', 500)], Materials::readLines($b));
+        Tickets::log($id, 'Items asked from the store', Vv::userName($r));
+        Response::success(Tickets::detail($id), 'Items asked from the store');
     }
 
     public function close(Request $r): void
