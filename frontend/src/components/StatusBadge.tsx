@@ -10,9 +10,9 @@ const GREY = "bg-muted text-muted-foreground border-border";
 /** Green, amber and red are for status only; navy means "on its way"; grey means "over" or "nothing". */
 const TONE: Record<string, string> = {
   ...Object.fromEntries(["active", "fixed", "paid", "in_office", "applied", "received", "approved", "purchased", "in_stock", "ok", "present", "installed", "moved", "confirmed", "sent", "recorded", "completed"].map((k) => [k, GREEN])),
-  ...Object.fromEntries(["ending", "temporary", "part", "pending", "with_staff", "submitted", "partially_received", "low", "half_day", "requested", "preview", "in_service", "under_repair", "test"].map((k) => [k, AMBER])),
+  ...Object.fromEntries(["ending", "temporary", "part", "pending", "with_staff", "submitted", "partially_received", "low", "half_day", "requested", "preview", "in_service", "under_repair", "test", "later"].map((k) => [k, AMBER])),
   ...Object.fromEntries(["expired", "inactive", "unpaid", "rejected", "absent", "none", "scrapped", "failed", "urgent"].map((k) => [k, RED])),
-  ...Object.fromEntries(["new", "assigned", "accepted", "issue", "collection", "recovery", "office", "application", "allotted", "materials", "issued", "on_order", "given", "leave", "permission", "exchanged"].map((k) => [k, NAVY])),
+  ...Object.fromEntries(["new", "assigned", "accepted", "issue", "collection", "recovery", "office", "recharge", "application", "allotted", "materials", "issued", "on_order", "given", "leave", "permission", "exchanged"].map((k) => [k, NAVY])),
 };
 
 /** The one way a status is shown. */

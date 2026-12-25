@@ -60,7 +60,7 @@ class AdminLookupController
         Vv::byService($r, 'k.service', $w, $p);
         if ($c = (int)$r->query('customer_id', 0)) { $w .= ' AND k.customer_id = ?'; $p[] = $c; }
         if ($q !== '') { $w .= ' AND (c.name LIKE ? OR c.phone LIKE ? OR c.phone2 LIKE ? OR k.user_ref LIKE ? OR c.customer_code LIKE ?)'; $l = Vv::like($q); array_push($p, $l, $l, $l, Vv::like(Connections::ref($q)), $l); }
-        return ["k.id AS value, c.name AS label, k.user_ref AS hint, CONCAT_WS(' · ', NULLIF(c.phone, ''), h.name) AS meta, k.service AS badge, k.service, k.customer_id, c.phone, k.address, h.name AS area, k.plan_name, k.plan_end, k.amount, k.make, k.mac, k.latitude, k.longitude, " . Connections::stateSql() . ' AS state',
+        return ["k.id AS value, c.name AS label, k.user_ref AS hint, CONCAT_WS(' · ', NULLIF(c.phone, ''), h.name) AS meta, k.service AS badge, k.service, k.customer_id, c.phone, k.address, h.name AS area, k.plan_id, k.plan_name, k.plan_end, k.amount, k.months, k.make, k.mac, k.latitude, k.longitude, " . Connections::stateSql() . ' AS state',
             "FROM customer_connections k JOIN customers c ON c.id = k.customer_id LEFT JOIN hubs h ON h.id = k.hub_id WHERE $w", $p, 'c.name, k.id'];
     }
 

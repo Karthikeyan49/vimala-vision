@@ -94,7 +94,7 @@ export function BillPage() {
   const id = Number(useParams().id); const { canEdit, modules } = useAuth();
   const { data: b, loading, error, setData } = useRecord<Bill>("/admin/collections", id);
   const has = (m: string) => !modules || modules.includes(m);
-  const cancel = async () => { const reason = await askReason({ title: `Cancel ${b?.receipt_no}?`, body: "The months become unpaid again and the money leaves the cash book.", submit: "Cancel bill", destructive: true }); if (!reason) return; try { const r = await api.post<Bill>(`/admin/collections/${id}/cancel`, { reason }); setData(r.data); toast.success(r.message); } catch (e) { toast.error(errorMessage(e)); } };
+  const cancel = async () => { const reason = await askReason({ title: `Cancel ${b?.receipt_no}?`, body: "The months become unpaid again and the money leaves the cash book. A month that is not recharged in the portal yet is taken back.", submit: "Cancel bill", destructive: true }); if (!reason) return; try { const r = await api.post<Bill>(`/admin/collections/${id}/cancel`, { reason }); setData(r.data); toast.success(r.message); } catch (e) { toast.error(errorMessage(e)); } };
   return (
     <RecordRoute backTo="/collections" backLabel="Collections">
       <RecordDrawer open onOpenChange={() => undefined} loading={loading && !b} error={error} icon={ReceiptText} title={b?.receipt_no ?? "Bill"} eyebrow={b?.service} badge={b && <StatusBadge {...billState(b)} />}

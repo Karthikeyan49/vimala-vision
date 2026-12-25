@@ -14,16 +14,16 @@ import { WorkCard } from "./PhoneToday";
 import { ContactButtons } from "./PhoneTicket";
 import { usePhoneData } from "./phoneData";
 
-interface Collect { tickets: (TicketRow & { due: number; months: number })[]; cash: number; bills: { id: number; receipt_no: string; amount: number; method: string; collected_on: string; with_staff: boolean; customer_name: string }[] }
+interface Collect { tickets: (TicketRow & { due: number; months: number; later: number })[]; to_collect: number; cash: number; bills: { id: number; receipt_no: string; amount: number; method: string; collected_on: string; with_staff: boolean; customer_name: string }[] }
 
 export default function PhoneCollect() {
   const { data: d, loading, error } = usePhoneData<Collect>("/admin/tech/collect", 120_000);
   return (
     <>
-      <HeroBar title="Collect"><HeroStats items={[{ label: "To visit", value: d?.tickets.length ?? 0 }, { label: "To collect", value: inr(d?.tickets.reduce((n, t) => n + t.due, 0) ?? 0, 0) }, { label: "Cash with me", value: inr(d?.cash ?? 0, 0) }]} /></HeroBar>
+      <HeroBar title="Collect"><HeroStats items={[{ label: "To visit", value: d?.tickets.length ?? 0 }, { label: "To collect", value: inr(d?.to_collect ?? 0, 0) }, { label: "Cash with me", value: inr(d?.cash ?? 0, 0) }]} /></HeroBar>
       <div className="space-y-4 pt-4">
         {loading ? <Loading /> : !d ? <p className="py-10 text-center text-sm text-destructive">{error}</p> : <>
-          {d.tickets.length ? <div className="space-y-3">{d.tickets.map((t) => <WorkCard key={t.id} to={`/tech/collect/${t.id}`} name={t.customer_name ?? ""} area={[t.hub_name, t.address].filter(Boolean).join(", ")} what={`${t.service} ${t.user_ref ?? ""}`} phone={t.customer_phone} place={t} mark={<span className="shrink-0 text-lg font-bold tabular-nums">{inr(t.due, 0)}</span>} end={<span className="mt-1 block text-xs text-muted-foreground">{t.months} month{t.months === 1 ? "" : "s"}{t.note ? ` · ${t.note}` : ""}</span>} />)}</div> : <Empty icon={IndianRupee} text="No payments to collect" />}
+          {d.tickets.length ? <div className="space-y-3">{d.tickets.map((t) => <WorkCard key={t.id} to={`/tech/collect/${t.id}`} name={t.customer_name ?? ""} area={[t.hub_name, t.address].filter(Boolean).join(", ")} what={`${t.service} ${t.user_ref ?? ""}`} phone={t.customer_phone} place={t} mark={<span className="shrink-0 text-lg font-bold tabular-nums">{inr(t.due, 0)}</span>} end={<span className="mt-1 block text-xs text-muted-foreground">{t.months} month{t.months === 1 ? "" : "s"}{t.later > 0 ? ` · ${t.later} pay later` : ""}{t.note ? ` · ${t.note}` : ""}</span>} />)}</div> : <Empty icon={IndianRupee} text="No payments to collect" />}
           {d.bills.length > 0 && <Block title="My bills"><div className="divide-y">{d.bills.map((b) => <Row key={b.id} to={`/tech/bills/${b.id}`} title={b.customer_name} meta={inr(b.amount, 0)} sub={`${b.receipt_no} · ${formatDate(b.collected_on)}`} end={b.with_staff ? <Pill tone="warning">With me</Pill> : <Pill>{payWord(b.method)}</Pill>} />)}</div></Block>}
         </>}
       </div>

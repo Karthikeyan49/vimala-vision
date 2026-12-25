@@ -7,11 +7,11 @@ export const STATUS_LABELS: Record<string, string> = {
   active: "Active", ending: "Ending soon", expired: "Expired", inactive: "Inactive", no_plan: "No plan date", disconnected: "Disconnected", pending: "Pending",
   // Tickets
   new: "New", assigned: "Assigned", accepted: "Accepted", fixed: "Fixed", closed: "Closed", cancelled: "Cancelled", temporary: "Temporary fix",
-  issue: "Issue", collection: "Collection", recovery: "Recovery", office: "Office",
+  issue: "Issue", collection: "Collection", recovery: "Recovery", office: "Office", recharge: "Recharge",
   // New connection and shifting
   application: "Application", allotted: "Allotted", materials: "Materials issued", installed: "Installed", moved: "Moved",
   // Money
-  unpaid: "Unpaid", part: "Part paid", paid: "Paid", posted: "Saved", with_staff: "With staff", in_office: "In office",
+  later: "Pay later", unpaid: "Unpaid", part: "Part paid", paid: "Paid", posted: "Saved", with_staff: "With staff", in_office: "In office",
   cash: "Cash", gpay: "Google Pay", online: "Online", bank: "Bank",
   // Uploads
   preview: "Preview", applied: "Applied", undone: "Undone",

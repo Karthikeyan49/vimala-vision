@@ -19,7 +19,7 @@ import type { TicketRow } from "@/types/vv";
 import { ticketColumns, waitText } from "./ticketParts";
 
 const TABS = [["open", "Open"], ["new", "New"], ["assigned", "Assigned"], ["accepted", "Accepted"], ["temporary", "Temporary fix"], ["fixed", "Fixed"], ["closed", "Closed"], ["cancelled", "Cancelled"]] as const;
-const KINDS = ["issue", "collection", "recovery", "office"].map((k) => ({ value: k, label: statusLabel(k) }));
+const KINDS = ["issue", "collection", "recovery", "recharge", "office"].map((k) => ({ value: k, label: statusLabel(k) }));
 const fetchTickets = listFetcher<TicketRow, { counts: Record<string, number> }>("/admin/tickets");
 
 export default function Tickets() {

@@ -14,7 +14,7 @@ import { formatDate } from "@/lib/format";
 import { useService } from "@/lib/service";
 import type { TicketRow, TicketStatus } from "@/types/vv";
 import { AssignDialog } from "./TicketDetail";
-import { waitText } from "./ticketParts";
+import { rechargeText, waitText } from "./ticketParts";
 
 const COLUMNS: { status: TicketStatus; title: string; empty: string }[] = [
   { status: "new", title: "New", empty: "Every ticket has someone" }, { status: "assigned", title: "Assigned", empty: "Nobody is waiting to accept" }, { status: "accepted", title: "Accepted", empty: "No work going on" }, { status: "fixed", title: "Fixed, to close", empty: "Nothing to close" },
@@ -50,10 +50,11 @@ export default function WorkBoard() {
                     <span className="block font-medium">{t.urgent && <AlertTriangle aria-label="Urgent" className="mr-1 inline h-3.5 w-3.5 text-destructive" />}{t.title}</span>
                     {t.customer_name && <span className="block text-muted-foreground">{t.customer_name}</span>}
                     {t.hub_name && <span className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{t.hub_name}</span>}
+                    {t.recharge && <span className="block text-xs text-muted-foreground">{rechargeText(t.recharge)}</span>}
                     {t.temp_fix && <StatusBadge value="temporary" label={`Finish on ${formatDate(t.temp_date)}`} />}
                   </Link>
-                  <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2 text-xs"><span className="min-w-0 truncate">{t.staff.map((s) => s.name).join(", ") || "Nobody yet"}</span>
-                    {canEdit("tickets") && c.status !== "fixed" && <button type="button" onClick={() => setAssign(t)} className="shrink-0 cursor-pointer font-medium text-primary hover:underline">{t.staff.length ? "Change" : "Give to staff"}</button>}</div>
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2 text-xs"><span className="min-w-0 truncate">{t.staff.map((s) => s.name).join(", ") || (t.kind === "recharge" ? "Office, in the portal" : "Nobody yet")}</span>
+                    {canEdit("tickets") && c.status !== "fixed" && t.kind !== "recharge" && <button type="button" onClick={() => setAssign(t)} className="shrink-0 cursor-pointer font-medium text-primary hover:underline">{t.staff.length ? "Change" : "Give to staff"}</button>}</div>
                 </article>
               ))}
             </div>

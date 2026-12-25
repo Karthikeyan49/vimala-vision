@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, IndianRupee, MapPin, Package, Pencil, Phone, Plus, Router, Ticket, Unplug, UserRound } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, CheckCircle2, IndianRupee, MapPin, Package, Pencil, Phone, Plus, Router, Ticket, Unplug, UserRound } from "lucide-react";
 import { DrawerSection, Facts, MiniTable, RecordDrawer } from "@/components/erp/RecordDrawer";
 import { RecordRoute } from "@/components/erp/recordSurface";
 import { FormDialog } from "@/components/erp/FormDialog";
@@ -14,9 +14,11 @@ import { useRecord } from "@/hooks/useRecord";
 import { api } from "@/lib/api/admin";
 import { confirmAction } from "@/lib/confirm";
 import { addDaysIso, daysBetween, formatDate, formatDateTime, inr, todayIso } from "@/lib/format";
+import { laterText } from "@/lib/money";
 import { userRefLabel } from "@/lib/service";
 import { statusLabel } from "@/lib/status";
-import type { Connection, CustomerCard } from "@/types/vv";
+import { RechargedDialog } from "@/pages/recharge/Due";
+import type { Connection, CustomerCard, Recharge } from "@/types/vv";
 import { ConnectionDialog } from "./ConnectionDialog";
 
 const endsText = (k: Connection) => {
@@ -30,9 +32,13 @@ export default function CustomerDetail() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { canEdit, modules } = useAuth();
-  const { data: c, loading, error, setData } = useRecord<CustomerCard>("/admin/customers", id);
+  const { data: c, loading, error, setData, reload } = useRecord<CustomerCard>("/admin/customers", id);
+  const [done, setDone] = useState<Recharge | null>(null);
   const [dialog, setDialog] = useState<{ kind: "connection"; k?: Connection } | { kind: "leave"; k: Connection } | null>(null);
   const edit = canEdit("customers");
+  /** Paid, and somebody still has to recharge it in the portal. The first such month of a connection can be marked. */
+  const waits = (r: Recharge) => !!r.portal_due && !r.portal_done_at;
+  const firstWaiting = (r: Recharge) => waits(r) && !c?.recharges.some((x) => x.connection_id === r.connection_id && waits(x) && x.period_start < r.period_start);
   const has = (m: string) => !modules || modules.includes(m);
 
   // "Add connection" from the list lands here with the popup open.
@@ -75,6 +81,7 @@ export default function CustomerDetail() {
                 {edit && (k.status === "disconnected" || k.disconnect_on
                   ? <Button size="sm" variant="outline" onClick={() => void reconnect(k)}>{k.status === "disconnected" ? "Connect again" : "Not leaving"}</Button>
                   : k.status === "active" && <>{canEdit("shifting") && <Button size="sm" variant="outline" asChild><Link to={`/shifting/new?connection=${k.id}`}><ArrowLeftRight className="h-3.5 w-3.5" /> Shift</Link></Button>}<Button size="sm" variant="outline" onClick={() => setDialog({ kind: "leave", k })}><Unplug className="h-3.5 w-3.5" /> Disconnect</Button></>)}</>}>
+              {k.status === "active" && c.recharges.filter((r) => r.connection_id === k.id && firstWaiting(r)).map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/5 px-3 py-2 text-sm"><span>{r.portal_due! <= todayIso() ? "Recharge today: already paid" : `Paid already. Recharge in the portal on ${formatDate(r.portal_due)}`}, for {formatDate(r.period_start)} to {formatDate(r.period_end)}.</span>{canEdit("recharge_due") && <Button size="sm" variant="outline" onClick={() => setDone(r)}><CheckCircle2 className="h-3.5 w-3.5" /> Mark as recharged</Button>}</div>)}
               {k.disconnect_on && k.status === "active" && <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">Leaving on {formatDate(k.disconnect_on)}. Collect our items before that.</p>}
               <Facts cols={3} items={[
                 [userRefLabel(k.service), k.user_ref], ["Plan", k.plan_name], ["Amount", k.amount ? `${inr(k.amount)}${k.months > 1 ? ` for ${k.months} months` : ""}` : null],
@@ -88,9 +95,9 @@ export default function CustomerDetail() {
             <MiniTable rows={c.recharges} empty="No recharges yet" columns={[
               { label: "Period", render: (r) => `${formatDate(r.period_start)} to ${formatDate(r.period_end)}` },
               { label: "Plan", render: (r) => <>{r.plan_name || "—"}<small className="block text-xs text-muted-foreground">{r.service}</small></> },
-              { label: "Paid on", render: (r) => r.paid_on ? <>{formatDate(r.paid_on)}<small className="block text-xs text-muted-foreground">{r.paid_via === "online" ? "Online, to the provider" : "To us"}</small></> : r.carried ? "Carried to next month" : "—" },
+              { label: "Paid on", render: (r) => r.paid_on ? <>{formatDate(r.paid_on)}<small className="block text-xs text-muted-foreground">{r.paid_via === "online" ? "Online, to the provider" : "To us"}{waits(r) ? `, recharge on ${formatDate(r.portal_due)}` : ""}</small></> : r.carried ? <>Pay later<small className="block text-xs text-muted-foreground">{laterText(r)}</small></> : "—" },
               { label: "Amount", align: "right", render: (r) => inr(r.amount) },
-              { label: "Status", render: (r) => <StatusBadge value={r.status} /> },
+              { label: "Status", render: (r) => (r.carried && r.status === "unpaid" ? <StatusBadge value="later" className={r.pay_on && r.pay_on <= todayIso() ? "border-red-200 bg-red-50 text-red-600" : undefined} /> : <StatusBadge value={r.status} />) },
             ]} />
           </DrawerSection>
           <DrawerSection title="Tickets" icon={Ticket} aside={false}>
@@ -120,6 +127,7 @@ export default function CustomerDetail() {
         </>}
       </RecordDrawer>
       {dialog?.kind === "connection" && <ConnectionDialog customerId={id} connection={dialog.k} onClose={() => setDialog(null)} onSaved={setData} />}
+      {done && <RechargedDialog connectionId={done.connection_id} name={`${c?.name}, ${done.service} ${done.user_ref ?? ""}`} month={done} onClose={() => setDone(null)} onSaved={() => void reload()} />}
       {dialog?.kind === "leave" && <LeaveDialog k={dialog.k} onClose={() => setDialog(null)} onSaved={setData} />}
     </RecordRoute>
   );
@@ -129,7 +137,7 @@ function LeaveDialog({ k, onClose, onSaved }: { k: Connection; onClose: () => vo
   const [form, setForm] = useState({ disconnect_on: addDaysIso(todayIso(), 3) ?? "", reason: "" });
   return (
     <FormDialog open onOpenChange={(o) => !o && onClose()} title={`Disconnect ${k.service} ${k.user_ref ?? ""}`} size="sm" submitLabel="Save" description="With today's date it is disconnected now. With a later date it shows on the dashboard 3 days before, so our items are collected in time."
-      onSubmit={async ({ idempotencyKey }) => { const r = await api.post<CustomerCard>(`/admin/connections/${k.id}/disconnect`, form, { idempotencyKey }); onSaved(r.data); return r; }}>
+      onSubmit={async ({ idempotencyKey, confirmed }) => { const r = await api.post<CustomerCard>(`/admin/connections/${k.id}/disconnect`, { ...form, confirm: confirmed }, { idempotencyKey }); onSaved(r.data); return r; }}>
       <Field label="Disconnect on" required><DateInput value={form.disconnect_on} onChange={(disconnect_on) => setForm({ ...form, disconnect_on })} presets={["today", "tomorrow", "+7"]} /></Field>
       <Field label="Reason" required><Textarea rows={2} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></Field>
     </FormDialog>

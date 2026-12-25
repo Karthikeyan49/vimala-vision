@@ -20,7 +20,11 @@ export interface CustomerRow {
 
 export interface Recharge {
   id: number; connection_id: number; service: ServiceName; user_ref: string | null; plan_name: string; months: number; period_start: string; period_end: string;
-  amount: number; paid_amount: number; status: "unpaid" | "part" | "paid"; paid_on: string | null; paid_via: string; carried: boolean; note: string;
+  amount: number; paid_amount: number; status: "unpaid" | "part" | "paid"; paid_on: string | null; paid_via: string; note: string;
+  /** Pay later: recharged first, paid on `pay_on` (`pay_next`: with the next month, when the plan ends). */
+  carried: boolean; pay_on: string | null; pay_next: boolean;
+  /** Paid already: the day it has to be recharged in the portal, and who did it. */
+  portal_due: string | null; portal_done_at: string | null; portal_done_by: string;
 }
 
 export interface CustomerItem {
@@ -36,7 +40,7 @@ export interface CustomerCard {
   tickets: { id: number; ticket_number: string; kind: TicketKind; title: string; status: string; temp_fix: boolean; created_at: string; resolved_at: string | null; power_reading: string; staff: string | null }[];
 }
 
-export type TicketKind = "issue" | "collection" | "recovery" | "office";
+export type TicketKind = "issue" | "collection" | "recovery" | "office" | "recharge";
 export type TicketStatus = "new" | "assigned" | "accepted" | "fixed" | "closed" | "cancelled";
 
 export interface TicketRow {
@@ -47,9 +51,15 @@ export interface TicketRow {
   hub_id: number | null; hub_name: string | null; staff: { id: number; name: string; phone: string }[]; due_on: string | null; found: string; power_reading: string; cancel_reason: string;
   finish_lat: number | null; finish_lng: number | null;
   created_at: string; assigned_at: string | null; accepted_at: string | null; fixed_at: string | null; closed_at: string | null; raised_by: string; waiting_minutes: number;
+  /** Recharge now, pay later. No `pay_on`: with next month. */
+  recharge: { asked_by: string; plan_id: number | null; plan_name: string; months: number; amount: number; pay_on: string | null } | null;
 }
 
+export interface OpenMonth { recharge_id: number | null; service: string; user_ref: string | null; plan_name: string; period_start: string; period_end: string; left: number; amount: number; carried: boolean; pay_on: string | null; pay_next: boolean }
+
 export interface TicketDetail extends TicketRow {
+  /** On an open Collection ticket: every unpaid month, with the exact total. */
+  to_collect?: { due: number; months: number; lines: OpenMonth[] };
   photos: { id: number; type: "issue" | "power" | "other"; taken_at: string; by: string | null; removed: boolean; this_visit: boolean; size: number }[];
   asked: { id: number; indent_no: string; status: string; items: string | null }[];
   recovery: { id: number; label: string; make: string; mac: string; qty: number; recovered: boolean | null; reason: string; return_id: number | null; return_no: string | null; return_status: string | null }[];

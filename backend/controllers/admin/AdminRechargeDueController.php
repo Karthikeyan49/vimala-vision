@@ -53,7 +53,8 @@ class AdminRechargeDueController
                 (SELECT COUNT(*) $unpaid) AS months, (SELECT COALESCE(SUM(u.amount - u.paid_amount), 0) $unpaid) AS unpaid, $later AS later_on, (SELECT COALESCE(SUM(u.amount - u.paid_amount), 0) $unpaid AND u.carried = 1 AND u.pay_on <= CURDATE()) AS later_due,
                 (SELECT MAX(s.id) FROM tickets s WHERE s.connection_id = k.id AND s.kind = 'collection' AND s.status IN " . Tickets::OPEN . ") AS sent_id, (SELECT MAX(s.id) FROM tickets s WHERE s.connection_id = k.id AND s.kind = 'recharge' AND s.status IN " . Tickets::OPEN . ") AS asked_id,
                 pr.id AS pr_id, pr.period_start AS pr_start, pr.period_end AS pr_end, pr.portal_due, pr.amount - pr.paid_amount AS pr_left, pr.plan_name AS pr_plan, " . Connections::stateSql() . ' AS state', $w, $p,
-            ['name' => 'c.name', 'plan_end' => 'k.plan_end', 'area' => 'h.name', 'amount' => 'k.amount', 'due' => 'pr.portal_due', 'later' => 'later_on'], $tab === 'recharge' ? 'due' : ($tab === 'later' ? 'later' : 'plan_end'), 'asc');
+            // These two lists start with what is longest overdue.
+            ['name' => 'c.name', 'plan_end' => $tab === 'recharge' ? 'pr.portal_due' : ($tab === 'later' ? 'later_on' : 'k.plan_end'), 'area' => 'h.name', 'amount' => 'k.amount', 'due' => 'pr.portal_due', 'later' => 'later_on'], 'plan_end', 'asc');
         Response::paginated(array_map([self::class, 'format'], $rows), $page, 200, ['counts' => $counts]);
     }
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Clock, MapPin, Package, Pencil, Phone, Radio, RotateCcw, Router, Ticket, UsersRound } from "lucide-react";
+import { CalendarClock, Clock, IndianRupee, MapPin, Package, Pencil, Phone, Radio, RotateCcw, Router, Ticket, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { DrawerSection, Facts, MiniTable, RecordDrawer } from "@/components/erp/RecordDrawer";
 import { RecordRoute } from "@/components/erp/recordSurface";
@@ -22,7 +22,8 @@ import { api } from "@/lib/api/admin";
 import { errorMessage } from "@/lib/api/errors";
 import { askReason, confirmAction } from "@/lib/confirm";
 import { compressImage } from "@/lib/image";
-import { addDaysIso, daysBetween, formatDate, formatDateTime, formatQty, todayIso } from "@/lib/format";
+import { addDaysIso, daysBetween, formatDate, formatDateTime, formatQty, inr, todayIso } from "@/lib/format";
+import { laterText } from "@/lib/money";
 import { userRefLabel } from "@/lib/service";
 import { statusLabel } from "@/lib/status";
 import type { TicketDetail as T } from "@/types/vv";
@@ -31,6 +32,7 @@ import { TicketStatus, waitText } from "./ticketParts";
 const PHOTO = { issue: "Issue", power: "Power level", other: "Other" } as const;
 
 function steps(t: T): Step[] {
+  if (t.kind === "recharge") return [{ key: "new", title: "Asked for", detail: formatDateTime(t.created_at), state: "done" }, { key: "closed", title: "Recharged", detail: t.closed_at ? formatDateTime(t.closed_at) : undefined, state: t.status === "closed" ? "done" : t.status === "cancelled" ? "stopped" : "current" }];
   const words = t.kind === "recovery" ? ["Requested", "Assigned", "Collected", "Store received"] : t.kind === "collection" ? ["New", "Assigned", "Accepted", "Collected"] : ["New", "Assigned", "Accepted", t.kind === "office" ? "Done" : "Fixed", "Closed"];
   const order = t.kind === "recovery" ? ["new", "assigned", "fixed", "closed"] : t.kind === "collection" ? ["new", "assigned", "accepted", "closed"] : ["new", "assigned", "accepted", "fixed", "closed"];
   const when: Record<string, string | null> = { new: t.created_at, assigned: t.assigned_at, accepted: t.accepted_at, fixed: t.fixed_at, closed: t.closed_at ?? (t.kind === "collection" ? t.fixed_at : null) };
@@ -49,7 +51,7 @@ export default function TicketDetailPage() {
   const navigate = useNavigate();
   const { canEdit } = useAuth();
   const { data: t, loading, error, setData } = useRecord<T>("/admin/tickets", id);
-  const [dialog, setDialog] = useState<"assign" | "finish" | "note" | "items" | "recover" | null>(null);
+  const [dialog, setDialog] = useState<"assign" | "finish" | "note" | "items" | "recover" | "recharge" | null>(null);
   const [busy, setBusy] = useState(false);
   const edit = canEdit("tickets");
   const open = !!t && ["new", "assigned", "accepted"].includes(t.status);
@@ -63,6 +65,7 @@ export default function TicketDetailPage() {
   const reopen = async () => { const reason = await askReason({ title: "Open this ticket again?", submit: "Open again", body: "It goes back to the same people, marked urgent." }); if (reason) void act("reopen", { reason }); };
 
   const next = !t || !edit ? null
+    : t.kind === "recharge" ? (open ? <NextStepBanner step={{ title: "Recharge it in the provider's portal, then mark it here", detail: "The new month is given then, and stays unpaid until the customer pays.", action: null }} action={canEdit("recharge_due") && <Button size="sm" onClick={() => setDialog("recharge")}>Recharged</Button>} /> : null)
     : t.status === "new" ? <NextStepBanner step={{ title: "Give it to someone", detail: "One or two people. They get it on their phone.", action: null }} action={<Button size="sm" disabled={busy} onClick={() => setDialog("assign")}>Give to staff</Button>} />
     : t.kind === "collection" && open ? <NextStepBanner step={{ title: `${t.staff.map((s) => s.name).join(" and ")} collects it`, detail: "Or save the payment here when the customer pays at the office.", action: null }} action={canEdit("collections") && <Button size="sm" variant="outline" onClick={() => navigate(`/collections/new?connection=${t.connection_id}&ticket=${id}`)}>Collect payment</Button>} />
     : t.kind === "recovery" && open ? <NextStepBanner step={{ title: "Collect the items", detail: "Staff tick every item on their phone, or it is written here.", action: null }} action={<Button size="sm" variant="outline" onClick={() => setDialog("recover")}>Tick the items</Button>} />
@@ -87,11 +90,17 @@ export default function TicketDetailPage() {
           {["fixed", "closed"].includes(t.status) && ["issue", "office"].includes(t.kind) && <Button variant="outline" onClick={() => void reopen()}>Open again</Button>}
           {open && t.kind === "issue" && t.staff.length > 0 && <Button variant="outline" onClick={() => setDialog("items")}><Package className="h-4 w-4" /> Ask for items</Button>}
           {open && <Button variant="outline" onClick={() => navigate(`/tickets/${id}/edit`)}><Pencil className="h-4 w-4" /> Edit</Button>}
-          {open && <Button onClick={() => setDialog("assign")}><UsersRound className="h-4 w-4" /> {t.staff.length ? "Change staff" : "Give to staff"}</Button>}
+          {open && t.kind !== "recharge" && <Button onClick={() => setDialog("assign")}><UsersRound className="h-4 w-4" /> {t.staff.length ? "Change staff" : "Give to staff"}</Button>}
         </>}
         figures={t ? (t.kind === "recovery" ? [
           { label: "Items to collect", value: t.recovery.length, sub: "On the list", icon: Package }, { label: "Collected", value: t.recovery.filter((i) => i.recovered).length, sub: `${t.recovery.filter((i) => i.return_status && i.return_status !== "pending").length} received by the store`, icon: Package },
           { label: "Days left", value: !t.due_on ? "No date" : !open ? "Done" : daysBetween(todayIso(), t.due_on) ?? "—", sub: t.due_on ? `For ${formatDate(t.due_on)}` : "Set a date with Edit", icon: Clock, tone: open && t.due_on && t.due_on < todayIso() ? "warn" : "default" }, staffCard(t),
+        ] : t.recharge ? [
+          { label: "Amount", value: inr(t.recharge.amount), sub: "Paid later", icon: IndianRupee }, { label: "Pays", value: t.recharge.pay_on ? formatDate(t.recharge.pay_on) : "With next month", sub: t.recharge.pay_on ? "Promised day" : "When the new month ends", icon: CalendarClock },
+          { label: "Plan", value: t.recharge.plan_name || "—", sub: `${t.recharge.months} month${t.recharge.months === 1 ? "" : "s"}`, icon: Router }, { label: "Asked by", value: t.recharge.asked_by, sub: `Written down by ${t.raised_by}`, icon: UsersRound },
+        ] : t.to_collect ? [
+          { label: "To collect", value: inr(t.to_collect.due), sub: `${t.to_collect.months} month${t.to_collect.months === 1 ? "" : "s"}`, icon: IndianRupee }, staffCard(t),
+          { label: "Waiting time", value: waitText(t.waiting_minutes), sub: "Since the call", icon: Clock }, { label: "Plan ends", value: t.plan_end ? formatDate(t.plan_end) : "—", sub: t.plan_name || "No plan name", icon: CalendarClock },
         ] : [
           { label: "Waiting time", value: waitText(t.waiting_minutes), sub: open ? "Since the call" : "From call to finish", icon: Clock, tone: open && t.waiting_minutes > 1440 ? "warn" : "default" },
           staffCard(t),
@@ -103,18 +112,22 @@ export default function TicketDetailPage() {
           {t.status === "cancelled" && <p className="rounded-lg border bg-muted px-4 py-3 text-sm">Cancelled: {t.cancel_reason}</p>}
           <Pipeline title="Progress" label="Ticket progress" steps={steps(t)} />
           {t.kind === "recovery" && <DrawerSection title="Items to collect" aside={false}><MiniTable rows={t.recovery} empty="Nothing on the list" columns={[{ label: "Item", render: (i) => <>{i.label}{(i.make || i.mac) && <small className="block text-xs text-muted-foreground">{[i.make, i.mac].filter(Boolean).join(" ")}</small>}</> }, { label: "Result", render: (i) => (i.recovered === null ? <span className="text-muted-foreground">Not answered yet</span> : i.recovered ? <StatusBadge value="received" label="Recovered" /> : <StatusBadge value="inactive" label="Not recovered" />) }, { label: "Store", render: (i) => (i.recovered === false ? i.reason : i.return_status ? <StatusBadge value={i.return_status} label={i.return_status === "pending" ? "Not received yet" : undefined} /> : "—") }]} /></DrawerSection>}
+          {t.to_collect && <DrawerSection title="To collect" icon={IndianRupee} aside={false}><MiniTable rows={t.to_collect.lines.map((l) => ({ id: l.recharge_id ?? 0, ...l }))} empty="Nothing is to be collected" footer={[{ label: "Total", value: inr(t.to_collect.due), strong: true }]} columns={[
+            { label: "Period", render: (l) => <>{formatDate(l.period_start)} to {formatDate(l.period_end)}<small className="block text-xs text-muted-foreground">{l.service} {l.plan_name}</small></> },
+            { label: "", render: (l) => (l.carried ? <><StatusBadge value="later" /><small className="mt-0.5 block text-xs text-muted-foreground">{laterText(l)}</small></> : l.recharge_id === null ? <StatusBadge value="new" label="New month" /> : <StatusBadge value="unpaid" />) },
+            { label: "Amount", align: "right", render: (l) => inr(l.left) }]} /></DrawerSection>}
           {["issue", "office"].includes(t.kind) && (
             <DrawerSection title="Photos" aside={false} action={edit && open && <AddPhoto id={id} onSaved={setData} />}>
               {t.photos.length ? <div className="flex flex-wrap gap-4">{t.photos.map((p) => <PhotoTile key={p.id} path={`/admin/tickets/${id}/photos/${p.id}`} label={PHOTO[p.type]} removed={p.removed} note={`${formatDateTime(p.taken_at)}${p.by ? ` · ${p.by}` : ""}`} />)}</div>
                 : <p className="text-sm text-muted-foreground">{t.kind === "issue" ? "No photos yet. The issue and the power level are both needed to finish." : "No photos"}</p>}
             </DrawerSection>
           )}
-          <DrawerSection title="Materials" icon={Package} aside={false}>
+          {!["recharge", "collection"].includes(t.kind) && <DrawerSection title="Materials" icon={Package} aside={false}>
             <MiniTable rows={[...t.asked.map((a) => ({ id: `a${a.id}`, name: a.items ?? "", detail: a.indent_no, qty: 0, uom: "", status: "requested" })), ...t.items.filter((i) => i.direction === "returned" && t.kind !== "recovery").map((i) => ({ id: `i${i.id}`, name: i.item_name, detail: [i.make, i.mac].filter(Boolean).join(" "), qty: Number(i.qty), uom: i.uom, status: "taken" })), ...t.materials.map((m) => ({ id: `m${m.id}`, name: m.name, detail: [m.mac, m.by_name].filter(Boolean).join(" · "), qty: Number(m.qty), uom: m.uom, status: m.status }))]} empty="No materials on this ticket"
               columns={[{ label: "Item", render: (m) => <>{m.name}{m.detail && <small className="block text-xs text-muted-foreground">{m.detail}</small>}</> }, { label: "Quantity", align: "right", render: (m) => (m.qty ? `${formatQty(m.qty)} ${m.uom}` : "—") }, { label: "Status", render: (m) => <StatusBadge value={m.status} label={({ approved: "Used", pending: "Waiting for the store", requested: "Asked from the store", taken: "Taken back" } as Record<string, string>)[m.status]} /> }]} />
-          </DrawerSection>
+          </DrawerSection>}
           <Facts title="Details" cols={2} items={[
-            ["Problem", t.problem], ["Date", t.due_on ? formatDate(t.due_on) : null], ["What was wrong", t.found], ["Power reading", t.power_reading], ["Installation address", t.address], ["Area", t.hub_name], ["Make", t.make], ["MAC", t.mac], ["Plan", t.plan_name], ["Plan ends", t.plan_end ? formatDate(t.plan_end) : null],
+            ["Problem", t.problem], [t.kind === "recharge" ? "Recharge on" : "Date", t.due_on ? formatDate(t.due_on) : null], [t.kind === "issue" ? "What was wrong" : "Result", t.found], ["Power reading", t.power_reading], ["Installation address", t.address], ["Area", t.hub_name], ["Make", t.make], ["MAC", t.mac], ["Plan", t.plan_name], ["Plan ends", t.plan_end ? formatDate(t.plan_end) : null],
             ["Finished at", t.finish_lat !== null ? <a key="f" className="text-primary hover:underline" target="_blank" rel="noreferrer" href={mapsLink({ latitude: t.finish_lat, longitude: t.finish_lng })}>Open map</a> : null],
           ]} />
           {t.note && <DrawerSection title="Notes"><p className="whitespace-pre-wrap text-sm">{t.note}</p></DrawerSection>}
@@ -127,6 +140,7 @@ export default function TicketDetailPage() {
       {t && dialog === "finish" && <FinishDialog t={t} onClose={() => setDialog(null)} onSaved={setData} />}
       {t && dialog === "items" && <AskItemsDialog id={id} onClose={() => setDialog(null)} onSaved={setData} />}
       {t && dialog === "recover" && <RecoverDialog t={t} onClose={() => setDialog(null)} onSaved={setData} />}
+      {t && dialog === "recharge" && <RechargeDialog t={t} onClose={() => setDialog(null)} onSaved={setData} />}
       {t && dialog === "note" && <NoteDialog id={id} onClose={() => setDialog(null)} onSaved={setData} />}
     </RecordRoute>
   );
@@ -163,6 +177,19 @@ function RecoverDialog({ t, onClose, onSaved }: { t: T; onClose: () => void; onS
           {say[i.id].recovered === false && <Input aria-label={`Reason for ${i.label}`} placeholder="Reason" value={say[i.id].reason} onChange={(e) => set(i.id, { reason: e.target.value })} />}
           {say[i.id].recovered && !i.mac && /ont|router/i.test(i.label) && <Input aria-label={`MAC of ${i.label}`} placeholder="MAC on it" value={say[i.id].mac} onChange={(e) => set(i.id, { mac: e.target.value.toUpperCase() })} />}
         </li>))}</ul>
+    </FormDialog>
+  );
+}
+
+/** The office recharged it in the portal: the month is given now, unpaid. */
+function RechargeDialog({ t, onClose, onSaved }: { t: T; onClose: () => void; onSaved: (t: T) => void }) {
+  const [form, setForm] = useState({ recharged_on: todayIso(), period_end: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  return (
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Recharged in the portal" size="sm" submitLabel="Mark as recharged" onFieldErrors={setErrors} description={`${t.customer_name}, ${t.service} ${t.user_ref ?? ""}. ${t.recharge ? inr(t.recharge.amount) : ""} stays unpaid until the customer pays.`}
+      onSubmit={async ({ idempotencyKey }) => { setErrors({}); const r = await api.post<T>(`/admin/tickets/${t.id}/finish`, form, { idempotencyKey }); onSaved(r.data); return r; }}>
+      <Field label="Recharged on" required error={errors.recharged_on}><DateInput value={form.recharged_on} onChange={(recharged_on) => setForm({ ...form, recharged_on })} max={todayIso()} presets={["today", "yesterday"]} /></Field>
+      <Field label="New end date in the portal" error={errors.period_end} hint="Left empty: worked out from the plan"><DateInput value={form.period_end} onChange={(period_end) => setForm({ ...form, period_end })} /></Field>
     </FormDialog>
   );
 }

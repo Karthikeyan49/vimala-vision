@@ -22,7 +22,7 @@ import { formatDate, formatDateTime, inr } from "@/lib/format";
 import { uploadStatus, type UploadRow } from "./Uploads";
 
 interface Detail extends UploadRow { applied_before: string | null; can_undo: boolean }
-interface Row { id: number; row_no: number; kind: string; user_ref: string; name: string; note: string; customer_id: number | null; skip: boolean; unpaid: boolean; phone: string; plan: string; amount: number | null; plan_end: string | null; address: string }
+interface Row { id: number; row_no: number; kind: string; user_ref: string; name: string; note: string; customer_id: number | null; skip: boolean; unpaid: boolean; /** Recharged now, and paid with a bill before. */ paid_before: boolean; phone: string; plan: string; amount: number | null; plan_end: string | null; address: string }
 const TABS = [["new", "New"], ["recharged", "Recharged"], ["changed", "Changed"], ["expired", "Expired"], ["not_matched", "Not matched"], ["check", "To check"], ["missing", "Not in the file"]] as const;
 const WILL = ["new", "recharged", "changed"];
 
@@ -68,7 +68,7 @@ function Rows({ u, edit }: { u: Detail; edit: boolean }) {
       <ListTabs ariaLabel="Rows" value={kind} onValueChange={(v) => list.setFilter("kind", v)} tabs={TABS.map(([value, label]) => ({ value, label, count: u.counts[value] ?? 0 }))}
         action={<ListExport list={list} spec={{ key: `upload-${kind}`, title: "Upload rows", columns: [["row", "Row", (r) => r.row_no || ""], ["ref", "User ID", (r) => r.user_ref], ["name", "Name", (r) => r.name], ["phone", "Mobile", (r) => r.phone], ["end", "Plan ends", (r) => formatDate(r.plan_end)], ["note", "What", (r) => r.note]] }} />} />
       <ListShell list={list} searchPlaceholder="User ID or name…" itemLabel="rows" empty="No rows of this kind" rowLabel={(r) => r.user_ref || `Row ${r.row_no}`} rowClassName={(r) => (r.skip ? "opacity-50" : "")}
-        rowActions={edit && WILL.includes(kind) ? (r) => <><DropdownMenuItem onSelect={() => void save(r, { skip: !r.skip })}>{r.skip ? "Take it in again" : "Leave this row out"}</DropdownMenuItem>{r.kind === "recharged" && <DropdownMenuItem onSelect={() => void save(r, { unpaid: !r.unpaid })}>{r.unpaid ? "The customer paid online" : "Still to be collected"}</DropdownMenuItem>}</> : undefined}
+        rowActions={edit && WILL.includes(kind) ? (r) => <><DropdownMenuItem onSelect={() => void save(r, { skip: !r.skip })}>{r.skip ? "Take it in again" : "Leave this row out"}</DropdownMenuItem>{r.kind === "recharged" && !r.paid_before && <DropdownMenuItem onSelect={() => void save(r, { unpaid: !r.unpaid })}>{r.unpaid ? "The customer paid online" : "Still to be collected"}</DropdownMenuItem>}</> : undefined}
         onRowClick={(r) => { if (r.customer_id) navigate(`/customers/${r.customer_id}`); }}
         columns={[
           { key: "ref", label: "User ID", sortKey: "user_ref", render: (r) => <><span className="font-medium text-foreground">{r.user_ref || "—"}</span>{r.row_no > 0 && <small className="block text-xs text-muted-foreground">Row {r.row_no}</small>}</> },
