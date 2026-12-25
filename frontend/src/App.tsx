@@ -19,84 +19,75 @@ import { VersionWatcher } from "@/components/VersionWatcher";
 import NotFound from "./pages/NotFound";
 import { NotBuilt } from "@/components/NotBuilt";
 
-// Core
-const Dashboard    = lazy(() => import("./pages/dashboard/Dashboard"));
-const SettingsPage = lazy(() => import("./pages/Settings"));
-const Login        = lazy(() => import("./pages/Login"));
-// Reached from the Headset icon in the header, not from a module.
-const Contact      = lazy(() => import("./pages/Contact"));
-const MyProfile    = lazy(() => import("./pages/MyProfile"));
+/** A page, loaded when it is first opened. `name` picks one of several pages kept in the same file. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a page takes no props
+const page = <M extends Record<string, any>>(load: () => Promise<M>, name: keyof M & string = "default") => lazy(() => load().then((m) => ({ default: m[name] as React.ComponentType })));
 
-// CRM — req.md §1
-const Customers      = lazy(() => import("./pages/customers/Customers"));
-const InactiveCustomers = lazy(() => import("./pages/customers/InactiveCustomers"));
-const CustomerForm   = lazy(() => import("./pages/customers/CustomerForm"));
-const CustomerDetail = lazy(() => import("./pages/customers/CustomerDetail"));
+const Dashboard = page(() => import("./pages/dashboard/Dashboard"));
+const Login = page(() => import("./pages/Login"));
+const Contact = page(() => import("./pages/Contact"));
+const MyProfile = page(() => import("./pages/MyProfile"));
 
-// Operations — req.md §2, §9
-const Tickets      = lazy(() => import("./pages/tickets/Tickets"));
-const TicketDetail = lazy(() => import("./pages/tickets/TicketDetail"));
-const InventoryItemsPage = lazy(() => import("./pages/InventoryItemsPage"));
-const InventoryItemForm = lazy(() => import("./pages/InventoryItemForm"));
-const MachineFormPage = lazy(() => import("./pages/MachineFormPage"));
-const StockFormPage = lazy(() => import("./pages/StockFormPage"));
-const InventoryStock = lazy(() => import("./pages/InventoryStock"));
-const ServiceCases = lazy(() => import("./pages/ServiceCases"));
-const ServiceCaseDetail = lazy(() => import("./pages/ServiceCaseDetail"));
-const InventoryAssets = lazy(() => import("./pages/InventoryAssets"));
-const SalesPage      = lazy(() => import("./pages/Sales"));
-const SalesOrderDetail = lazy(() => import("./pages/SalesOrderDetail"));
-const SalesOrderForm = lazy(() => import("./pages/SalesOrderForm"));
-const CustomerDues   = lazy(() => import("./pages/CustomerDues"));
-const CustomerDuesDetail = lazy(() => import("./pages/CustomerDuesDetail"));
-const LeaveRegister  = lazy(() => import("./pages/LeaveRegister"));
-const WorkBoard = lazy(() => import("./pages/tickets/WorkBoard"));
-const TicketFormPage = lazy(() => import("./pages/tickets/TicketForm"));
-const Areas        = lazy(() => import("./pages/areas/Areas"));
-const AreaDetail   = lazy(() => import("./pages/areas/Areas").then((m) => ({ default: m.AreaDetailPage })));
-const AreaForm     = lazy(() => import("./pages/areas/Areas").then((m) => ({ default: m.AreaFormPage })));
+// Customers
+const Customers = page(() => import("./pages/customers/Customers"));
+const InactiveCustomers = page(() => import("./pages/customers/InactiveCustomers"));
+const CustomerForm = page(() => import("./pages/customers/CustomerForm"));
+const CustomerDetail = page(() => import("./pages/customers/CustomerDetail"));
 
-// Inventory — req.md §6, §7
-// The Machines list page is gone — it split into Assets and Stock. The module
-// still exports MachineForm, which both of those and MachineDetail use.
-const MachineDetail    = lazy(() => import("./pages/MachineDetail"));
-const InventoryItemDetail = lazy(() => import("./pages/InventoryItemDetail"));
-const InventoryDashboard = lazy(() => import("./pages/InventoryDashboard"));
-const PurchaseRequests = lazy(() => import("./pages/PurchaseRequests"));
-const PurchaseOrders = lazy(() => import("./pages/PurchaseOrders"));
-const MaterialApprovals = lazy(() => import("./pages/MaterialApprovals"));
-const Vendors        = lazy(() => import("./pages/Vendors"));
-const VendorForm = lazy(() => import("./pages/VendorForm"));
-const VendorDetail   = lazy(() => import("./pages/VendorDetail"));
-const PurchaseRequestForm = lazy(() => import("./pages/PurchaseRequestForm"));
-const PurchaseRequestDetail = lazy(() => import("./pages/PurchaseRequestDetail"));
-const Products         = lazy(() => import("./pages/Products"));
-const ProductForm      = lazy(() => import("./pages/ProductForm"));
-const ProductDetail    = lazy(() => import("./pages/ProductDetail"));
+// Tickets
+const Tickets = page(() => import("./pages/tickets/Tickets"));
+const TicketDetail = page(() => import("./pages/tickets/TicketDetail"));
+const TicketForm = page(() => import("./pages/tickets/TicketForm"));
+const WorkBoard = page(() => import("./pages/tickets/WorkBoard"));
+const Areas = page(() => import("./pages/areas/Areas"));
+const AreaDetail = page(() => import("./pages/areas/Areas"), "AreaDetailPage");
+const AreaForm = page(() => import("./pages/areas/Areas"), "AreaFormPage");
 
 // Recharge
-const Plans = lazy(() => import("./pages/recharge/Plans"));
-const Lists = lazy(() => import("./pages/settings/Lists"));
+const Plans = page(() => import("./pages/recharge/Plans"));
 
-// Field Team — req.md §3
-const Employees  = lazy(() => import("./pages/Employees"));
+// Store
+const Items = page(() => import("./pages/store/Items"));
+const ItemForm = page(() => import("./pages/store/Items"), "ItemFormPage");
+const ItemDetail = page(() => import("./pages/store/Items"), "ItemDetailPage");
+const Stock = page(() => import("./pages/store/Stock"));
+const PurchaseOrders = page(() => import("./pages/store/Purchases"));
+const PurchaseRequests = page(() => import("./pages/store/Purchases"), "PurchaseRequests");
+const PurchaseForm = page(() => import("./pages/store/PurchaseForm"));
+const PurchaseDetail = page(() => import("./pages/store/PurchaseDetail"));
+const GoodsReceipts = page(() => import("./pages/store/GoodsReceipt"));
+const GoodsReceiptForm = page(() => import("./pages/store/GoodsReceipt"), "GoodsReceiptForm");
+const GoodsReceiptDetail = page(() => import("./pages/store/GoodsReceipt"), "GoodsReceiptDetailPage");
+const Suppliers = page(() => import("./pages/store/Suppliers"));
+const SupplierForm = page(() => import("./pages/store/Suppliers"), "SupplierFormPage");
+const SupplierDetail = page(() => import("./pages/store/Suppliers"), "SupplierDetailPage");
+const Sales = page(() => import("./pages/store/Sales"));
+const SaleForm = page(() => import("./pages/store/Sales"), "SaleForm");
+const SaleDetail = page(() => import("./pages/store/Sales"), "SaleDetail");
+const CustomerDues = page(() => import("./pages/store/Dues"));
+const CustomerDuesDetail = page(() => import("./pages/store/Dues"), "CustomerDuesDetail");
+const InventoryAssets = lazy(() => import("./pages/InventoryAssets"));
+const MachineFormPage = lazy(() => import("./pages/MachineFormPage"));
+const MachineDetail = lazy(() => import("./pages/MachineDetail"));
+const InventoryDashboard = lazy(() => import("./pages/InventoryDashboard"));
+const MaterialApprovals = lazy(() => import("./pages/MaterialApprovals"));
+
+// Staff
+const Employees = lazy(() => import("./pages/Employees"));
 const EmployeeFormPage = lazy(() => import("./pages/Employees").then((module) => ({ default: module.EmployeeFormPage })));
 const EmployeeDetail = lazy(() => import("./pages/EmployeeDetail"));
-// JobVisits / JobVisitDetail are deliberately not routed. The owner asked for
-// the Job Visits page to be folded into the ticket — a visit is evidence
-// attached to a ticket, not a record with a screen of its own — so approving or
-// sending back the proof photo happens on TicketDetail instead.
-// HR — the daily register, distinct from the §3.1 per-ticket GPS session.
+const LeaveRegister = lazy(() => import("./pages/LeaveRegister"));
 const HrAttendance = lazy(() => import("./pages/HrAttendance"));
 const HrAttendanceDetail = lazy(() => import("./pages/HrAttendanceDetail"));
 
-// Intelligence — req.md §10
 const Reports = lazy(() => import("./pages/Reports"));
 
-// System — req.md §5.1
+// Settings
+const SettingsPage = lazy(() => import("./pages/Settings"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
+const Lists = page(() => import("./pages/settings/Lists"));
 
-// Field Technician portal — req.md §3 / §5.1
+// The technician's phone
 const TechJobs      = lazy(() => import("./pages/tech/TechJobs"));
 const TechJobDetail = lazy(() => import("./pages/tech/TechJobDetail"));
 const TechMachines  = lazy(() => import("./pages/tech/TechMachines"));
@@ -192,6 +183,27 @@ function RoleRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** Every page of the office side: its address, and the page. Who may open it is decided in lib/navigation.ts and on the server. */
+const PAGES: [path: string, page: React.ComponentType][] = [
+  ["/customers", Customers], ["/customers/new", CustomerForm], ["/customers/:id/edit", CustomerForm], ["/customers/:id", CustomerDetail],
+  ["/inactive-customers", InactiveCustomers],
+  ["/tickets", Tickets], ["/tickets/new", TicketForm], ["/tickets/:id/edit", TicketForm], ["/tickets/:id", TicketDetail], ["/work-board", WorkBoard],
+  ["/areas", Areas], ["/areas/new", AreaForm], ["/areas/:id/edit", AreaForm], ["/areas/:id", AreaDetail],
+  ["/plans", Plans],
+  ["/inventory/items", Items], ["/inventory/items/new", ItemForm], ["/inventory/items/:id/edit", ItemForm], ["/inventory/items/:id", ItemDetail],
+  ["/inventory/stock", Stock], ["/inventory/dashboard", InventoryDashboard], ["/inventory/material-approvals", MaterialApprovals],
+  ["/inventory/assets", InventoryAssets], ["/inventory/assets/new", MachineFormPage], ["/machines/:id", MachineDetail],
+  ["/inventory/purchases", PurchaseOrders], ["/inventory/purchases/new", PurchaseForm], ["/inventory/purchases/:id/edit", PurchaseForm], ["/inventory/purchases/:id/confirm", PurchaseForm], ["/inventory/purchases/:id", PurchaseDetail],
+  ["/purchase-requests", PurchaseRequests], ["/purchase-requests/new", PurchaseForm], ["/purchase-requests/:id/edit", PurchaseForm], ["/purchase-requests/:id", PurchaseDetail],
+  ["/goods-receipt", GoodsReceipts], ["/goods-receipt/new", GoodsReceiptForm], ["/goods-receipt/:id", GoodsReceiptDetail],
+  ["/vendors", Suppliers], ["/vendors/new", SupplierForm], ["/vendors/:id/edit", SupplierForm], ["/vendors/:id", SupplierDetail],
+  ["/sales", Sales], ["/sales/new", SaleForm], ["/sales/dues", CustomerDues], ["/sales/dues/:id", CustomerDuesDetail], ["/sales/:id/edit", SaleForm], ["/sales/:id", SaleDetail],
+  ["/employees", Employees], ["/employees/new", EmployeeFormPage], ["/employees/:id/edit", EmployeeFormPage], ["/employees/:id", EmployeeDetail],
+  ["/hr/attendance", HrAttendance], ["/hr/attendance/new", HrAttendance], ["/hr/attendance/:id", HrAttendanceDetail], ["/hr/leave", LeaveRegister],
+  ["/reports", Reports], ["/settings", SettingsPage], ["/user-management", UserManagement], ["/lists", Lists],
+  ["/contact", Contact], ["/profile", MyProfile],
+];
+
 function ProtectedRoutes() {
   const { isAuthenticated, loading, staffRole } = useAuth();
 
@@ -218,124 +230,16 @@ function ProtectedRoutes() {
       <Suspense fallback={<PageLoader />}>
         <RoleRoute>
         <Routes>
-          <Route path="/"                     element={<Dashboard />} />
-          {/* CRM — §1 */}
-          <Route path="/customers"            element={<Customers />} />
-          <Route path="/inactive-customers"   element={<InactiveCustomers />} />
-          {/* /new before /:id — otherwise "new" is captured as an id. */}
-          <Route path="/customers/new"        element={<CustomerForm />} />
-          <Route path="/customers/:id/edit"   element={<CustomerForm />} />
-          <Route path="/customers/:id"        element={<CustomerDetail />} />
-          {/* Operations — §2 / §9 */}
-          <Route path="/tickets"              element={<Tickets />} />
-          <Route path="/work-board"           element={<WorkBoard />} />
-          {/* Job material waiting for the inventory manager (migration 208).
-              The old Operations path forwards, for bookmarks. */}
-          <Route path="/inventory/material-approvals" element={<MaterialApprovals />} />
-          <Route path="/tickets/materials"    element={<Navigate to="/inventory/material-approvals" replace />} />
-          {/* /new before /:id — otherwise "new" is captured as a ticket id. */}
-          <Route path="/tickets/new"          element={<TicketFormPage />} />
-          <Route path="/tickets/:id/edit"     element={<TicketFormPage />} />
-          <Route path="/tickets/:id"          element={<TicketDetail />} />
-          <Route path="/areas"                element={<Areas />} />
-          <Route path="/areas/new"            element={<AreaForm />} />
-          <Route path="/areas/:id/edit"       element={<AreaForm />} />
-          <Route path="/areas/:id"            element={<AreaDetail />} />
-          {/* Inventory — §6 / §7 */}
-          {/* Kept as a redirect rather than deleted: the dashboard, the tab
-              strip and anybody's bookmarks still point here, and a 404 is a
-              worse answer than the page that replaced it. */}
-          <Route path="/machines"             element={<Navigate to="/inventory/assets" replace />} />
-          {/* An item is a kind plus a reference: a product id for stock, the
-              group name for an asset or a vehicle, which is what the Items
-              list groups by. */}
-          <Route path="/inventory/items/:kind/:ref" element={<InventoryItemDetail />} />
-          <Route path="/machines/:id"         element={<MachineDetail />} />
-          {/* §8 — Inventory grouped by the question being asked. Both are
-              frontend groupings over endpoints that already exist, so the
-              permission modules resolve exactly as before. */}
-          <Route path="/inventory/dashboard"  element={<InventoryDashboard />} />
-          {/* Purchase ORDERS (migration 207): the to-confirm queue, confirmed
-              orders, a direct order, confirming a request, editing an order.
-              Static before dynamic. The detail page is shared with requests —
-              it shows what the record's stage allows. */}
-          <Route path="/inventory/purchases"             element={<PurchaseOrders />} />
-          <Route path="/inventory/purchases/new"         element={<PurchaseRequestForm />} />
-          <Route path="/inventory/purchases/:id/confirm" element={<PurchaseRequestForm />} />
-          <Route path="/inventory/purchases/:id/edit"    element={<PurchaseRequestForm />} />
-          <Route path="/inventory/purchases/:id"         element={<PurchaseRequestDetail />} />
-          {/* The catalogue every purchase line names — see InventoryItemsPage. */}
-          <Route path="/inventory/items"      element={<InventoryItemsPage />} />
-          {/* Adding and editing an item are both a page, not a popup over the
-              list — see InventoryItemForm. The edit path carries the kind
-              because the three ids come from three different sequences. */}
-          <Route path="/inventory/items/new"           element={<InventoryItemForm />} />
-          <Route path="/inventory/items/:kind/:id/edit" element={<InventoryItemForm />} />
-          <Route path="/inventory/stock"      element={<InventoryStock />} />
-          {/* Stock adds quantity to an existing item; it does not create an
-              item definition or pretend a purchase exists. */}
-          <Route path="/inventory/stock/new"  element={<StockFormPage />} />
-          {/* Returns & Service — a sold unit back, out to service and home (migration 204). */}
-          <Route path="/inventory/service"     element={<ServiceCases />} />
-          <Route path="/inventory/service/:id" element={<ServiceCaseDetail />} />
-          <Route path="/inventory/assets"     element={<InventoryAssets />} />
-          <Route path="/inventory/assets/new" element={<MachineFormPage />} />
-          <Route path="/sales"                element={<SalesPage />} />
-          <Route path="/sales/new"            element={<SalesOrderForm />} />
-          <Route path="/sales/:id/edit"       element={<SalesOrderForm />} />
-          <Route path="/sales/dues"           element={<CustomerDues />} />
-          <Route path="/sales/dues/:id"       element={<CustomerDuesDetail />} />
-          <Route path="/sales/:id"            element={<SalesOrderDetail />} />
-          <Route path="/purchase-requests"    element={<PurchaseRequests />} />
-          {/* Migration 156 — who the business buys from. Both create and edit are
-          the same dialog: a vendor is small, and the purchase form opens
-              that dialog inline when a bill arrives from somebody new. */}
-          <Route path="/vendors"              element={<Vendors />} />
-          {/* /new above /:id — "new" would otherwise be read as an id. */}
-          <Route path="/vendors/new"          element={<VendorForm />} />
-          <Route path="/vendors/:id/edit"     element={<VendorForm />} />
-          <Route path="/vendors/:id"          element={<VendorDetail />} />
-          {/* A purchase is a table of line items, so it gets a page.
-              Static before dynamic — /new must not be read as an id. */}
-          <Route path="/purchase-requests/new"      element={<PurchaseRequestForm />} />
-          <Route path="/purchase-requests/:id/edit" element={<PurchaseRequestForm />} />
-          <Route path="/purchase-requests/:id" element={<PurchaseRequestDetail />} />
-          <Route path="/products"             element={<Products />} />
-          {/* /new above /:id — "new" would otherwise be read as an id. */}
-          <Route path="/products/new"         element={<ProductForm />} />
-          <Route path="/products/:id/edit"    element={<ProductForm />} />
-          <Route path="/products/:id"         element={<ProductDetail />} />
-          <Route path="/plans"                element={<Plans />} />
-          <Route path="/lists"                element={<Lists />} />
-          {/* Field Team — §3 */}
-          <Route path="/employees"            element={<Employees />} />
-          <Route path="/employees/new"        element={<EmployeeFormPage />} />
-          <Route path="/employees/:id/edit"   element={<EmployeeFormPage />} />
-          <Route path="/employees/:id"        element={<EmployeeDetail />} />
-          {/* Human Resources */}
-          <Route path="/hr/attendance"        element={<HrAttendance />} />
-          <Route path="/hr/attendance/new"    element={<HrAttendance />} />
-          <Route path="/hr/leave"             element={<LeaveRegister />} />
-          <Route path="/hr/attendance/:id"    element={<HrAttendanceDetail />} />
-          {/* Bookmarks from before the split — /attendance meant job visits. */}
-          {/* Visit evidence moved onto the ticket, so old /attendance links land there. */}
-          <Route path="/attendance"           element={<Navigate to="/tickets" replace />} />
-          {/* Intelligence — §10 */}
-          <Route path="/reports"              element={<Reports />} />
-          {/* /tech/* is handled by TechRoutes for a technician, and there is
-              nothing for anybody else to land on. */}
-          <Route path="/tech/*"               element={<Navigate to="/" replace />} />
-          {/* System — §5.1 */}
-          <Route path="/user-management"      element={<UserManagement />} />
-          <Route path="/settings"             element={<SettingsPage />} />
-          <Route path="/contact"              element={<Contact />} />
+          <Route path="/" element={<Dashboard />} />
+          {/* A page's own address (/new) stands above /:id, or "new" would be read as a number. */}
+          {PAGES.map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
+          {/* Old addresses, kept for bookmarks. */}
+          <Route path="/machines" element={<Navigate to="/inventory/assets" replace />} />
+          <Route path="/tech/*" element={<Navigate to="/" replace />} />
           {/* On the menu, not built yet. */}
           {sections.flatMap((s) => s.items).filter((i) => i.notBuilt).map((i) => (
             <Route key={i.url} path={`${i.url}/*`} element={<NotBuilt title={i.title} />} />
           ))}
-          {/* Your own account. Outside the module map on purpose — everybody
-              signed in has exactly one, including somebody granted nothing. */}
-          <Route path="/profile"              element={<MyProfile />} />
           <Route path="*"                     element={<NotFound />} />
         </Routes>
         </RoleRoute>
@@ -351,16 +255,6 @@ function LoginRoute() {
   return <Login />;
 }
 
-/*
- * No QueryClientProvider.
- *
- * Every module page fetches with useEffect + useState (§11), and `apiFetch`
- * carries the caching react-query used to provide here: GET responses are held
- * ~60s, in-flight requests are deduped, and any write clears the whole cache.
- * The provider was the last reference to @tanstack/react-query in the app, so
- * keeping it would ship the library to every visitor to configure a cache
- * nothing reads.
- */
 /**
  * Everything that used to sit inside <BrowserRouter>, unchanged.
  *

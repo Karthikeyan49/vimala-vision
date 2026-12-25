@@ -46,12 +46,13 @@ class AdminMptvGoodsReceiptController
     {
         $tenantId = Database::tenantId();
 
-        $columns = 'gr.*, pr.pr_number, pr.bill_no, e.name AS received_by_name,
+        $columns = 'gr.*, pr.pr_number, pr.po_number, pr.bill_no, v.name AS vendor_name, e.name AS received_by_name,
                     (SELECT COUNT(*) FROM mptv_goods_receipt_lines gl
                       WHERE gl.goods_receipt_id = gr.id) AS line_count';
 
         $sql = 'FROM mptv_goods_receipts gr
                   LEFT JOIN purchase_requests pr ON pr.id = gr.purchase_request_id AND pr.tenant_id = gr.tenant_id
+                  LEFT JOIN mptv_vendors v ON v.id = pr.vendor_id
                   LEFT JOIN employees e ON e.id = gr.received_by AND e.tenant_id = gr.tenant_id
                  WHERE gr.tenant_id = ?';
         $params = [$tenantId];
@@ -64,12 +65,13 @@ class AdminMptvGoodsReceiptController
             $sql .= ' AND gr.status = ?';
             $params[] = (string)$s;
         }
+        if ($v = (int)$request->query('vendor_id', 0)) { $sql .= ' AND pr.vendor_id = ?'; $params[] = $v; }
         if ($f = $request->query('from')) { $sql .= ' AND gr.received_on >= ?'; $params[] = (string)$f; }
         if ($t = $request->query('to'))   { $sql .= ' AND gr.received_on <= ?'; $params[] = (string)$t; }
         if ($q = $request->query('search')) {
-            $sql .= ' AND (gr.grn_number LIKE ? OR pr.pr_number LIKE ? OR gr.notes LIKE ?)';
+            $sql .= ' AND (gr.grn_number LIKE ? OR pr.po_number LIKE ? OR gr.supplier_bill_no LIKE ? OR v.name LIKE ?)';
             $like = '%' . $q . '%';
-            for ($i = 0; $i < 3; $i++) $params[] = $like;
+            for ($i = 0; $i < 4; $i++) $params[] = $like;
         }
 
         // Newest delivery first. The default must be a key in SORTABLE.
@@ -84,9 +86,10 @@ class AdminMptvGoodsReceiptController
         $tenantId = Database::tenantId();
 
         $row = Database::fetch(
-            'SELECT gr.*, pr.pr_number, pr.bill_no, e.name AS received_by_name
+            'SELECT gr.*, pr.pr_number, pr.po_number, pr.bill_no, v.name AS vendor_name, e.name AS received_by_name
                FROM mptv_goods_receipts gr
                LEFT JOIN purchase_requests pr ON pr.id = gr.purchase_request_id AND pr.tenant_id = gr.tenant_id
+                  LEFT JOIN mptv_vendors v ON v.id = pr.vendor_id
                LEFT JOIN employees e ON e.id = gr.received_by AND e.tenant_id = gr.tenant_id
               WHERE gr.id = ? AND gr.tenant_id = ? LIMIT 1',
             [$id, $tenantId]
@@ -291,7 +294,7 @@ class AdminMptvGoodsReceiptController
                 $units = $raw['units'] ?? [];
                 if (!is_array($units) || count($units) !== (int)$quantity || (float)(int)$quantity !== $quantity) {
                     Response::error(
-                        $name . ' is tracked by serial number — enter one Serial No per unit received',
+                        $name . ' is tracked by MAC: enter one MAC for each one received',
                         422
                     );
                 }
@@ -302,8 +305,15 @@ class AdminMptvGoodsReceiptController
                     // Only the Serial No makes a unit traceable back to this
                     // delivery, and it is the one field that is compulsory.
                     $make   = trim((string)($unit['make'] ?? ''));
-                    $serial = trim((string)($unit['serial_no'] ?? ''));
-                    if ($serial === '') Response::error($name . ': unit ' . ($u + 1) . ' needs a Serial No', 422);
+                    // An ONT or a router is known by its MAC. A serial number is kept too when the box has one.
+                    $macHex = Connections::macHex((string)($unit['mac'] ?? ''));
+                    if ($macHex === null) Response::error($name . ': number ' . ($u + 1) . ' needs its MAC (12 numbers and letters A to F)', 422);
+                    $mac    = implode(':', str_split($macHex, 2));
+                    if (isset($seenSerials['mac ' . $mac])) Response::error("MAC $mac appears twice in this receipt", 422);
+                    $seenSerials['mac ' . $mac] = true;
+                    $has = Database::fetch('SELECT machine_id FROM machines WHERE mac_address = ? AND tenant_id = ? LIMIT 1', [$mac, $tenantId]);
+                    if ($has) Response::error("MAC $mac is already in the store as {$has['machine_id']}", 409);
+                    $serial = trim((string)($unit['serial_no'] ?? '')) ?: $mac;
 
                     $key = strtolower($serial);
                     if (isset($seenSerials[$key])) {
@@ -329,6 +339,7 @@ class AdminMptvGoodsReceiptController
 
                     $prepared[] = [
                         'make'      => $make,
+                        'mac'       => $mac,
                         'serial'    => $serial,
                         'model'     => trim((string)($unit['model'] ?? '')) ?: (string)$item['display_name'],
                         'expiry'    => $expiry,
@@ -406,7 +417,9 @@ class AdminMptvGoodsReceiptController
                     case 'serialised':
                         foreach ($step['units'] as $unit) {
                             $fields = [
+                                'product_id'          => (int)$item['product_id'],
                                 'make'                => $unit['make'],
+                                'mac_address'         => $unit['mac'],
                                 'serial_no'           => $unit['serial'],
                                 'model'               => $unit['model'],
                                 'category'            => $item['product_category'],
@@ -449,7 +462,7 @@ class AdminMptvGoodsReceiptController
                                 $tenantId, $fields
                             );
                         }
-                        $summary[] = count($step['units']) . ' × ' . $item['display_name'] . ' added to Machines';
+                        $summary[] = count($step['units']) . ' × ' . $item['display_name'] . ' added to stock';
                         break;
 
                     case 'machine':
@@ -537,7 +550,7 @@ class AdminMptvGoodsReceiptController
                         $n = count($step['units']);
                         $summary[] = $n === 1
                             ? $item['display_name'] . ' is now in stock'
-                            : $n . ' × ' . $item['display_name'] . ' added to Machines';
+                            : $n . ' × ' . $item['display_name'] . ' added to stock';
                         break;
 
                 }
@@ -979,6 +992,8 @@ class AdminMptvGoodsReceiptController
         if (!$row) return [];
         return [
             'id'                  => (int)$row['id'],
+            'po_number' => $row['po_number'] ?? null,
+            'vendor_name' => $row['vendor_name'] ?? null,
             'grn_number'          => $row['grn_number'],
             'purchase_request_id' => (int)$row['purchase_request_id'],
             'pr_number'           => $row['pr_number'] ?? null,

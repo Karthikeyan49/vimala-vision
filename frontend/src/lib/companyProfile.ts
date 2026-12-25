@@ -29,7 +29,7 @@ type Env = { success: boolean; data: any };
 /** Fetch & cache the current tenant's company profile (call once after login). */
 export async function loadCompanyProfile(): Promise<CompanyProfile> {
   try {
-    const r = await apiFetch<Env>("/admin/settings");
+    const r = await apiFetch<Env>("/admin/me/company");
     const d = r.data ?? {};
     cache = {
       name: d.company_name || "Your Company",

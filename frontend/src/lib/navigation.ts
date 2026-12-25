@@ -67,7 +67,7 @@ export const sections: MenuSection[] = [
       { title: "Indents", url: "/indents", icon: PackagePlus, module: "indents", notBuilt: true },
       { title: "Returns", url: "/returns", icon: Wrench, module: "returns", notBuilt: true },
       { title: "Purchase orders", url: "/inventory/purchases", icon: ClipboardList, module: "purchase_orders", related: [{ title: "Purchase requests", url: "/purchase-requests", module: "purchase_requests" }] },
-      { title: "Goods receipt", url: "/goods-receipt", icon: PackageCheck, module: "goods_receipt", notBuilt: true },
+      { title: "Goods receipt", url: "/goods-receipt", icon: PackageCheck, module: "goods_receipt" },
       { title: "Suppliers", url: "/vendors", icon: Truck, module: "vendors" },
     ],
   },

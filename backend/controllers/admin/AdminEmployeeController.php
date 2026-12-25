@@ -403,7 +403,7 @@ class AdminEmployeeController
                 // not drawn in it; the id at least says which one to look for.
                 foreach ($hubIds as $h) Mptv::requireHub($h, $tenantId, 'Area #' . $h);
                 $hubId = $hubIds[0];
-            } else {
+            } elseif ($hubId > 0) {
                 Mptv::requireHub($hubId, $tenantId, 'Area');
             }
         } elseif ($hubId > 0) {

@@ -41,7 +41,7 @@ export default function Tickets() {
           moreFilters={<>
             <RecordPicker kind="staff" value={list.filters.employee_id} clearLabel="All staff" aria-label="Staff" onChange={(o) => list.setFilter("employee_id", o?.value ?? "")} />
             <RecordPicker kind="area" value={list.filters.hub_id} clearLabel="All areas" create={false} aria-label="Area" onChange={(o) => list.setFilter("hub_id", o?.value ?? "")} />
-            <WordSelect list="problem" value={list.filters.problem} placeholder="All problems" aria-label="Problem" onChange={(v) => list.setFilter("problem", v)} />
+            <WordSelect list="problem" value={list.filters.problem} placeholder="All problems" aria-label="Problem" clearable onChange={(v) => list.setFilter("problem", v)} />
             <DateRangeInput from={list.filters.from} to={list.filters.to} onChange={(from, to) => list.setFilters({ from, to })} />
             <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={list.filters.urgent === "1"} onCheckedChange={(v) => list.setFilter("urgent", v ? "1" : "")} /> Urgent only</label>
           </>}

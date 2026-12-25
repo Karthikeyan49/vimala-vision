@@ -180,6 +180,28 @@ class ReportCatalog
         return $out;
     }
 
+    /** The ready-made reports as a list, with the module each one reads. */
+    public static function presetIndex(): array
+    {
+        $out = [];
+        foreach (self::presets() as $key => $p) $out[] = ['key' => $key, 'module' => self::dataset($p['definition']['dataset'])['module'] ?? ''] + $p;
+        return $out;
+    }
+
+    /** Mistakes in this file itself: a ready-made report naming a column that is not there. */
+    public static function selfCheck(): array
+    {
+        $bad = [];
+        foreach (self::presets() as $key => $p) {
+            $d = $p['definition']; $ds = self::dataset($d['dataset']);
+            if (!$ds) { $bad[] = "$key: no subject {$d['dataset']}"; continue; }
+            foreach ([...($d['columns'] ?? []), ...($d['group_by'] ?? []), ...array_column($d['filters'] ?? [], 'field')] as $f) if (!isset($ds['fields'][$f])) $bad[] = "$key: no column $f";
+            foreach ($d['measures'] ?? [] as $m) if (!isset($ds['measures'][$m])) $bad[] = "$key: no total $m";
+            if (!isset($ds['date_fields'][$d['date_field']])) $bad[] = "$key: no date {$d['date_field']}";
+        }
+        return $bad;
+    }
+
     /** Ready-made reports. Each is a definition the builder can open and change. */
     public static function presets(): array
     {

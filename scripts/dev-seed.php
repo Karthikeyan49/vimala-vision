@@ -82,4 +82,14 @@ for ($i = 0; $i < 18; $i++) {
     if ($state !== 'new') { $ins('ticket_technicians', ['ticket_id' => $t, 'employee_id' => $who]); if ($i % 2) $ins('ticket_technicians', ['ticket_id' => $t, 'employee_id' => $staff['tech' . (1 + ($i + 1) % 3)]]); }
     $ins('ticket_notes', ['ticket_id' => $t, 'author_name' => 'Office Person', 'note' => 'Issue ticket raised', 'created_at' => $raised]);
 }
+// ── Store ───────────────────────────────────────────────────────────────────
+foreach ([['Sample Fibre Traders', '9000000201'], ['Test Network Supplies', '9000000202']] as $i => [$n, $ph]) $ins('mptv_vendors', ['vendor_code' => sprintf('VEN-%04d', $i + 1), 'name' => $n, 'phone' => $ph, 'city' => 'Sample Town']);
+$items = [];
+foreach ([['ONT, single band', 'ONT', 'returnable', 'Piece', 0, 4, 800], ['Router, dual band', 'Router', 'returnable', 'Piece', 0, 2, 1200], ['Patch cord', 'Patch cord', 'customer', 'Piece', 60, 20, 30], ['Drop cable', 'Cable', 'customer', 'Metre', 900, 300, 6], ['Fibre sleeve', 'Sleeve', 'common', 'Piece', 15, 50, 2], ['Insulation tape', 'Tape', 'common', 'Piece', 24, 10, 12], ['Closure box', 'Closure', 'customer', 'Piece', 8, 5, 150]] as $i => [$n, $type, $kind, $unit, $qty, $low, $price]) {
+    $items[] = $ins('products', ['name' => $n, 'sku' => sprintf('ITM-%04d', $i + 1), 'category' => $type, 'kind' => $kind, 'unit' => $unit, 'stock_qty' => $qty, 'critical_level' => $low, 'is_serialised' => $kind === 'returnable' ? 1 : 0, 'buy_price' => $price, 'unit_price' => $price * 1.5, 'gst_rate' => 18, 'buy_gst_rate' => 18]);
+}
+for ($i = 0; $i < 7; $i++) {
+    $ont = $i < 5;
+    $ins('machines', ['machine_id' => sprintf('STK-%04d', $i + 1), 'product_id' => $items[$ont ? 0 : 1], 'model' => $ont ? 'ONT, single band' : 'Router, dual band', 'name' => $ont ? 'ONT, single band' : 'Router, dual band', 'item_type' => $ont ? 'ONT, single band' : 'Router, dual band', 'item_code' => $ont ? 'ITM-0001' : 'ITM-0002', 'category' => $ont ? 'ONT' : 'Router', 'make' => 'Sample Make', 'serial_no' => 'SN-TEST-' . (1000 + $i), 'mac_address' => sprintf('D4:00:00:00:00:%02X', $i + 1), 'status' => 'in_stock', 'inventory_class' => 'stock', 'unit' => 'Piece', 'buy_price' => $ont ? 800 : 1200, 'unit_price' => $ont ? 1200 : 1800]);
+}
 echo "Made-up data added.\n";

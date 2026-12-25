@@ -117,10 +117,10 @@ export function StaffPair({ value, onChange }: { value: (number | string)[]; onC
   );
 }
 
-/** A word from Settings, Lists. "New …" adds one without leaving the form, for those who may change lists. */
-export function WordSelect({ list, value, onChange, placeholder = "Choose…", "aria-label": ariaLabel }: { list: string; value: string; onChange: (v: string) => void; placeholder?: string; "aria-label"?: string }) {
+/** A word from Settings, Lists. */
+export function WordSelect({ list, value, onChange, placeholder = "Choose…", clearable = false, "aria-label": ariaLabel }: { list: string; value: string; onChange: (v: string) => void; placeholder?: string; /** The first line empties the choice ("All types"). */ clearable?: boolean; "aria-label"?: string }) {
   const [words, setWords] = useState<string[]>([]);
   useEffect(() => { let live = true; api.get<string[]>(`/admin/options/${list}`).then((r) => { if (live) setWords(r.data); }).catch(() => undefined); return () => { live = false; }; }, [list]);
-  const options = [...new Set([...words, ...(value ? [value] : [])])].map((w) => ({ value: w, label: w }));
+  const options = [...(clearable && value ? [{ value: "", label: placeholder }] : []), ...[...new Set([...words, ...(value ? [value] : [])])].map((w) => ({ value: w, label: w }))];
   return <RecordCombobox value={value} options={options} onChange={onChange} placeholder={placeholder} searchable={options.length > 6} aria-label={ariaLabel} />;
 }

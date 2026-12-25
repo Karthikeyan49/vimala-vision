@@ -17,6 +17,7 @@ class AdminLookupController
         'supplier'   => ['vendors', 'purchase_requests', 'purchase_orders', 'supplier_payments', 'expenses', 'returns', 'products'],
         'item'       => ['products', 'stock', 'indents', 'returns', 'purchase_requests', 'purchase_orders', 'sales', 'tickets', 'new_connections'],
         'ticket'     => ['tickets', 'indents'],
+        'unit'       => ['stock', 'indents', 'returns', 'sales'],
     ];
 
     public function index(Request $r): void
@@ -40,7 +41,7 @@ class AdminLookupController
 
     private static function clean(array $x): array
     {
-        foreach ($x as $k => $v) if ($v !== null && (str_ends_with($k, '_id') || in_array($k, ['value', 'amount', 'months', 'on_hand', 'price', 'serialised'], true)) && is_numeric($v)) $x[$k] = $v + 0;
+        foreach ($x as $k => $v) if ($v !== null && (str_ends_with($k, '_id') || in_array($k, ['value', 'amount', 'months', 'on_hand', 'price', 'sell_price', 'serialised'], true)) && is_numeric($v)) $x[$k] = $v + 0;
         $x['value'] = (string)$x['value'];
         return $x;
     }
@@ -98,7 +99,7 @@ class AdminLookupController
     {
         $w = 'p.tenant_id = ? AND p.is_active = 1'; $p = [Vv::tenant()];
         if ($q !== '') { $w .= ' AND (p.name LIKE ? OR p.sku LIKE ? OR p.category LIKE ?)'; $l = Vv::like($q); array_push($p, $l, $l, $l); }
-        return ["p.id AS value, p.name AS label, p.sku AS hint, NULLIF(p.category, '') AS meta, p.unit, p.is_serialised AS serialised, p.buy_price AS price, p.gst_rate, p.hsn_code", "FROM products p WHERE $w", $p, 'p.name, p.id'];
+        return ["p.id AS value, p.name AS label, p.sku AS hint, NULLIF(p.category, '') AS meta, p.unit, p.is_serialised AS serialised, p.buy_price AS price, p.unit_price AS sell_price, p.gst_rate, p.hsn_code, p.kind", "FROM products p WHERE $w", $p, 'p.name, p.id'];
     }
 
     private function ticket(Request $r, string $q): array
@@ -107,5 +108,15 @@ class AdminLookupController
         if ($c = (int)$r->query('connection_id', 0)) { $w .= ' AND t.connection_id = ?'; $p[] = $c; }
         if ($q !== '') { $w .= ' AND (t.ticket_number LIKE ? OR t.title LIKE ? OR c.name LIKE ?)'; $l = Vv::like($q); array_push($p, $l, $l, $l); }
         return ['t.id AS value, t.ticket_number AS label, NULL AS hint, CONCAT_WS(\' · \', t.title, c.name) AS meta, t.connection_id, t.assigned_employee_id AS employee_id', "FROM tickets t LEFT JOIN customers c ON c.id = t.customer_id WHERE $w", $p, 't.id DESC'];
+    }
+
+    /** One ONT or router on the shelf that no sale holds. */
+    private function unit(Request $r, string $q): array
+    {
+        $w = "m.tenant_id = ? AND m.inventory_class = 'stock' AND m.status = 'in_stock'
+              AND NOT EXISTS (SELECT 1 FROM mptv_sale_items li JOIN mptv_sales s ON s.id = li.sale_id WHERE li.unit_id = m.id AND s.status <> 'void' AND li.released_at IS NULL)"; $p = [Vv::tenant()];
+        if ($i = (int)$r->query('product_id', 0)) { $w .= ' AND m.product_id = ?'; $p[] = $i; }
+        if ($q !== '') { $w .= ' AND (m.mac_address LIKE ? OR m.serial_no LIKE ? OR m.make LIKE ? OR m.name LIKE ?)'; $l = Vv::like($q); array_push($p, $l, $l, $l, $l); }
+        return ["m.id AS value, COALESCE(NULLIF(m.mac_address, ''), m.serial_no) AS label, m.make AS hint, m.name AS meta, m.product_id, m.make, m.mac_address AS mac, m.unit_price AS sell_price, m.gst_rate", "FROM machines m WHERE $w", $p, 'm.name, m.id'];
     }
 }

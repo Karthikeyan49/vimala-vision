@@ -208,6 +208,7 @@ $router->put('/admin/notifications/read-all',  [AdminNotificationController::cla
 
 
 // Admin Settings
+$router->get('/admin/me/company', [AdminSettingsController::class, 'company'], 'admin');
 $router->get('/admin/settings',             [AdminSettingsController::class, 'show'],         'admin');
 $router->put('/admin/settings',             [AdminSettingsController::class, 'update'],       'admin');
 
@@ -246,6 +247,7 @@ require_once ROOT_PATH . '/helpers/Mptv.php';
 require_once ROOT_PATH . '/helpers/Vv.php';
 require_once ROOT_PATH . '/helpers/Connections.php';
 require_once ROOT_PATH . '/helpers/Tickets.php';
+require_once ROOT_PATH . '/helpers/Stock.php';
 require_once ROOT_PATH . '/helpers/InventoryDeletionGuard.php';
 // Paging/sorting/counting for list endpoints. Required before the controllers
 // that call it, same reason as StaffAccess below.
@@ -276,7 +278,6 @@ require_once ROOT_PATH . '/controllers/admin/AdminGlobalSearchController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMeController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminAccessControlController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminInventoryDashboardController.php';
-require_once ROOT_PATH . '/controllers/admin/AdminInventoryItemController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMptvGoodsReceiptController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminMptvSaleController.php';
 require_once ROOT_PATH . '/controllers/admin/AdminOperatorDuesController.php';
@@ -308,7 +309,6 @@ $router->delete('/admin/employees/{id}',           [AdminEmployeeController::cla
 $router->get('/admin/machines',                    [AdminMachineController::class, 'index'],   'admin');
 $router->post('/admin/machines',                   [AdminMachineController::class, 'store'],   'admin');
 // Manual stock receipt is an item + quantity operation, not a second item form.
-$router->post('/admin/machines/manual-stock',      [AdminMachineController::class, 'storeManualStock'], 'admin');
 // Bulk serial upload pre-check — the same roles that can receive goods.
 $router->post('/admin/machines/serials/check',     [AdminMachineController::class, 'checkSerials'], 'admin');
 // the business §6.1/§6.4 — static path MUST come before /admin/machines/{id}
@@ -363,14 +363,14 @@ $router->post('/admin/tickets/{id}/materials/{material_id}/reject',    [AdminTic
 
 $router->get('/admin/products',                    [AdminProductsController::class, 'index'],   'admin');
 $router->post('/admin/products',                   [AdminProductsController::class, 'store'],   'admin');
+$router->get('/admin/products/units',      [AdminProductsController::class, 'units'],    'admin');
+$router->post('/admin/products/{id}/stock', [AdminProductsController::class, 'addStock'], 'admin');
 $router->get('/admin/products/{id}',               [AdminProductsController::class, 'show'],    'admin');
 $router->put('/admin/products/{id}',               [AdminProductsController::class, 'update'],  'admin');
 $router->delete('/admin/products/{id}',            [AdminProductsController::class, 'destroy'], 'admin');
 
 // Item-level lifecycle actions are above no wildcard on this prefix, but kept
 // together so the unified Items page changes a grouped definition atomically.
-$router->put('/admin/inventory/items/status',       [AdminInventoryItemController::class, 'setActive'], 'admin');
-$router->delete('/admin/inventory/items',           [AdminInventoryItemController::class, 'destroy'],   'admin');
 
 // Migration 137 — the office accepts or sends back the proof photo, from the
 // ticket. field_technician is deliberately absent: the controller refuses a

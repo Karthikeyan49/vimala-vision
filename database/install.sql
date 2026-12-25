@@ -958,6 +958,7 @@ CREATE TABLE `machines` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tenant_id` int(11) NOT NULL DEFAULT 1,
   `machine_id` varchar(30) NOT NULL,
+  `product_id` int(11) DEFAULT NULL,
   `model` varchar(150) NOT NULL,
   `category` varchar(80) DEFAULT NULL,
   `customer_id` int(11) DEFAULT NULL,
@@ -1005,6 +1006,7 @@ CREATE TABLE `machines` (
   UNIQUE KEY `uq_machines_t_serial` (`tenant_id`,`serial_no`),
   KEY `idx_machines_tenant` (`tenant_id`),
   KEY `idx_machines_customer` (`customer_id`),
+  KEY `idx_machines_product` (`tenant_id`,`product_id`,`status`),
   KEY `idx_machines_employee` (`tenant_id`,`employee_id`),
   KEY `idx_machines_next_maint` (`tenant_id`,`next_maintenance_date`),
   KEY `idx_machines_expiry` (`tenant_id`,`expiry_date`),
@@ -1442,6 +1444,8 @@ CREATE TABLE `products` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `is_serialised` tinyint(1) NOT NULL DEFAULT 0,
+  `kind` varchar(12) NOT NULL DEFAULT 'common',
+  `critical_level` decimal(14,3) NOT NULL DEFAULT 0.000,
   `hsn_code` varchar(10) NOT NULL DEFAULT '',
   `gst_rate` decimal(5,2) DEFAULT NULL,
   `buy_price` decimal(12,2) NOT NULL DEFAULT 0.00,
@@ -2071,10 +2075,6 @@ INSERT INTO `settings` (`tenant_id`, `setting_key`, `setting_value`) VALUES
   (1,'currency','INR'),
   (1,'gst_rate','18'),
   (1,'mptv_place_of_supply','33'),
-  (1,'escalation_timer_1_minutes','30'),
-  (1,'escalation_timer_2_minutes','60'),
-  (1,'ticket_window_start_minutes','480'),
-  (1,'ticket_window_end_minutes','1200'),
   (1,'attendance_boundary_default_radius_m','200');
 
 -- What each role may open. The owner may open everything and can change this in Users and roles.
